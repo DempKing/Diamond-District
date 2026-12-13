@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diamond District: 3D counter prototype</title>
+<meta name="claude:search" content="A playable 3D prototype of a cozy jewelry-shop game, seen in first person from behind a jeweler's workbench. Customers appear in the service window offering rings, chains and stones; you click a loupe, scale, acid test or stolen-goods list on the bench to check each piece, then buy, haggle or pass. Warm lamp-lit room, green bench mat, comic-style customers. A shop simulator in the style of cozy job sims.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #120c09; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #22181a; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; }
+  .hud { position: fixed; top: 0; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; padding: 7px 16px; background: rgba(18,12,9,.82); color: #f4ecd8; border-radius: 0 0 12px 12px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+  .hud b { color: #ffd27a; }
+  .bubble { position: fixed; left: 50%; top: 5.5%; transform: translateX(-50%); width: min(460px, 70vw); background: #fffdf6; border: 3px solid #160f0c; padding: 10px 16px; font-family: 'Patrick Hand', cursive; font-size: clamp(16px, 1.6vw, 21px); line-height: 1.25; box-shadow: 0 5px 0 rgba(0,0,0,.35); transition: opacity .25s; }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -15px; margin-left: -12px; border: 12px solid transparent; border-top-color: #160f0c; border-bottom: 0; }
+  .bubble .who { font-family: Nunito, sans-serif; font-size: 12px; font-weight: 900; letter-spacing: .08em; color: #7a2e1e; text-transform: uppercase; }
+  .actions { position: fixed; left: 50%; bottom: 3.5%; transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: min(720px, 94vw); }
+  .actions button, .ledger a { height: 46px; padding: 0 18px; border-radius: 10px; border: 3px solid #160f0c; font: 900 16px Nunito, sans-serif; cursor: pointer; box-shadow: 0 4px 0 #160f0c; color: #160f0c; background: #fbf5e6; }
+  .actions button:active { transform: translateY(2px); box-shadow: 0 2px 0 #160f0c; }
+  .actions button:disabled { opacity: .45; cursor: default; }
+  .actions .buy { background: #e8b83e; }
+  .actions .pass { background: #4e2e1a; color: #f4ecd8; }
+  .log { position: fixed; left: 50%; bottom: calc(3.5% + 58px); transform: translateX(-50%); width: min(720px, 94vw); text-align: center; color: #f4ecd8; font-size: 15px; font-weight: 800; text-shadow: 0 2px 0 #160f0c, 0 0 8px #160f0c; }
+  .tag { position: fixed; transform: translate(-50%, 0); font-family: 'Patrick Hand', cursive; font-size: 17px; background: #f4ecd8; border: 2px solid #160f0c; border-radius: 3px; padding: 0 8px; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+  .tag.done { background: #cfe6d4; }
+  .tag.off { opacity: .5; }
+  .ledger { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-1deg); width: min(540px, 90vw); max-height: 80vh; overflow: auto; background: #fbf5e6; border: 3px solid #160f0c; box-shadow: 6px 8px 0 rgba(0,0,0,.45); padding: 20px 24px; box-sizing: border-box; font-family: 'Patrick Hand', cursive; display: none; flex-direction: column; gap: 8px; }
+  .ledger h2 { margin: 0; font-weight: 400; font-size: 32px; }
+  .ledger .row { display: flex; justify-content: space-between; gap: 14px; border-bottom: 2px dashed #b8a88a; padding-bottom: 6px; font-size: 18px; }
+  .ledger .note { font-size: 15px; }
+  .ledger a { display: inline-flex; align-items: center; text-decoration: none; background: #2f6b4f; color: #fff; align-self: flex-start; }
+  .restart { position: fixed; left: 14px; top: 0; padding: 7px 12px; border: 0; border-radius: 0 0 10px 10px; background: rgba(18,12,9,.82); color: #c9b49a; font: 800 12px Nunito, sans-serif; cursor: pointer; }
+  .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f4ecd8; font-weight: 800; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 80% at 50% 45%,rgba(0,0,0,0) 55%,rgba(8,4,2,.55) 100%)"></div>
+<div class="loading" id="loading">Opening the shop…</div>
+<div class="hud" id="hud"></div>
+<button class="restart" id="restart" type="button">Restart day</button>
+<div class="bubble" id="bubble"><div class="who" id="who"></div><div id="line"></div></div>
+<div id="tags"></div>
+<div class="log" id="log"></div>
+<div class="actions" id="actions">
+  <button class="buy" id="buy" type="button">Buy</button>
+  <button id="haggle" type="button">Haggle</button>
+  <button id="askid" type="button">Ask for ID</button>
+  <button class="pass" id="pass" type="button">Pass</button>
+</div>
+<div class="ledger" id="ledger"></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

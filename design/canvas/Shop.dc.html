@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Diamond District: the counter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&amp;family=Nunito:wght@600;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7A2E1E}a:hover{color:#5A1E12}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:default}
+.planks{background:repeating-linear-gradient(90deg,#2E231D 0 54px,#271D18 54px 57px)}
+.sky{background:linear-gradient(180deg,#F2A65A 0%,#D9796A 40%,#6E5384 100%)}
+.matgrid{background-color:#2F6B4F;background-image:linear-gradient(rgba(170,220,190,.18) 2px,transparent 2px),linear-gradient(90deg,rgba(170,220,190,.18) 2px,transparent 2px);background-size:36px 36px}
+.glow{background:radial-gradient(ellipse 45% 50% at 50% 40%,rgba(255,190,110,.22),rgba(255,190,110,0) 70%)}
+.vignette{background:radial-gradient(ellipse 75% 75% at 50% 45%,rgba(0,0,0,0) 55%,rgba(10,6,4,.55) 100%)}
+.led{text-shadow:0 0 6px #FF5A3C}
+</style>
+</helmet>
+<div class="planks" style="position: relative; width: 1280px; height: 720px; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #22181A">
+
+<div style="position: absolute; left: 360px; top: 36px; width: 560px; height: 390px; background: #5A3A22; border: 4px solid #160F0C; box-sizing: border-box"></div>
+<div class="sky" style="position: absolute; left: 378px; top: 54px; width: 524px; height: 356px; overflow: hidden; border: 3px solid #160F0C; box-sizing: border-box">
+<div style="position: absolute; left: 200px; top: 30px; width: 46px; height: 46px; border-radius: 50%; background: #FFE2A0; opacity: 0.8"></div>
+<div style="position: absolute; left: 230px; bottom: 120px; width: 70px; height: 150px; background: #7E6A9A; opacity: 0.7"></div>
+<div style="position: absolute; left: 310px; bottom: 120px; width: 50px; height: 110px; background: #7E6A9A; opacity: 0.7"></div>
+<div style="position: absolute; left: 0; bottom: 0; width: 170px; height: 300px; background: #8A4E3A; border-right: 3px solid #160F0C"></div>
+<div style="position: absolute; left: 20px; top: 70px; width: 34px; height: 46px; background: #FFD58A; border: 3px solid #160F0C"></div>
+<div style="position: absolute; left: 90px; top: 70px; width: 34px; height: 46px; background: #3A2C3E; border: 3px solid #160F0C"></div>
+<div style="position: absolute; left: 0; top: 136px; width: 170px; height: 4px; background: #160F0C"></div>
+<div style="position: absolute; left: 0; top: 150px; width: 170px; height: 34px; background: repeating-linear-gradient(90deg,#2F6B4F 0 20px,#F4ECD8 20px 40px); border-top: 3px solid #160F0C; border-bottom: 3px solid #160F0C"></div>
+<div style="position: absolute; left: 14px; top: 156px; font-size: 14px; font-weight: 900; letter-spacing: 0.12em; color: #160F0C; background: #F4ECD8; padding: 0 6px">GOLD · SILVER</div>
+<div style="position: absolute; right: 0; bottom: 0; width: 150px; height: 270px; background: #5E4A6A; border-left: 3px solid #160F0C"></div>
+<div style="position: absolute; right: 24px; top: 108px; font-size: 13px; font-weight: 900; letter-spacing: 0.14em; color: #FFE0EA; text-shadow: 0 0 6px #FF6FA0, 0 0 14px #FF3D7F">WATCH REPAIR</div>
+<div style="position: absolute; right: 30px; top: 150px; width: 36px; height: 46px; background: #FFD58A; border: 3px solid #160F0C"></div>
+<div style="position: absolute; right: 96px; top: 150px; width: 36px; height: 46px; background: #FFD58A; border: 3px solid #160F0C"></div>
+<div style="position: absolute; right: 150px; top: 60px; width: 4px; height: 300px; background: #160F0C"></div>
+<div style="position: absolute; right: 136px; top: 54px; width: 32px; height: 14px; background: #FFE2A0; border: 3px solid #160F0C; border-radius: 6px"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: #4A3A4A; border-top: 3px solid #160F0C"></div>
+</div>
+<div class="glow" style="position: absolute; left: 300px; top: 0; width: 680px; height: 520px; pointer-events: none"></div>
+
+<sc-if value="{{hasCustomer}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; left: 490px; top: 112px; width: 299px; height: 368px">
+<div style="width: 260px; height: 320px; transform: scale(1.15); transform-origin: top left">
+<dc-import name="Customer" c="{{cust}}" hint-size="260px,320px"></dc-import>
+</div>
+</div>
+<div style="position: absolute; left: 430px; top: 52px; width: 420px; display: flex; flex-direction: column; align-items: center">
+<div style="background: #FFFDF6; border: 3px solid #160F0C; padding: 8px 14px; box-sizing: border-box; width: 100%; font-family: 'Patrick Hand', cursive; font-size: 19px; line-height: 1.25">{{line}}</div>
+<svg width="26" height="16" viewBox="0 0 26 16" aria-hidden="true" style="margin-top: -3px"><path d="M2 0 L13 15 L24 0" fill="#FFFDF6" stroke="#160F0C" stroke-width="3" stroke-linejoin="round"></path></svg>
+</div>
+</sc-if>
+
+<div style="position: absolute; left: 0; right: 0; top: 420px; height: 22px; background: #8A5A36; border-top: 4px solid #160F0C; border-bottom: 4px solid #160F0C"></div>
+<div style="position: absolute; left: 0; right: 0; top: 446px; bottom: 0; background: #6E4328"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: #4E2E1A; border-top: 4px solid #160F0C"></div>
+<div class="matgrid" style="position: absolute; left: 300px; top: 466px; width: 680px; height: 210px; border: 4px solid #160F0C; border-radius: 6px; box-sizing: border-box; transform: perspective(700px) rotateX(28deg); transform-origin: bottom center"></div>
+
+<div style="position: absolute; left: 560px; top: 520px; width: 160px; height: 110px; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{kindRing}}" hint-placeholder-val="{{ true }}">
+<svg width="110" height="100" viewBox="0 0 90 82" role="img" aria-label="Ring on the bench mat"><ellipse cx="45" cy="74" rx="28" ry="5" fill="#000000" opacity="0.3"></ellipse><circle cx="45" cy="50" r="24" fill="none" stroke="#160F0C" stroke-width="12"></circle><circle cx="45" cy="50" r="24" fill="none" stroke="{{c.metal}}" stroke-width="7"></circle><polygon points="33,24 45,10 57,24 45,34" fill="{{c.stone}}" stroke="#160F0C" stroke-width="2.5" stroke-linejoin="round"></polygon><path d="M40 18 L44 14" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"></path></svg>
+</sc-if>
+<sc-if value="{{kindChain}}" hint-placeholder-val="{{ false }}">
+<svg width="170" height="80" viewBox="0 0 150 70" role="img" aria-label="Chain on the bench mat"><path d="M10 12 C40 66 110 66 140 12" fill="none" stroke="#160F0C" stroke-width="11" stroke-linecap="round"></path><path d="M10 12 C40 66 110 66 140 12" fill="none" stroke="{{c.metal}}" stroke-width="6" stroke-dasharray="9 4" stroke-linecap="round"></path></svg>
+</sc-if>
+<sc-if value="{{kindStone}}" hint-placeholder-val="{{ false }}">
+<svg width="110" height="96" viewBox="0 0 90 80" role="img" aria-label="Rough stone on the bench mat"><polygon points="15,45 30,15 62,10 80,38 66,68 28,70" fill="#4F7FD0" stroke="#160F0C" stroke-width="3" stroke-linejoin="round"></polygon><path d="M30 15 L45 40 L62 10 M45 40 L66 68 M45 40 L15 45" fill="none" stroke="#2E4F9A" stroke-width="2"></path><path d="M34 24 L40 20" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"></path></svg>
+</sc-if>
+<sc-if value="{{kindBracelet}}" hint-placeholder-val="{{ false }}">
+<svg width="170" height="80" viewBox="0 0 140 60" role="img" aria-label="Tennis bracelet on the bench mat"><ellipse cx="70" cy="30" rx="56" ry="20" fill="none" stroke="#160F0C" stroke-width="9"></ellipse><ellipse cx="70" cy="30" rx="56" ry="20" fill="none" stroke="{{c.metal}}" stroke-width="5"></ellipse><ellipse cx="70" cy="30" rx="56" ry="20" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="2 7"></ellipse></svg>
+</sc-if>
+</div>
+
+<div style="position: absolute; left: 34px; top: 40px; width: 280px; height: 200px; background: #A8784E; border: 4px solid #160F0C; box-sizing: border-box"></div>
+<div style="position: absolute; left: 56px; top: 62px; width: 96px; height: 60px; background: #F7D9A8; border: 2px solid #160F0C; transform: rotate(3deg); font-family: 'Patrick Hand', cursive; font-size: 13px; padding: 4px 6px; box-sizing: border-box">Rent $150 · Fri</div>
+<div style="position: absolute; left: 30px; top: 262px; width: 300px; height: 14px; background: #8A5A36; border: 3px solid #160F0C"></div>
+<div style="position: absolute; left: 44px; top: 202px; width: 62px; height: 60px; background: #4A4F57; border: 3px solid #160F0C; border-radius: 4px"><div style="margin: 18px auto 0; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #160F0C; background: #9AA0A8"></div></div>
+<div style="position: absolute; left: 124px; top: 226px; width: 70px; height: 36px; background: #7A2E3E; border: 3px solid #160F0C; border-radius: 4px"></div>
+<div style="position: absolute; left: 212px; top: 220px; width: 50px; height: 42px; background: #2F6B4F; border: 3px solid #160F0C; border-radius: 4px"></div>
+<div style="position: absolute; left: 40px; top: 300px; width: 230px; height: 140px; background: #D8CDB4; border: 4px solid #160F0C; border-radius: 14px; box-sizing: border-box; padding: 12px">
+<div style="width: 100%; height: 100%; background: #12261C; border: 3px solid #160F0C; border-radius: 10px; box-sizing: border-box; padding: 8px 10px; font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.4; color: #7CF0A8">SUPPLIER ORDERS<br>&gt; scrap gold $41/g<br>&gt; silver $0.9/g<br>&gt; locked: Tier 2_</div>
+</div>
+
+<div style="position: absolute; left: 1040px; top: 40px; width: 150px; height: 56px; background: #160F0C; border: 3px solid #3A2A22; border-radius: 6px; display: flex; align-items: center; justify-content: center"><span class="led" style="font-family: 'Courier New', monospace; font-size: 30px; font-weight: 700; color: #FF7A5C; letter-spacing: 0.08em">{{clock}}</span></div>
+<div style="position: absolute; left: 1060px; top: 100px; font-size: 12px; font-weight: 800; color: #C9B49A">closes 6:00</div>
+<div style="position: absolute; left: 950px; top: 200px; width: 320px; height: 14px; background: #8A5A36; border: 3px solid #160F0C"></div>
+<svg width="300" height="90" viewBox="0 0 300 90" aria-hidden="true" style="position: absolute; left: 960px; top: 112px"><path d="M30 90 L30 50 C30 20 70 20 70 50 L70 90 Z" fill="#3A2A30" stroke="#160F0C" stroke-width="3"></path><path d="M36 54 Q50 72 64 54" fill="none" stroke="#E8B83E" stroke-width="3"></path><circle cx="50" cy="72" r="4" fill="#CFE8F0" stroke="#160F0C" stroke-width="1.5"></circle><rect x="110" y="62" width="54" height="28" rx="3" fill="#7A2E3E" stroke="#160F0C" stroke-width="3"></rect><rect x="180" y="58" width="44" height="32" rx="3" fill="#2F4A6B" stroke="#160F0C" stroke-width="3"></rect><path d="M244 90 L248 62 L276 62 L280 90 Z" fill="#B8643A" stroke="#160F0C" stroke-width="3"></path><path d="M262 62 C250 44 256 34 262 42 C264 30 274 32 270 46 C280 40 282 50 268 62" fill="#4F8A5C" stroke="#160F0C" stroke-width="3" stroke-linejoin="round"></path></svg>
+<div style="position: absolute; left: 950px; top: 330px; width: 320px; height: 14px; background: #8A5A36; border: 3px solid #160F0C"></div>
+<svg width="300" height="80" viewBox="0 0 300 80" aria-hidden="true" style="position: absolute; left: 960px; top: 252px"><rect x="20" y="30" width="110" height="48" rx="6" fill="#A8784E" stroke="#160F0C" stroke-width="3"></rect><circle cx="48" cy="54" r="14" fill="#3A2A22" stroke="#160F0C" stroke-width="3"></circle><rect x="72" y="40" width="46" height="14" rx="2" fill="#F4D58A" stroke="#160F0C" stroke-width="2"></rect><path d="M110 30 L130 4" stroke="#160F0C" stroke-width="3"></path><rect x="160" y="40" width="40" height="38" rx="3" fill="#F4ECD8" stroke="#160F0C" stroke-width="3"></rect><rect x="214" y="22" width="60" height="56" rx="4" fill="#4A4F57" stroke="#160F0C" stroke-width="3"></rect></svg>
+<svg width="120" height="110" viewBox="0 0 120 110" aria-hidden="true" style="position: absolute; left: 1150px; top: 344px"><path d="M60 100 L60 50" stroke="#160F0C" stroke-width="5"></path><ellipse cx="60" cy="102" rx="30" ry="7" fill="#B88A3A" stroke="#160F0C" stroke-width="3"></ellipse><path d="M20 50 Q60 14 100 50 Z" fill="#2F6B4F" stroke="#160F0C" stroke-width="3.5" stroke-linejoin="round"></path></svg>
+<div style="position: absolute; left: 1060px; top: 380px; width: 220px; height: 200px; background: radial-gradient(ellipse 50% 50% at 50% 30%, rgba(255,200,120,.3), rgba(255,200,120,0) 70%); pointer-events: none"></div>
+
+<div style="position: absolute; left: 1010px; top: 452px; width: 252px; height: 258px; background: #FBF5E6; border: 3px solid #160F0C; box-shadow: 4px 5px 0 rgba(0,0,0,.35); transform: rotate(2deg); padding: 10px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; font-family: 'Patrick Hand', cursive; background-image: repeating-linear-gradient(180deg, transparent 0 21px, #CFE0EE 21px 22px)">
+<div style="font-size: 20px; line-height: 1.1">Appraisal: {{itemName}}</div>
+<sc-for list="{{facts}}" as="f" hint-placeholder-count="5">
+<div style="display: flex; justify-content: space-between; gap: 8px; font-size: 16px; line-height: 1.3"><span style="color: #5A4A40">{{f.k}}</span><span style="text-align: right; color: {{f.color}}">{{f.v}}</span></div>
+</sc-for>
+<sc-for list="{{tells}}" as="t" hint-placeholder-count="1">
+<div style="font-size: 15px; color: #8E2A1A; line-height: 1.2">! {{t}}</div>
+</sc-for>
+<div style="margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid #160F0C; padding-top: 4px"><span style="font-size: 16px">Worth?</span><span style="font-size: 22px; color: #1E5A3E">{{estimate}}</span></div>
+</div>
+
+<button onClick="{{tl.hot.use}}" disabled="{{tl.hot.off}}" aria-label="Check the hot sheet of stolen items" style="position: absolute; left: 186px; top: 48px; width: 110px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: {{tl.hot.op}}">
+<svg width="72" height="92" viewBox="0 0 72 92" aria-hidden="true" style="transform: rotate(5deg)"><rect x="4" y="8" width="64" height="82" rx="4" fill="#B8864E" stroke="#160F0C" stroke-width="3"></rect><rect x="12" y="18" width="48" height="64" fill="#FBF5E6" stroke="#160F0C" stroke-width="2"></rect><rect x="24" y="2" width="24" height="12" rx="3" fill="#9AA0A8" stroke="#160F0C" stroke-width="3"></rect><path d="M18 30 H54 M18 40 H50 M18 50 H54 M18 60 H44" stroke="#8E2A1A" stroke-width="2.5"></path><text x="36" y="76" text-anchor="middle" font-size="9" font-weight="900" fill="#8E2A1A">STOLEN</text></svg>
+<span style="font-family: 'Patrick Hand', cursive; font-size: 16px; background: #F4ECD8; padding: 0 8px; border: 2px solid #160F0C; border-radius: 3px">{{tl.hot.tag}}</span>
+</button>
+<button onClick="{{tl.scale.use}}" disabled="{{tl.scale.off}}" aria-label="Weigh it on the scale" style="position: absolute; left: 30px; top: 520px; width: 130px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: {{tl.scale.op}}">
+<svg width="120" height="76" viewBox="0 0 120 76" aria-hidden="true"><rect x="6" y="26" width="108" height="46" rx="8" fill="#C8CDD2" stroke="#160F0C" stroke-width="3.5"></rect><rect x="18" y="8" width="84" height="20" rx="4" fill="#E6EAEE" stroke="#160F0C" stroke-width="3.5"></rect><rect x="30" y="40" width="60" height="20" rx="3" fill="#1E2A22" stroke="#160F0C" stroke-width="2.5"></rect><text x="60" y="55" text-anchor="middle" font-family="Courier New" font-size="13" font-weight="700" fill="#7CF0A8">{{scaleText}}</text></svg>
+<span style="font-family: 'Patrick Hand', cursive; font-size: 16px; background: #F4ECD8; padding: 0 8px; border: 2px solid #160F0C; border-radius: 3px">{{tl.scale.tag}}</span>
+</button>
+<button onClick="{{tl.acid.use}}" disabled="{{tl.acid.off}}" aria-label="Run the acid test" style="position: absolute; left: 168px; top: 500px; width: 110px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: {{tl.acid.op}}">
+<svg width="100" height="96" viewBox="0 0 100 96" aria-hidden="true"><rect x="4" y="62" width="92" height="30" rx="4" fill="#8A5A36" stroke="#160F0C" stroke-width="3"></rect><path d="M14 66 L14 30 Q14 22 22 22 L28 22 Q36 22 36 30 L36 66 Z" fill="#E8B83E" stroke="#160F0C" stroke-width="3"></path><rect x="18" y="10" width="14" height="14" fill="#2A2A2A" stroke="#160F0C" stroke-width="3"></rect><path d="M40 66 L40 34 Q40 26 48 26 L54 26 Q62 26 62 34 L62 66 Z" fill="#C8CDD2" stroke="#160F0C" stroke-width="3"></path><rect x="44" y="14" width="14" height="14" fill="#2A2A2A" stroke="#160F0C" stroke-width="3"></rect><path d="M66 66 L66 38 Q66 30 74 30 L80 30 Q88 30 88 38 L88 66 Z" fill="#D46A5A" stroke="#160F0C" stroke-width="3"></path><rect x="70" y="18" width="14" height="14" fill="#2A2A2A" stroke="#160F0C" stroke-width="3"></rect></svg>
+<span style="font-family: 'Patrick Hand', cursive; font-size: 16px; background: #F4ECD8; padding: 0 8px; border: 2px solid #160F0C; border-radius: 3px">{{tl.acid.tag}}</span>
+</button>
+<button onClick="{{tl.loupe.use}}" disabled="{{tl.loupe.off}}" aria-label="Look through the loupe" style="position: absolute; left: 262px; top: 628px; width: 110px; padding: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 2px; opacity: {{tl.loupe.op}}">
+<svg width="92" height="58" viewBox="0 0 92 58" aria-hidden="true"><circle cx="30" cy="30" r="22" fill="#CFE8F0" fill-opacity="0.6" stroke="#160F0C" stroke-width="7"></circle><circle cx="30" cy="30" r="22" fill="none" stroke="#2A2A2A" stroke-width="4"></circle><path d="M24 20 Q28 16 34 18" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none"></path><path d="M50 40 L84 52" stroke="#160F0C" stroke-width="10" stroke-linecap="round"></path><path d="M50 40 L84 52" stroke="#3A2A30" stroke-width="5" stroke-linecap="round"></path></svg>
+<span style="font-family: 'Patrick Hand', cursive; font-size: 16px; background: #F4ECD8; padding: 0 8px; border: 2px solid #160F0C; border-radius: 3px">{{tl.loupe.tag}}</span>
+</button>
+
+<div style="position: absolute; left: 0; bottom: 0; width: 140px; height: 90px; background: #B8864E; border: 3px solid #160F0C; border-bottom: 0; box-sizing: border-box; font-family: 'Patrick Hand', cursive; font-size: 16px; padding: 8px 10px; line-height: 1.2">Back room<br>{{invCount}} item(s)</div>
+
+<div style="position: absolute; left: 20px; top: 0; height: 30px; padding: 0 14px; background: rgba(22,15,12,.85); color: #F4ECD8; border-radius: 0 0 10px 10px; display: flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 800">
+<span>Corner Counter · Day 3</span><span>Cash <span style="color: #FFD27A">${{cash}}</span></span><span>Rep {{rep}}</span><span>Customer {{custNum}}/{{custTotal}}</span>
+</div>
+
+<div class="vignette" style="position: absolute; inset: 0; pointer-events: none"></div>
+
+<sc-if value="{{dayOver}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 380px; top: 60px; width: 520px; height: 420px; background: #FBF5E6; border: 3px solid #160F0C; box-shadow: 6px 8px 0 rgba(0,0,0,.4); transform: rotate(-1deg); padding: 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; overflow: auto; font-family: 'Patrick Hand', cursive">
+<div style="font-size: 30px">End of day ledger</div>
+<sc-for list="{{ledger}}" as="e" hint-placeholder-count="3">
+<div style="display: flex; justify-content: space-between; gap: 16px; border-bottom: 2px dashed #B8A88A; padding-bottom: 6px; font-size: 17px; line-height: 1.25">
+<div style="display: flex; flex-direction: column"><span>{{e.name}}</span><span style="color: {{e.noteColor}}; font-size: 15px">{{e.note}}</span></div>
+<span style="color: {{e.noteColor}}; white-space: nowrap; font-size: 20px">{{e.delta}}</span>
+</div>
+</sc-for>
+<sc-if value="{{ledgerEmpty}}" hint-placeholder-val="{{ false }}"><div style="font-size: 17px">You bought nothing today. Safe, but the case is empty.</div></sc-if>
+<div style="font-size: 20px; margin-top: auto">{{ledgerTotal}}</div>
+<a href="Workbench.dc.html" style="align-self: flex-start; font-family: Nunito, sans-serif; font-size: 15px; font-weight: 900; color: #FFFFFF; background: #2F6B4F; border: 3px solid #160F0C; padding: 10px 16px; border-radius: 10px; text-decoration: none; box-shadow: 0 4px 0 #160F0C">Close up · go to the bench</a>
+</div>
+</sc-if>
+
+<div style="position: absolute; left: 330px; top: 640px; width: 620px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<sc-if value="{{hasCustomer}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 10px">
+<button onClick="{{buy}}" style="height: 44px; padding: 0 20px; border-radius: 10px; border: 3px solid #160F0C; background: #E8B83E; color: #160F0C; font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 #160F0C">Buy for ${{offer}}</button>
+<button onClick="{{haggle}}" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 3px solid #160F0C; background: #FBF5E6; color: #160F0C; font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 #160F0C">Haggle to ${{counter}}</button>
+<button onClick="{{tl.id.use}}" disabled="{{tl.id.off}}" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 3px solid #160F0C; background: #FBF5E6; color: #160F0C; font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 #160F0C; opacity: {{tl.id.op}}">Ask for ID</button>
+<button onClick="{{pass}}" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 3px solid #160F0C; background: #4E2E1A; color: #F4ECD8; font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 #160F0C">Pass</button>
+</div>
+</sc-if>
+</div>
+<div style="position: absolute; left: 330px; top: 600px; width: 620px; text-align: center; font-size: 14px; font-weight: 800; color: #F4ECD8; text-shadow: 0 2px 0 #160F0C, 0 0 6px #160F0C">{{log}}</div>
+<button onClick="{{reset}}" style="position: absolute; right: 20px; top: 0; height: 30px; padding: 0 12px; border: 0; border-radius: 0 0 10px 10px; background: rgba(22,15,12,.85); color: #C9B49A; font-size: 12px; font-weight: 800">Restart day</button>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+const CUSTOMERS = [
+  { name: 'Mr. Okafor', skin: '#8E5C3E', skinShade: '#6E4430', hair: '#D9D2C7', hairShade: '#A89E92', eye: '#4A2E1A', style: 'grey', glasses: true, coat: '#8A6E52', coatShade: '#6A523C', shirt: '#F2E6D0', mood: 'calm', look: 0,
+    kind: 'ring', item: 'Old gold ring', metal: '#E8B83E', stone: '#B83A48', ask: 180, looks: 260, worth: 260, risk: 'none', patience: 2, grams: '4.1 g',
+    say: 'Evening. This was my mother’s ring. I could let it go for $180.', tells: [],
+    facts: { Stone: 'Garnet, clean', Weight: '4.1 g', Metal: '14k gold', 'Hot sheet': 'Clear', ID: 'License, matches' } },
+  { name: 'Jayden', skin: '#F0C9A6', skinShade: '#D6A47E', hair: '#6A3E22', hairShade: '#4A2A16', eye: '#2F5F8A', style: 'short', cap: true, coat: '#C4503E', coatShade: '#9E3C2E', shirt: '#2A2530', mood: 'proud', look: 3,
+    kind: 'chain', item: '“Gold” chain', metal: '#E8B83E', stone: '#000000', ask: 300, looks: 450, worth: 15, risk: 'fake', key: 'acid', patience: 1, grams: '22.0 g',
+    say: 'Found it in my uncle’s stuff. Solid gold, easy. $300, no haggling.', tells: ['Talks fast'],
+    facts: { Stone: 'None, stamp blurry', Weight: '22 g, light', Metal: 'Plated brass! FAKE', 'Hot sheet': 'Clear', ID: 'School ID' } },
+  { name: 'Rosa', skin: '#E0AA84', skinShade: '#C08A64', hair: '#3E2622', hairShade: '#2A1816', eye: '#5A3A26', style: 'long', earrings: true, coat: '#4F8A72', coatShade: '#3A6B57', shirt: '#F2E6D0', mood: 'calm', look: 0,
+    kind: 'stone', item: 'Rough blue stone', metal: '#000000', stone: '#4F7FD0', ask: 400, looks: 650, worth: 650, risk: 'none', patience: 3, grams: '3.2 ct',
+    say: 'Brought this back from a trip. Someone said sapphire? I’d take $400.', tells: [],
+    facts: { Stone: 'Natural sapphire', Weight: '3.2 ct rough', Metal: 'n/a', 'Hot sheet': 'Clear', ID: 'Passport, matches' } },
+  { name: 'Man in a hood', skin: '#D8A880', skinShade: '#B88A64', hair: '#22202A', hairShade: '#161419', eye: '#3A4A3A', style: 'short', hood: true, coat: '#4E5468', coatShade: '#383C4C', shirt: '#2A2530', mood: 'nervous', look: -5,
+    kind: 'bracelet', item: 'Tennis bracelet', metal: '#DCE3EA', stone: '#FFFFFF', ask: 900, looks: 2400, worth: 2400, risk: 'stolen', key: 'hot', patience: 1, grams: '14.0 g',
+    say: 'Diamonds, white gold. $900 cash. Right now. I’m in a hurry, man.', tells: ['Keeps watching the door', 'Wants cash fast'],
+    facts: { Stone: 'Real diamonds', Weight: '14 g', Metal: '18k white gold', 'Hot sheet': 'MATCH! Stolen Tue', ID: '“Left it at home”' } },
+  { name: 'Mrs. Lindqvist', skin: '#F4D6C0', skinShade: '#DDB298', hair: '#E6E0EC', hairShade: '#B8B0C2', eye: '#4F7FA8', style: 'bun', earrings: true, coat: '#7E5588', coatShade: '#5F3F6A', shirt: '#F2E6D0', mood: 'calm', look: 2,
+    kind: 'ring', item: 'Solitaire ring', metal: '#DCE3EA', stone: '#EAF6FB', ask: 600, looks: 1100, worth: 90, risk: 'fake', key: 'loupe', patience: 2, grams: '3.6 g',
+    say: 'My late husband said it was a full carat, dear. I’d like $600, please.', tells: [],
+    facts: { Stone: 'Cubic zirconia! FAKE', Weight: '3.6 g', Metal: '14k white gold', 'Hot sheet': 'Clear', ID: 'License, matches' } }
+];
+const TOOLS = [['loupe', 'Loupe', 'Stone'], ['scale', 'Scale', 'Weight'], ['acid', 'Acid test', 'Metal'], ['hot', 'Hot sheet', 'Hot sheet'], ['id', 'Ask for ID', 'ID']];
+const OPEN = 14 * 60, CLOSE = 18 * 60;
+const START = () => ({ i: 0, t: OPEN + 15, cash: 1400, rep: 12, offer: CUSTOMERS[0].ask, haggles: 0, used: {}, bought: [], inv: [{ name: 'Scrap silver', paid: 35 }], log: 'Click a tool on the bench to check the piece. Each check takes 10 minutes.', line: CUSTOMERS[0].say });
+const fmt = (m) => { const h = Math.floor(m / 60); return String((h - 1) % 12 + 1).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = START(); }
+  next(log, extra) {
+    const s = { ...this.state, ...(extra || {}) };
+    let i = s.i + 1;
+    const t = s.t + 15;
+    const late = t >= CLOSE && i < CUSTOMERS.length;
+    if (t >= CLOSE) i = CUSTOMERS.length;
+    const c = CUSTOMERS[i];
+    this.setState({ ...(extra || {}), i, t: Math.min(t, CLOSE), offer: c ? c.ask : 0, haggles: 0, used: {}, line: c ? c.say : '', log: c ? log : log + (late ? ' It’s 6:00. The rest of the line goes home.' : ' That’s everyone today.') });
+  }
+  renderVals() {
+    const s = this.state;
+    const cu = CUSTOMERS[s.i];
+    const has = !!cu;
+    const round = (v) => Math.max(5, Math.round(v / 5) * 5);
+    const n = Object.keys(s.used).length;
+    const truth = has && (cu.risk !== 'fake' || s.used[cu.key]);
+    const center = has ? (truth ? cu.worth : cu.looks) : 0;
+    const spread = [0.5, 0.3, 0.15, 0.08, 0.04, 0][n];
+    const left = has ? cu.patience - s.haggles : 0;
+    const tl = {};
+    TOOLS.forEach(([k, label]) => {
+      const done = has && !!s.used[k];
+      const off = !has || done || s.t + 10 > CLOSE;
+      tl[k] = { tag: done ? label + ' ✓' : label, off, op: off && !done ? '0.45' : '1', use: () => { if (!off) this.setState({ used: { ...s.used, [k]: true }, t: s.t + 10, log: label + ': ' + cu.facts[TOOLS.find((x) => x[0] === k)[2]] + '.' }); } };
+    });
+    const ledger = s.bought.map((b) => {
+      const k = CUSTOMERS[b.ci];
+      if (k.risk === 'stolen') return { name: k.item, note: 'A detective came by. Stolen: seized, no refund. Rep −4.', noteColor: '#8E2A1A', delta: '−$' + b.paid, v: -b.paid };
+      const d = k.worth - b.paid;
+      if (k.risk === 'fake') return { name: k.item, note: k.facts[k.key === 'acid' ? 'Metal' : 'Stone'] + ' Worth about $' + k.worth + '.', noteColor: '#8E2A1A', delta: '−$' + -d, v: d };
+      return { name: k.item, note: 'Genuine. Worth about $' + k.worth + ' before crafting.', noteColor: d >= 0 ? '#1E5A3E' : '#8E2A1A', delta: (d >= 0 ? '+$' : '−$') + Math.abs(d), v: d };
+    });
+    const total = ledger.reduce((a, e) => a + e.v, 0);
+    return {
+      hasCustomer: has, dayOver: !has, c: cu || {}, cust: cu || null, tl,
+      custNum: Math.min(s.i + 1, CUSTOMERS.length), custTotal: CUSTOMERS.length,
+      clock: fmt(s.t), scaleText: has && s.used.scale ? cu.grams : '0.0 g',
+      cash: s.cash, rep: s.rep, offer: s.offer, counter: has ? round(s.offer * 0.85) : 0, line: s.line + (has ? '  (patience ' + (left > 0 ? '●'.repeat(left) : 'gone') + ')' : ''), log: s.log,
+      kindRing: has && cu.kind === 'ring', kindChain: has && cu.kind === 'chain', kindStone: has && cu.kind === 'stone', kindBracelet: has && cu.kind === 'bracelet',
+      itemName: has ? cu.item : 'closed',
+      facts: TOOLS.map(([k, , f]) => { const v = has && s.used[k] ? cu.facts[f] : '?'; return { k: f, v, color: /FAKE|MATCH|home/.test(v) ? '#8E2A1A' : '#22181A' }; }),
+      tells: has ? cu.tells : [],
+      estimate: has ? (spread === 0 ? '$' + center : '$' + round(center * (1 - spread)) + '–' + round(center * (1 + spread))) : '',
+      invCount: s.inv.length,
+      ledger, ledgerEmpty: ledger.length === 0,
+      ledgerTotal: 'Net on today’s buys: ' + (total >= 0 ? '+$' : '−$') + Math.abs(total),
+      buy: () => {
+        if (s.cash < s.offer) { this.setState({ log: 'Not enough cash for that.' }); return; }
+        this.next('Bought the ' + cu.item.toLowerCase() + ' for $' + s.offer + '. Into the back room.', { cash: s.cash - s.offer, inv: [...s.inv, { name: cu.item, paid: s.offer }], bought: [...s.bought, { ci: s.i, paid: s.offer }] });
+      },
+      haggle: () => {
+        if (left <= 0) { this.next('They had enough and walked out. Rep −1.', { rep: s.rep - 1 }); return; }
+        const o = round(s.offer * 0.85);
+        this.setState({ offer: o, haggles: s.haggles + 1, line: left === 1 ? 'Fine. $' + o + '. Last offer.' : 'Hmm… OK. $' + o + '.', log: 'You talked them down to $' + o + '.' });
+      },
+      pass: () => this.next('You passed on the ' + cu.item.toLowerCase() + '.'),
+      reset: () => this.setState(START())
+    };
+  }
+}
+</script>
+</body>
+</html>

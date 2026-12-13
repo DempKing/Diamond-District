@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Diamond District: art direction</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&amp;family=Nunito:wght@400;600;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#B84A3A}a:hover{color:#8E3426}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; padding: 28px 56px; background: #2E231D; color: #F4ECD8; font-family: Nunito, system-ui, sans-serif; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: #E8B83E; font-weight: 800">Art direction · third pass</div>
+<h1 style="margin: 0; font-size: 44px; font-weight: 900; line-height: 1.05">Cozy bench, inked faces</h1>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #D8C8B0; max-width: 700px">Inspired by the feel of cozy shop sims like ReStory, built as our own world. First person from behind the jeweler’s bench, the customer framed in the service window with the street behind, chunky warm-lit 3D props, and comic-style inked customers.</p>
+</div>
+
+<div style="background: #F4ECD8; color: #22181A; border: 3px solid #160F0C; border-radius: 6px; padding: 14px 20px 10px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; font-weight: 800; color: #E8B83E; letter-spacing: 0.12em">REGULARS AT THE COUNTER</div>
+<div style="display: flex; justify-content: space-between">
+<sc-for list="{{cast}}" as="p" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 2px; width: 190px">
+<div style="width: 156px; height: 186px; overflow: hidden">
+<div style="width: 260px; height: 320px; transform: scale(0.6); transform-origin: top left">
+<dc-import name="Customer" c="{{p}}" hint-size="260px,320px"></dc-import>
+</div>
+</div>
+<div style="font-size: 14px; font-weight: 800">{{p.name}}</div>
+<div style="font-size: 12px; color: #5A4A40">{{p.role}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 12px; font-weight: 800; color: #E8B83E; letter-spacing: 0.12em">PALETTE</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{swatches}}" as="sw" hint-placeholder-count="8">
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div style="height: 38px; border-radius: 4px; border: 2px solid #F4ECD8; background: {{sw.hex}}"></div>
+<div style="font-size: 12px; font-weight: 700">{{sw.name}}</div>
+<div style="font-size: 11px; color: #C9B49A">{{sw.hex}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 12px; font-weight: 800; color: #E8B83E; letter-spacing: 0.12em">TYPE AND UI</div>
+<div style="background: #FBF5E6; color: #22181A; border: 3px solid #160F0C; padding: 14px; display: flex; flex-direction: column; gap: 10px; transform: rotate(-1deg)">
+<div style="font-family: 'Patrick Hand', cursive; font-size: 28px; line-height: 1.1">Appraisal: solitaire ring</div>
+<div style="font-size: 14px; line-height: 1.45">The interface lives in the room: hand-lettered notepads (Patrick Hand), tools you click on the bench, a clipboard hot sheet, an LED clock. Plain white speech boxes. Chunky buttons (Nunito) only for choices.</div>
+<div style="display: flex; gap: 8px">
+<span style="font-size: 14px; font-weight: 800; padding: 8px 14px; border-radius: 12px; border: 3px solid #160F0C; background: #E8B83E; color: #160F0C; box-shadow: 0 3px 0 #160F0C">Buy</span>
+<span style="font-size: 14px; font-weight: 800; padding: 8px 14px; border-radius: 12px; border: 3px solid #160F0C; background: #FFFFFF; box-shadow: 0 3px 0 #160F0C">Haggle</span>
+<span style="font-size: 14px; font-weight: 800; padding: 8px 14px; border-radius: 12px; border: 3px solid #160F0C; background: #4E2E1A; color: #F4ECD8; box-shadow: 0 3px 0 #160F0C">Pass</span>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 12px; font-weight: 800; color: #E8B83E; letter-spacing: 0.12em">RULES FOR ARTISTS</div>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; line-height: 1.4">
+<li>Fixed first-person view: bench in front, service window center, shelves left and right.</li>
+<li>Props are chunky and slightly toy-like, lit warm by lamps; corners fall into shadow.</li>
+<li>Customers are 2D comic caricatures: thick dark ink, one cel shadow, strong noses and brows.</li>
+<li>The street outside sets the time of day: dusk now, neon at night.</li>
+<li>Our own street, cast and signage: borrow the mood, never another game’s art.</li>
+</ul>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      cast: [
+        { name: 'Mr. Okafor', role: 'Retired, selling heirlooms', skin: '#9A6646', skinShade: '#7E4F35', hair: '#D9D2C7', hairShade: '#B8AFA3', eye: '#5A3A22', style: 'grey', glasses: true, coat: '#A68A6A', coatShade: '#86694E', shirt: '#FFF4E6', mood: 'calm', look: 0 },
+        { name: 'Jayden', role: 'Big talker, fake gold', skin: '#F6D2B0', skinShade: '#E0AE88', hair: '#7A4A2A', hairShade: '#5A341C', eye: '#3F7FB0', style: 'short', cap: true, coat: '#E0675A', coatShade: '#BF4E44', shirt: '#2E2A33', mood: 'proud', look: 3 },
+        { name: 'Rosa', role: 'Traveler, rough stones', skin: '#E8B48E', skinShade: '#CC946E', hair: '#4A2E2A', hairShade: '#33201E', eye: '#6B4A8A', style: 'long', earrings: true, coat: '#6FA88C', coatShade: '#4F8770', shirt: '#FFF4E6', mood: 'calm', look: 0 },
+        { name: 'Man in a hood', role: 'In a hurry. Hot goods', skin: '#E2B08A', skinShade: '#C49270', hair: '#2A2430', hairShade: '#1C1820', eye: '#4A5A4A', style: 'short', hood: true, coat: '#5E6478', coatShade: '#454A5C', shirt: '#2E2A33', mood: 'nervous', look: -5 },
+        { name: 'Mrs. Lindqvist', role: 'Widow, sincere, fooled', skin: '#FBE0CB', skinShade: '#E8BFA2', hair: '#E6E0EC', hairShade: '#C8C0D2', eye: '#5F8FB8', style: 'bun', earrings: true, coat: '#9C6FA6', coatShade: '#7E5588', shirt: '#FFF4E6', mood: 'calm', look: 2 }
+      ],
+      swatches: [
+        { name: 'Ink', hex: '#160F0C' },
+        { name: 'Dark planks', hex: '#2E231D' },
+        { name: 'Bench wood', hex: '#6E4328' },
+        { name: 'Bench mat', hex: '#2F6B4F' },
+        { name: 'Note paper', hex: '#FBF5E6' },
+        { name: 'Brass', hex: '#E8B83E' },
+        { name: 'Dusk sky', hex: '#D9796A' },
+        { name: 'Neon', hex: '#FF6FA0' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

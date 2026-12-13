@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Customer portrait</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 260px; height: 320px">
+<svg width="260" height="320" viewBox="0 0 260 320" role="img" aria-label="{{label}}">
+<g display="{{dHood}}"><path d="M60 150 C50 50 210 50 200 150 L214 262 L46 262 Z" fill="{{c.coatShade}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path></g>
+<g display="{{dLong}}"><path d="M72 118 C64 50 196 50 188 118 L198 232 C170 248 90 248 62 232 Z" fill="{{c.hairShade}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path></g>
+<path d="M20 320 C26 244 72 212 130 212 C188 212 234 244 240 320 Z" fill="{{c.coat}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path>
+<path d="M152 214 C198 220 230 250 236 320 L174 320 C180 272 170 238 152 214 Z" fill="{{c.coatShade}}"></path>
+<path d="M96 222 L118 268 M164 222 L142 268" fill="none" stroke="#22181A" stroke-width="3" stroke-linecap="round"></path>
+<path d="M110 212 L130 250 L150 212 Z" fill="{{c.shirt}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path>
+<path d="M114 172 L114 220 Q130 230 146 220 L146 172 Z" fill="{{c.skin}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path>
+<path d="M115 180 Q130 200 145 180 L145 200 Q130 212 115 200 Z" fill="{{c.skinShade}}"></path>
+<ellipse cx="85" cy="130" rx="9" ry="14" fill="{{c.skin}}" stroke="#22181A" stroke-width="3.5"></ellipse>
+<ellipse cx="175" cy="130" rx="9" ry="14" fill="{{c.skin}}" stroke="#22181A" stroke-width="3.5"></ellipse>
+<path d="M84 108 C84 60 176 60 176 108 C176 150 164 182 130 192 C96 182 84 150 84 108 Z" fill="{{c.skin}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path>
+<path d="M160 96 C176 114 174 160 146 186 C158 158 162 128 160 96 Z" fill="{{c.skinShade}}"></path>
+<path d="M104 182 Q130 196 156 182 Q130 190 104 182 Z" fill="{{c.skinShade}}"></path>
+<g display="{{dOld}}"><path d="M106 92 Q130 86 154 92 M112 100 Q130 95 148 100" fill="none" stroke="#22181A" stroke-width="1.8" stroke-linecap="round" opacity="0.55"></path><path d="M98 138 Q104 142 110 138 M150 138 Q156 142 162 138" fill="none" stroke="#22181A" stroke-width="1.8" stroke-linecap="round" opacity="0.6"></path></g>
+<ellipse cx="110" cy="128" rx="10" ry="7" fill="#FFFDF6" stroke="#22181A" stroke-width="2"></ellipse>
+<ellipse cx="150" cy="128" rx="10" ry="7" fill="#FFFDF6" stroke="#22181A" stroke-width="2"></ellipse>
+<circle cx="{{eyeL}}" cy="128" r="5" fill="{{c.eye}}"></circle>
+<circle cx="{{eyeR}}" cy="128" r="5" fill="{{c.eye}}"></circle>
+<circle cx="{{eyeL}}" cy="128" r="2.5" fill="#22181A"></circle>
+<circle cx="{{eyeR}}" cy="128" r="2.5" fill="#22181A"></circle>
+<circle cx="{{hiL}}" cy="126" r="1.5" fill="#FFFFFF"></circle>
+<circle cx="{{hiR}}" cy="126" r="1.5" fill="#FFFFFF"></circle>
+<path d="M99 125 Q110 117 121 124 M139 124 Q150 117 161 125" fill="none" stroke="#22181A" stroke-width="3.5" stroke-linecap="round"></path>
+<path d="{{brows}}" fill="none" stroke="{{browColor}}" stroke-width="5.5" stroke-linecap="round"></path>
+<path d="M130 126 C128 140 121 148 125 153 C129 157 138 155 141 150" fill="{{c.skin}}" stroke="#22181A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+<path d="M134 152 Q138 152 140 149" fill="none" stroke="{{c.skinShade}}" stroke-width="3"></path>
+<path d="M110 150 Q105 160 110 170 M150 150 Q155 160 150 170" fill="none" stroke="#22181A" stroke-width="1.8" stroke-linecap="round" opacity="0.45"></path>
+<path d="{{mouth}}" fill="none" stroke="#22181A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></path>
+<g display="{{dShort}}"><path d="M78 116 C70 70 98 46 130 46 C164 46 192 70 182 116 L174 96 L166 116 L156 90 L146 110 L132 84 L118 110 L106 90 L96 114 L88 98 Z" fill="{{c.hair}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path></g>
+<g display="{{dLong}}"><path d="M78 118 C72 64 100 46 130 46 C164 46 190 66 182 118 C174 98 166 90 158 82 C156 98 148 106 138 110 C140 94 136 84 130 78 C122 94 110 106 96 110 C100 96 100 88 98 82 C88 92 82 104 78 118 Z" fill="{{c.hair}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path><path d="M80 110 C72 150 74 190 68 214 L88 206 C90 170 88 140 92 116 Z M180 110 C188 150 186 190 192 214 L172 206 C170 170 172 140 168 116 Z" fill="{{c.hair}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path></g>
+<g display="{{dGrey}}"><path d="M85 126 C81 112 83 98 92 90 L99 95 C96 106 96 116 98 126 Z M175 126 C179 112 177 98 168 90 L161 95 C164 106 164 116 162 126 Z" fill="{{c.hair}}" stroke="#22181A" stroke-width="3" stroke-linejoin="round"></path><path d="M108 160 Q130 150 152 160 Q146 168 130 164 Q114 168 108 160 Z" fill="{{c.hair}}" stroke="#22181A" stroke-width="2.5" stroke-linejoin="round"></path><path d="M112 176 Q130 196 148 176 Q140 192 130 192 Q120 192 112 176 Z" fill="{{c.hair}}" stroke="#22181A" stroke-width="2.5" stroke-linejoin="round"></path></g>
+<g display="{{dBun}}"><circle cx="130" cy="48" r="20" fill="{{c.hair}}" stroke="#22181A" stroke-width="3.5"></circle><path d="M84 112 C80 66 108 56 132 56 C160 56 180 70 176 112 C166 84 140 74 112 86 C100 92 90 100 84 112 Z" fill="{{c.hair}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path></g>
+<g display="{{dCap}}"><path d="M80 96 C80 44 180 44 180 96 Z" fill="#33507A" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path><path d="M74 94 L208 92 Q218 100 206 106 L80 104 Z" fill="#243C60" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path></g>
+<g display="{{dHood}}"><path d="M84 108 C84 60 176 60 176 108 C160 100 100 100 84 108 Z" fill="#0E0A10" opacity="0.35"></path><path d="M66 142 C58 58 202 58 194 142 C188 80 72 80 66 142 Z" fill="{{c.coatShade}}" stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"></path><path d="M100 196 L98 208 M162 196 L164 208" stroke="#22181A" stroke-width="2"></path></g>
+<g display="{{dGlasses}}"><rect x="95" y="117" width="30" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.15" stroke="#22181A" stroke-width="3"></rect><rect x="135" y="117" width="30" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.15" stroke="#22181A" stroke-width="3"></rect><path d="M125 126 L135 126" stroke="#22181A" stroke-width="3"></path></g>
+<g display="{{dEarrings}}"><circle cx="84" cy="148" r="4.5" fill="#E8B83E" stroke="#22181A" stroke-width="1.8"></circle><circle cx="176" cy="148" r="4.5" fill="#E8B83E" stroke="#22181A" stroke-width="1.8"></circle></g>
+<g display="{{dSweat}}"><path d="M186 92 Q194 106 186 114 Q178 106 186 92 Z" fill="#A9DDF0" stroke="#22181A" stroke-width="2"></path></g>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"c":{"editor":null},"$preview":{"width":260,"height":320}}'>
+const DEFAULT = { name: 'Rosa', skin: '#E8B48E', skinShade: '#C98F6A', hair: '#3E2622', hairShade: '#2A1816', eye: '#5A3A26', coat: '#4F8A72', coatShade: '#3A6B57', shirt: '#F2E6D0', style: 'long', earrings: true, mood: 'calm', look: 0 };
+const BROWS = { calm: 'M98 114 Q110 108 122 113 M138 113 Q150 108 162 114', nervous: 'M98 110 Q110 110 122 104 M138 104 Q150 110 162 110', proud: 'M98 112 Q110 104 122 110 M138 108 Q150 100 162 106' };
+const MOUTHS = { calm: 'M116 168 Q130 176 144 168', nervous: 'M118 172 Q124 167 130 172 Q136 177 142 171', proud: 'M114 168 Q132 178 148 162' };
+const show = (b) => (b ? 'inline' : 'none');
+class Component extends DCLogic {
+  renderVals() {
+    const c = this.props.c ?? DEFAULT;
+    const look = c.look || 0;
+    const mood = c.mood || 'calm';
+    return {
+      c, label: (c.name || 'Customer') + ', portrait',
+      eyeL: 110 + look, eyeR: 150 + look, hiL: 108 + look, hiR: 148 + look,
+      brows: BROWS[mood], mouth: MOUTHS[mood], browColor: c.style === 'grey' || c.style === 'bun' ? c.hairShade : '#22181A',
+      dShort: show(c.style === 'short' && !c.hood && !c.cap), dLong: show(c.style === 'long'), dGrey: show(c.style === 'grey'), dBun: show(c.style === 'bun'),
+      dCap: show(!!c.cap), dHood: show(!!c.hood), dOld: show(c.style === 'grey' || c.style === 'bun'),
+      dGlasses: show(!!c.glasses), dEarrings: show(!!c.earrings), dSweat: show(mood === 'nervous')
+    };
+  }
+}
+</script>
+</body>
+</html>

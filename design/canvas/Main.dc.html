@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Diamond District: game overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#D4A64A}a:hover{color:#F0C76A}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1400px; box-sizing: border-box; padding: 56px 64px; background: #12201C; color: #F3EBDD; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 36px">
+
+<header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; border-bottom: 1px solid #2F4A41; padding-bottom: 28px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: #D4A64A; font-weight: 600">Game concept · mock-up for approval</div>
+<h1 style="margin: 0; font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 72px; line-height: 1; letter-spacing: 0.02em">Diamond District</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.5; color: #C9BFAE; max-width: 720px">You run a rinky-dink jewelry counter. People walk in to sell you rings, chains and raw stones. Buy smart, pass on junk, craft finished pieces at your bench, and sell them for more. A better shop brings better customers and better suppliers.</p>
+</div>
+<svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true" style="flex-shrink: 0">
+<polygon points="20,44 40,20 80,20 100,44 60,104" fill="none" stroke="#D4A64A" stroke-width="3" stroke-linejoin="round"></polygon>
+<polyline points="20,44 100,44" fill="none" stroke="#D4A64A" stroke-width="2"></polyline>
+<polyline points="40,20 50,44 60,104 70,44 80,20" fill="none" stroke="#D4A64A" stroke-width="2" stroke-linejoin="round"></polyline>
+<polyline points="50,44 60,20 70,44" fill="none" stroke="#D4A64A" stroke-width="2" stroke-linejoin="round"></polyline>
+</svg>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 30px">The core loop: one shop day</h2>
+<div style="display: flex; align-items: stretch; gap: 10px">
+<sc-for list="{{loop}}" as="step" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 10px; flex: 1 1 0">
+<div style="flex: 1 1 0; background: #1B2E28; border: 1px solid #2F4A41; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px; height: 100%; box-sizing: border-box">
+<div style="font-size: 12px; font-weight: 700; color: #D4A64A; letter-spacing: 0.12em">STEP {{step.n}}</div>
+<div style="font-size: 18px; font-weight: 600">{{step.title}}</div>
+<div style="font-size: 14px; line-height: 1.45; color: #C9BFAE">{{step.body}}</div>
+</div>
+<sc-if value="{{step.arrow}}" hint-placeholder-val="{{ true }}">
+<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="flex-shrink: 0"><path d="M3 9h11M10 4l5 5-5 5" fill="none" stroke="#D4A64A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 14px; color: #A89E8C">Then the day ends: pay rent, see your reputation change, and the loop starts again with a slightly better crowd.</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 30px">Shop tiers: what upgrading unlocks</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{tiers}}" as="t" hint-placeholder-count="4">
+<div style="background: #1B2E28; border: 1px solid #2F4A41; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<div style="font-size: 12px; font-weight: 700; color: #D4A64A; letter-spacing: 0.12em">TIER {{t.n}}</div>
+<div style="font-size: 13px; color: #A89E8C">{{t.cost}}</div>
+</div>
+<div style="font-family: 'DM Serif Display', serif; font-size: 24px">{{t.name}}</div>
+<div style="font-size: 14px; line-height: 1.5; color: #C9BFAE"><span style="color: #F3EBDD; font-weight: 600">Customers:</span> {{t.customers}}</div>
+<div style="font-size: 14px; line-height: 1.5; color: #C9BFAE"><span style="color: #F3EBDD; font-weight: 600">Suppliers:</span> {{t.suppliers}}</div>
+<div style="font-size: 14px; line-height: 1.5; color: #C9BFAE"><span style="color: #F3EBDD; font-weight: 600">Shop:</span> {{t.shop}}</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 26px">Proposed build order</h2>
+<ol style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.45; color: #C9BFAE">
+<li><span style="color: #F3EBDD; font-weight: 600">Counter loop:</span> customers, offers, buy / pass / haggle, cash.</li>
+<li><span style="color: #F3EBDD; font-weight: 600">Appraisal:</span> loupe, scale and acid test reveal true value.</li>
+<li><span style="color: #F3EBDD; font-weight: 600">Workbench:</span> recipes, materials, craft quality.</li>
+<li><span style="color: #F3EBDD; font-weight: 600">Display case and selling:</span> set prices, buyers browse.</li>
+<li><span style="color: #F3EBDD; font-weight: 600">Upgrades:</span> reputation, tiers, suppliers, saves.</li>
+<li><span style="color: #F3EBDD; font-weight: 600">Art and audio pass,</span> then polish.</li>
+</ol>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 26px">Decided</h2>
+<ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.45; color: #C9BFAE">
+<li><span style="color: #F3EBDD; font-weight: 600">View:</span> first person, behind the counter.</li>
+<li><span style="color: #F3EBDD; font-weight: 600">Risk:</span> plated metal, fake stones and stolen goods. Every check costs time, and the clock closes the shop.</li>
+<li><span style="color: #F3EBDD; font-weight: 600">Crafting:</span> a timing minigame per step. Your hands set the quality: Rough, Standard, Fine, Masterwork.</li>
+<li><span style="color: #F3EBDD; font-weight: 600">Still open:</span> art style (needs a stronger direction) and platform.</li>
+</ul>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const loop = [
+      { title: 'Customers walk in', body: 'Sellers bring jewelry, scrap metal or loose stones. Buyers come to browse your case.' },
+      { title: 'Appraise and deal', body: 'Spot fakes and stolen goods before you pay, then buy, pass or haggle.' },
+      { title: 'Craft at the bench', body: 'Hammer, solder, set and polish. Your timing decides the quality.' },
+      { title: 'Display and sell', body: 'Price pieces in your case. Good work and fair prices build reputation.' },
+      { title: 'Upgrade the shop', body: 'Spend profit on cases, tools and decor. A better shop draws richer crowds.' }
+    ].map((s, i, a) => ({ ...s, n: i + 1, arrow: i < a.length - 1 }));
+    const tiers = [
+      { n: 1, name: 'Corner Counter', cost: 'Start', customers: 'Walk-ins with scrap gold, old rings, quartz.', suppliers: 'None. You buy only from the public.', shop: 'One cracked display case, a bench vise.' },
+      { n: 2, name: 'Storefront', cost: '$2,500', customers: 'Engagement shoppers, collectors.', suppliers: 'Silver and gold wholesaler.', shop: 'Three cases, a polishing wheel, a sign.' },
+      { n: 3, name: 'Boutique', cost: '$15,000', customers: 'Custom orders, estate sales.', suppliers: 'Gem dealer: sapphire, emerald, ruby.', shop: 'Casting kiln, window display, an apprentice.' },
+      { n: 4, name: 'District Flagship', cost: '$80,000', customers: 'VIP clients, auctions, celebrities.', suppliers: 'Diamond broker, rare-stone imports.', shop: 'Vault, laser engraver, two floors.' }
+    ];
+    return { loop, tiers };
+  }
+}
+</script>
+</body>
+</html>
