@@ -1,6 +1,6 @@
 # Diamond District
 
-A cozy first-person jeweler game. You run a small shop: customers bring jewelry and raw materials (gems, gold, silver) to sell. Appraise them, buy or pass (some are fake, some are stolen), craft them into finished pieces at the bench, and sell them. A better shop brings better customers and suppliers.
+A cozy first-person jeweler game. Buy loose diamonds, gems and metal (watch out for dealers passing off fakes), design your own custom jewelry, craft it at the bench in a skill minigame that sets the craftsmanship grade, then sell it from your display case or deliver it on commission. Walk-ins selling old pieces are a side source of materials. See `design/DESIGN.md`.
 
 ## ▶ Play
 
