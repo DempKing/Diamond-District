@@ -31,7 +31,8 @@
   .frame.checker { background:repeating-conic-gradient(#d9d0c2 0 25%, #efe8dc 0 50%) 0 0/20px 20px; }
   .cap { font-size:11px; color:var(--muted); margin-top:4px; }
   #strip { display:flex; gap:8px; padding:0 18px 18px; flex-wrap:wrap; }
-  #strip .frame { cursor:pointer; }
+  #strip .frame, #turns .frame { cursor:pointer; }
+  #turns { display:flex; gap:8px; padding:0 18px 18px; flex-wrap:wrap; }
   #cast { min-width:160px; }
   input[type=number] { width:80px; background:#FBF5E6; border:2px solid var(--ink); border-radius:4px; padding:3px; }
 </style>
@@ -70,6 +71,7 @@
     <div><div class="frame" id="small"></div><div class="cap">Game size, ~300 px tall</div></div>
   </div>
   <div id="strip"></div>
+  <div id="turns" class="strip2"></div>
 </div>
 <script>
 (function () {
@@ -86,7 +88,7 @@
   function buildFields() {
     const host = $('fields'); host.innerHTML = '';
     R.SCHEMA.forEach((grp, gi) => {
-      const det = document.createElement('details'); det.open = gi < 3;
+      const det = document.createElement('details'); det.open = gi < 2 || grp.group === 'Pose';
       det.innerHTML = `<summary>${grp.group}</summary>`;
       grp.fields.forEach(([path, type, a, b, step]) => {
         const row = document.createElement('div'); row.className = 'f';
@@ -128,6 +130,14 @@
       d.innerHTML = `<div class="frame">${R.render(spec, { expression: e, height: 200, grain: false, uid: 'st-' + e })}</div><div class="cap">${e}</div>`;
       d.querySelector('.frame').onclick = () => { expr = e; syncExpr(); draw(); };
       strip.appendChild(d);
+    });
+    // turn strip: the current expression at five head turns (click one to set turn)
+    const ts = $('turns'); ts.innerHTML = '';
+    [-0.6, -0.3, 0, 0.3, 0.6].forEach((t) => {
+      const d = document.createElement('div');
+      d.innerHTML = `<div class="frame">${R.render({ ...spec, turn: t }, { expression: expr, height: 200, grain: false, uid: 'tt' + String(t).replace(/[.-]/g, '_') })}</div><div class="cap">turn ${t}</div>`;
+      d.querySelector('.frame').onclick = () => { spec.turn = t; buildFields(); draw(); };
+      ts.appendChild(d);
     });
     document.querySelectorAll('.frame').forEach((fr) => fr.classList.toggle('checker', $('checker').checked));
   }

@@ -9,6 +9,8 @@ illustrate/
   editor.html   trait editor with live preview and export
   render.cjs    batch CLI (Playwright) -> PNGs + contact sheets + manifest.json
   cast.json     the 12 customers
+  testgrid.cjs  test grids: every hair/hat/glasses/beard type at several turns, every hand pose x hand style
+  tests/        the latest test grids (turn_grid.png, hands_grid.png)
 ```
 
 ## Editor
@@ -17,7 +19,8 @@ Open `editor.html` straight from disk (double-click; no server needed), or serve
 
 - Left panel: every trait, built from `DDRig.SCHEMA`. For colour fields, **auto** unsets the value, so shades are derived automatically and optional items (tie, scarf…) are turned off.
 - **Randomize** with a seed, or **Next seed** to step through.
-- Expression buttons, or click a thumbnail in the strip (all 7 expressions are shown at once).
+- Expression buttons, or click a thumbnail in the strip (all 7 expressions are shown at once). Below it, a turn strip shows the current expression at turn -0.6 … 0.6; click one to set `turn`.
+- `turn` and `lean` are the first two sliders under **Body**; hand pose, hand style and hand size are under **Pose**.
 - Toggles for paper grain, the sill guide and a checker background. The game-size preview is about 300 px tall.
 - **Export SVG**, or **Export PNG** at any height (transparent). **Save spec** downloads this character. **Save cast** downloads the loaded cast with this character replaced.
 
@@ -38,6 +41,18 @@ Output:
 - `contact_sheet.png`: every character × every expression.
 - `contact_small.png`: each character's default expression at game size behind a mock sill.
 
+## Test grids
+
+```
+node testgrid.cjs turn  --out tests/turn_grid.png --cell 150 --columns 4   # every hair, hat, glasses, beard/moustache type at turn -0.6 / 0 / 0.6
+node testgrid.cjs hands --out tests/hands_grid.png --cell 200             # every hand pose x normal / chunky / slender / knobbly
+node testgrid.cjs cast cast.json --turns -0.6,0.6 --expressions all --out cast_turns.png
+  [--turns own]  use each character's own turn   [--zoom x,y,w,h]  close-up of part of the frame
+  [--filter re]  only rows whose label matches  [--columns n]     wrap rows into columns
+```
+
+Run the turn grid after touching any hair style, hat, glasses or facial hair: every one has to hold together at turn ±0.6.
+
 In the 3D scene, draw a PNG onto the existing 520×640 customer canvas (same aspect) instead of `customerSVG(c)`.
 
 ## Spec format
@@ -49,6 +64,9 @@ Every field is optional; `DDRig.DEFAULT` holds the defaults and `normalize(spec)
   "id": "okafor", "name": "Mr. Okafor", "role": "…", "expression": "neutral",   // default expression
   "build": "slim|average|broad|heavy", "height": 0 /* +down / -up, px */, "scale": 1, "neck": 1,
   "skin": "#8E5C3E", "skinShade": "#6E4430", "blushColor": "#E46A66",
+  "turn": 0,              // -1..1 head turn (3/4 view). + = the face turns toward the viewer's right. ±0.6 is a solid 3/4
+  "lean": 0,              // -1..1 torso tilt (+ = top of the body toward the viewer's right); the head counter-tilts
+  "bodyTurn": null,       // optional; default turn * 0.5 (the body rotates less than the head)
   "shadow": 0,            // 0..1 face half in shadow (hooded look) + eye glints
   "lookSide": 1,          // 1 / -1: which way 'shifty' looks
   "head":  { "shape": "oval|round|long|square|heart|pear", "width": 1, "jaw": "soft|square|pointed|round|double|strong|weak",
@@ -59,7 +77,7 @@ Every field is optional; `DDRig.DEFAULT` holds the defaults and `normalize(spec)
   "mouth": { "width": 1, "lips": "thin|full", "lipColor": null, "goldTooth": false, "braces": false },
   "hair":  { "style": "bald|sides|buzz|crop|messy|slick|quiff|long|curly|bob|bun|afro|ponytail|braid|locs",
              "color": "#…", "shade": null, "temples": null /* grey temples on slick */, "volume": 1, "length": 0, "hairline": 0 },
-  "facialHair": { "beard": "none|stubble|goatee|short|full", "mustache": "none|mustache|pencil|walrus|handlebar", "color": null },
+  "facialHair": { "beard": "none|stubble|goatee|short|full", "mustache": "none|mustache|pencil|walrus|handlebar", "color": null },   // stubble = soft tint + fine short strokes
   "outfit": { "top": "coat|suit|jacket|track|hoodie|sweater|cardigan|tshirt|blouse|puffer|dress",
               "color": "#…", "shade": null, "shirt": "#…", "collar": "shirt|open|crew|turtleneck", "trim": null,
               "tie": null, "bowtie": null, "scarf": null, "pocketSquare": null, "brooch": null,
@@ -68,7 +86,8 @@ Every field is optional; `DDRig.DEFAULT` holds the defaults and `normalize(spec)
              "glasses": "none|round|square|cat|half|shades", "glassesColor": "#…", "glassesOnHead": false, "glassesCord": false,
              "earrings": "none|studs|stud1|pearls|hoops|drops", "necklace": "none|chain|thick|pearls|pendant|locket|cross|loupe",
              "metal": "#E8B83E", "gem": "#B83A48", "rings": 0 /* 0..3 on visible hands */, "strap": null, "headphones": null },
-  "pose":  { "hands": "down|raise|clasped|hold|present",
+  "pose":  { "hands": "down|clasped|sill|raise|point|hold|present",   // raise = open wave ("wave" is accepted too)
+             "handStyle": "auto|normal|chunky|slender|knobbly", "handSize": 1,   // auto: heavy -> chunky, age > 0.6 -> knobbly, slim + lashes -> slender
              "item": "none|ring|chain|stone|bracelet|box|watch|coin|pouch|loupe|parcel", "itemMetal": "#…", "itemGem": "#…", "itemColor": "#…" },
   "expressions": { "happy": { "mouth": "smirk" } }   // optional per-character overrides of expression params
 }
@@ -76,9 +95,41 @@ Every field is optional; `DDRig.DEFAULT` holds the defaults and `normalize(spec)
 
 API: `DDRig.render(spec, { expression, height | width, grain, sill, background, uid })` returns an SVG string. `uid` keeps clip/filter IDs unique when several SVGs share one page. `DDRig.randomSpec(seed)` gives a deterministic random character.
 
+### 3/4 view (`turn`)
+
+The head is built front-on and then bent through a surface map (`turnModel()` in `rig.js`):
+
+- Near the outline it is an outline warp: the far side (the side the face turns to) narrows and gets a brow / eye-socket / cheekbone profile, the near side widens to show more skull, and the jaw and chin swing toward the turn.
+- On the face it is a rotation on a flattened cylinder: features slide toward the turn side, and the far eye, brow, lens and nostril narrow. The nose has depth, so its tip sticks out past the face centre, and its bridge line becomes a profile line on the far side. The far cheek falls into shade.
+- The far ear narrows and disappears from about turn 0.33. The near ear slides onto the side of the head. Earrings and glasses arms follow the visible ears.
+- Hair, hats and beards are bent by the same map, so a new hair style or hat works in 3/4 with no extra code. Hair back layers get a parallax shift toward the near side.
+- The body turns by `bodyTurn` (default half the head turn): the chest centre line (zip, tie, buttons, necklace) shifts and the far shoulder narrows. The neck blends the head offset into the body offset.
+
+While `WARP` is set, every shape built from points (`crPath`, `taperD`, `ellD`) and every raw path passed through `wD()` or `line()` is bent. Code that draws in local coordinates (eyes, brows, mouth, hands, items) runs with `withWarp(null, …)`. A circle or rect placed by hand needs `X(x, y)` for its x.
+
+### Hands
+
+`handMetrics()` sizes hands from build and `pose.handSize`, and shapes them from `pose.handStyle`. Each finger is a tapered tube through joint points (`finger()`), with an open base, knuckle creases, an optional fingernail (`nail: 'top' | 'side'`) and an optional ring band (`acc.rings` puts rings on actual fingers: ring finger, then the other hand, then the little finger). The poses are:
+
+| pose | what it shows |
+|---|---|
+| `clasped` | both hand backs, fingers interlaced across each other, thumbs side by side on top |
+| `sill` | forearms lying along the window ledge, one hand resting on the other (good for a customer who has handed over their item) |
+| `raise` / `wave` | open palm to the viewer, fingers spread, thumb out |
+| `point` | fist with the index finger up and in |
+| `hold` | fist around the item, item sticking out of the top |
+| `present` | cupped palms: palms, then the item, then the fingertips and thumbs in front, so the item stays visible |
+| `down` | hands below the sill |
+
+Sleeves are drawn after the hand, so the cuff covers the wrist. Bare forearms (t-shirt, dress) go under the hand.
+
+### Short hair and long hair under hats
+
+With a brimmed hat (cap, beanie, flatcap, fedora, bucket), short styles (crop, messy, slick, quiff, buzz, bun, ponytail, braid, locs) swap their clipped sides for tapered sideburns in front of the ear and a little hair behind the ear (`underHat()`). Long hair puffs out slightly under the brim and ends in separate pointed locks.
+
 ### Layers (back to front)
 
-Ids are in the SVG: `-silhouette` (thick outer ink pass), then `-head-back` (hair back, hood back), `-body` (torso, neck, collars, tie, necklace, lapels, scarf, strap), `-head` (ears, face, wrinkles, beard, eyes, mouth, moustache, nose, hair front, brows, glasses, earrings, hat, effects), and `-hands` (sleeves, hands, held item). The head groups are rotated and shifted per expression.
+Ids are in the SVG: `-silhouette` (thick outer ink pass), then `-head-back` (hair back, hood back), `-body` (torso, neck, collars, tie, necklace, lapels, scarf, strap), `-head` (ears, face, stubble, wrinkles, beard, eyes, mouth, moustache, nose, hair front, brows, glasses, earrings, hat, effects), and `-hands` (sleeves, hands, held item). The head groups are rotated and shifted per expression and counter-tilted against `lean`. The body group rotates by `lean`; the hands follow it (in the `sill` pose only a little, so the hands stay on the ledge).
 
 ## Adding a hair style
 
@@ -93,7 +144,7 @@ mystyle(H, hs) {             // hs = { volume, length }
 }
 ```
 
-Useful head fields: `cx, top, eyeY, chinY, T` (temple half-width), `C` (cheek), `hl` (hairline y), `tY` (temple y), `hw(y)` (head half-width at y), and `contour(offset, y0, y1, step, jitter)`. Optional return keys: `back` (drawn behind the body), `extraFront` (extra shapes in front, e.g. braid segments or locs), `backStrands`, `shine` (scalp highlight), `tie` ([x, y] hair tie), `wisps`, `part`, `temples`. Hair is automatically masked under hats, clipped to the hood opening, given highlights, and casts a shadow onto the forehead.
+Useful head fields: `cx, top, eyeY, chinY, T` (temple half-width), `C` (cheek), `hl` (hairline y), `tY` (temple y), `hw(y)` (head half-width at y), and `contour(offset, y0, y1, step, jitter)`. Optional return keys: `back` (drawn behind the body), `extraFront` (extra shapes in front, e.g. braid segments or locs), `backStrands`, `shine` (scalp highlight), `tie` ([x, y] hair tie), `wisps`, `part`, `temples`. Hair is automatically masked under hats, clipped to the hood opening, given highlights, and casts a shadow onto the forehead. It is also bent for `turn`, so build it front-on and symmetric. `hs.hat` and `hs.brimY` tell a style which hat sits on it.
 
 ## Adding an expression
 

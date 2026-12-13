@@ -64,7 +64,8 @@
       "pose": {
         "hands": "clasped",
         "item": "none"
-      }
+      },
+      "turn": 0.25
     },
     {
       "id": "jayden",
@@ -120,9 +121,11 @@
         "rings": 2
       },
       "pose": {
-        "hands": "down",
+        "hands": "sill",
         "item": "none"
-      }
+      },
+      "turn": -0.3,
+      "lean": 0.3
     },
     {
       "id": "rosa",
@@ -180,7 +183,8 @@
       "pose": {
         "hands": "clasped",
         "item": "none"
-      }
+      },
+      "turn": 0.35
     },
     {
       "id": "hood",
@@ -238,9 +242,11 @@
         "hatShade": "#383C4C"
       },
       "pose": {
-        "hands": "down",
+        "hands": "sill",
         "item": "none"
-      }
+      },
+      "turn": -0.45,
+      "lean": -0.15
     },
     {
       "id": "lindqvist",
@@ -302,7 +308,8 @@
       "pose": {
         "hands": "clasped",
         "item": "none"
-      }
+      },
+      "turn": -0.2
     },
     {
       "id": "tarrow",
@@ -363,9 +370,11 @@
         "necklace": "none"
       },
       "pose": {
-        "hands": "clasped",
+        "hands": "sill",
         "item": "none"
-      }
+      },
+      "turn": 0.3,
+      "lean": 0.35
     },
     {
       "id": "priya",
@@ -419,8 +428,10 @@
       },
       "pose": {
         "hands": "raise",
-        "item": "none"
-      }
+        "item": "none",
+        "handStyle": "slender"
+      },
+      "turn": -0.25
     },
     {
       "id": "lou",
@@ -479,8 +490,10 @@
       },
       "pose": {
         "hands": "present",
-        "item": "pouch"
-      }
+        "item": "pouch",
+        "handStyle": "chunky"
+      },
+      "turn": 0
     },
     {
       "id": "mateo",
@@ -529,10 +542,11 @@
         "headphones": "#2A2630"
       },
       "pose": {
-        "hands": "clasped",
+        "hands": "hold",
         "item": "watch",
         "itemMetal": "#E8B83E"
-      }
+      },
+      "turn": 0.3
     },
     {
       "id": "baptiste",
@@ -594,7 +608,8 @@
       "pose": {
         "hands": "hold",
         "item": "loupe"
-      }
+      },
+      "turn": -0.3
     },
     {
       "id": "mei",
@@ -644,7 +659,9 @@
       "pose": {
         "hands": "present",
         "item": "parcel"
-      }
+      },
+      "turn": 0.15,
+      "lean": -0.2
     },
     {
       "id": "gerald",
@@ -705,7 +722,8 @@
       "pose": {
         "hands": "raise",
         "item": "none"
-      }
+      },
+      "turn": 0.2
     }
   ]
 }
