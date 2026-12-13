@@ -9,4 +9,5 @@ A cozy first-person jeweler game. You run a small shop: customers bring jewelry 
   `cd prototype/web && python3 -m http.server 8000`
 - `prototype/shot.cjs` – Playwright screenshot/click test for the prototype.
 
-Coming next: `tools/blender/` (Blender prop pipeline, exports GLB) and `tools/illustrate/` (2D customer illustration tool).
+- `tools/blender/` – Blender prop pipeline (bpy 5.0.1): builds every prop as GLB; `glb2json.cjs` converts them for the web prototype.
+- `tools/illustrate/` – 2D customer illustration rig: `editor.html` (character editor) and `render.cjs` (batch renders a cast × 7 expressions to PNG). The game uses 520×640 WebP copies in `prototype/web/assets/customers_game/`.

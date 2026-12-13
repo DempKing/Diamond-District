@@ -1,0 +1,301 @@
+{
+ "generator": "dd3d/blender/build_props.py",
+ "units": "meters, +Y up, origin at base center",
+ "props": [
+  {
+   "name": "scale",
+   "file": "scale.glb",
+   "size_m": [
+    0.3,
+    0.0665,
+    0.251
+   ],
+   "tris": 2566,
+   "bytes": 67960,
+   "nodes": [
+    "screen",
+    "pan"
+   ],
+   "notes": "Jeweler's bench scale. 'screen' = LCD plane on the sloped front panel (UV 0..1, canvas 200x64)."
+  },
+  {
+   "name": "acid_kit",
+   "file": "acid_kit.glb",
+   "size_m": [
+    0.324,
+    0.161,
+    0.1231
+   ],
+   "tris": 4584,
+   "bytes": 174988,
+   "nodes": [
+    "bottle_0..3"
+   ],
+   "notes": "Walnut rack, 4 amber dropper bottles (transmission+volume), touchstone."
+  },
+  {
+   "name": "loupe",
+   "file": "loupe.glb",
+   "size_m": [
+    0.2634,
+    0.0272,
+    0.1288
+   ],
+   "tris": 3392,
+   "bytes": 142292,
+   "nodes": [
+    "lens",
+    "rim",
+    "handle"
+   ],
+   "notes": "Hand magnifier lying flat; lens centred on origin XZ, handle toward +X."
+  },
+  {
+   "name": "lamp",
+   "file": "lamp.glb",
+   "size_m": [
+    0.2796,
+    0.4315,
+    0.1769
+   ],
+   "tris": 5048,
+   "bytes": 122212,
+   "nodes": [
+    "bulb",
+    "shade"
+   ],
+   "notes": "Brass banker's lamp, green cased-glass shade (opal inside), 'bulb' emissive under the shade."
+  },
+  {
+   "name": "crt",
+   "file": "crt.glb",
+   "size_m": [
+    0.5,
+    0.4678,
+    0.605
+   ],
+   "tris": 4724,
+   "bytes": 110800,
+   "nodes": [
+    "screen",
+    "keyboard"
+   ],
+   "notes": "Beige desktop + CRT monitor; 'screen' is a slightly bulged plane (UV 0..1, canvas 320x240); 'keyboard' sub-node."
+  },
+  {
+   "name": "clock",
+   "file": "clock.glb",
+   "size_m": [
+    0.34,
+    0.15,
+    0.1586
+   ],
+   "tris": 494,
+   "bytes": 18352,
+   "nodes": [
+    "display"
+   ],
+   "notes": "LED clock; 'display' plane 0.296x0.1 behind the smoked frame (canvas 256x96)."
+  },
+  {
+   "name": "safe",
+   "file": "safe.glb",
+   "size_m": [
+    0.27,
+    0.282,
+    0.283
+   ],
+   "tris": 2000,
+   "bytes": 55936,
+   "nodes": [
+    "door",
+    "dial"
+   ],
+   "notes": "Small enamel-green safe with chrome dial and 3-spoke handle."
+  },
+  {
+   "name": "clipboard",
+   "file": "clipboard.glb",
+   "size_m": [
+    0.24,
+    0.32,
+    0.0212
+   ],
+   "tris": 494,
+   "bytes": 23908,
+   "nodes": [
+    "paper"
+   ],
+   "notes": "Upright clipboard, base at origin; 'paper' plane 0.205x0.27 for the hot-sheet canvas (256x320)."
+  },
+  {
+   "name": "notepad",
+   "file": "notepad.glb",
+   "size_m": [
+    0.42,
+    0.4085,
+    0.3074
+   ],
+   "tris": 484,
+   "bytes": 77104,
+   "nodes": [
+    "paper"
+   ],
+   "notes": "Tilted lectern stand (0.6 rad); 'paper' plane 0.36x0.45 for the appraisal canvas (512x640)."
+  },
+  {
+   "name": "radio",
+   "file": "radio.glb",
+   "size_m": [
+    0.4191,
+    0.4127,
+    0.154
+   ],
+   "tris": 1150,
+   "bytes": 137268,
+   "nodes": [
+    "dial"
+   ],
+   "notes": "1940s walnut tabletop radio, emissive 'dial' window, telescopic antenna."
+  },
+  {
+   "name": "ringbox_red",
+   "file": "ringbox_red.glb",
+   "size_m": [
+    0.085,
+    0.1198,
+    0.1331
+   ],
+   "tris": 1724,
+   "bytes": 41360,
+   "nodes": [
+    "lid_hinge",
+    "ring"
+   ],
+   "notes": "Burgundy velvet ring box, open, gold solitaire inside."
+  },
+  {
+   "name": "ringbox_blue",
+   "file": "ringbox_blue.glb",
+   "size_m": [
+    0.085,
+    0.1198,
+    0.1331
+   ],
+   "tris": 1724,
+   "bytes": 41364,
+   "nodes": [
+    "lid_hinge",
+    "ring"
+   ],
+   "notes": "Navy velvet ring box, open."
+  },
+  {
+   "name": "plant",
+   "file": "plant.glb",
+   "size_m": [
+    0.156,
+    0.4022,
+    0.156
+   ],
+   "tris": 2640,
+   "bytes": 93320,
+   "nodes": [],
+   "notes": "Snake plant in a terracotta pot with saucer."
+  },
+  {
+   "name": "bust",
+   "file": "bust.glb",
+   "size_m": [
+    0.2138,
+    0.309,
+    0.1
+   ],
+   "tris": 9786,
+   "bytes": 226480,
+   "nodes": [
+    "necklace",
+    "pendant"
+   ],
+   "notes": "Black velvet necklace bust, gold cable chain, sapphire pendant."
+  },
+  {
+   "name": "ring_gold",
+   "file": "ring_gold.glb",
+   "size_m": [
+    0.0222,
+    0.027,
+    0.0079
+   ],
+   "tris": 3166,
+   "bytes": 82668,
+   "nodes": [
+    "band",
+    "stone"
+   ],
+   "notes": "Real size (18 mm ID). Upright, front -Z/+Z facing camera. 'stone' = oval sapphire; tint it for other stones. display_scale 5."
+  },
+  {
+   "name": "chain",
+   "file": "chain.glb",
+   "size_m": [
+    0.1781,
+    0.0071,
+    0.1101
+   ],
+   "tris": 14588,
+   "bytes": 324432,
+   "nodes": [
+    "links"
+   ],
+   "notes": "Real size ~45 cm cable chain laid in a loose loop on the mat, gold-plated brass. display_scale 2.8."
+  },
+  {
+   "name": "sapphire_rough",
+   "file": "sapphire_rough.glb",
+   "size_m": [
+    0.0127,
+    0.0082,
+    0.0087
+   ],
+   "tris": 136,
+   "bytes": 8196,
+   "nodes": [
+    "stone"
+   ],
+   "notes": "Real size ~12 mm hexagonal barrel crystal with chipped faces. display_scale 7."
+  },
+  {
+   "name": "tennis_bracelet",
+   "file": "tennis_bracelet.glb",
+   "size_m": [
+    0.0623,
+    0.0032,
+    0.0623
+   ],
+   "tris": 14428,
+   "bytes": 471160,
+   "nodes": [
+    "stones",
+    "settings"
+   ],
+   "notes": "Real size, 40 x 3.6 mm brilliants in white gold, laid flat. display_scale 3.6."
+  },
+  {
+   "name": "solitaire",
+   "file": "solitaire.glb",
+   "size_m": [
+    0.0207,
+    0.0251,
+    0.0075
+   ],
+   "tris": 2750,
+   "bytes": 70148,
+   "nodes": [
+    "band",
+    "stone"
+   ],
+   "notes": "Real size, 6-prong cathedral solitaire, 1 ct 'CZ' (IOR 2.15). display_scale 5."
+  }
+ ]
+}

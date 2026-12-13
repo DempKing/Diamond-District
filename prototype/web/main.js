@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------- game data ----------
 const CUSTOMERS = [
@@ -145,17 +146,32 @@ function customerSVG(c) {
   if (m === 'nervous') parts.push(`<path d="M186 92 Q194 106 186 114 Q178 106 186 92 Z" fill="#A9DDF0" stroke="#22181A" stroke-width="2"/>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="640" viewBox="0 0 260 320">${parts.join('')}</svg>`;
 }
-const custCanvas = document.createElement('canvas'); custCanvas.width = 520; custCanvas.height = 640;
-const custTex = new THREE.CanvasTexture(custCanvas); custTex.colorSpace = THREE.SRGBColorSpace;
-function paintCustomer(c) {
-  return new Promise((res) => {
-    const g = custCanvas.getContext('2d'); g.clearRect(0, 0, 520, 640);
-    if (!c) { custTex.needsUpdate = true; return res(); }
-    const img = new Image();
-    img.onload = () => { g.drawImage(img, 0, 0, 520, 640); custTex.needsUpdate = true; res(); };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(customerSVG(c));
-  });
+const custCanvas = document.createElement('canvas'); custCanvas.width = 832; custCanvas.height = 1024;
+const custTex = new THREE.CanvasTexture(custCanvas); custTex.colorSpace = THREE.SRGBColorSpace; custTex.anisotropy = 4;
+// Customer art comes from the illustration tool (tools/illustrate): assets/customers/<art>_<expression>.png
+const ART = ['okafor', 'jayden', 'rosa', 'hood', 'lindqvist'];
+const ART_DEFAULT = { okafor: 'neutral', jayden: 'proud', rosa: 'happy', hood: 'shifty', lindqvist: 'neutral' };
+const artCache = {};
+function artImage(file) {
+  if (!artCache[file]) artCache[file] = new Promise((res) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = 'assets/customers_game/' + file; });
+  return artCache[file];
 }
+let painted = '';
+async function paintCustomer(c, expr) {
+  const g = custCanvas.getContext('2d');
+  if (!c) { painted = ''; g.clearRect(0, 0, 832, 1024); custTex.needsUpdate = true; return; }
+  const art = ART[CUSTOMERS.indexOf(c)], e = expr || ART_DEFAULT[art], file = art + '_' + e + '.webp';
+  if (painted === file) return;
+  painted = file;
+  const img = await artImage(file);
+  if (painted !== file) return;
+  g.clearRect(0, 0, 832, 1024);
+  if (img) g.drawImage(img, 0, 0, 832, 1024);
+  else { const svg = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(customerSVG(c)); }); g.drawImage(svg, 0, 0, 832, 1024); }
+  custTex.needsUpdate = true;
+}
+// The customer reacts to what you do.
+function react(expr) { const c = CUSTOMERS[S.i]; if (c) paintCustomer(c, expr); }
 
 // ---------- street backdrop ----------
 const streetTex = canvasTex(2048, 1024, (g, w, h) => {
@@ -223,6 +239,47 @@ const box = (w, h, d, mat, r = 0.01) => { const m = new THREE.Mesh(r ? new Round
 const cyl = (rt, rb, h, mat, seg = 32) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.castShadow = m.receiveShadow = true; return m; };
 const put = (m, x, y, z, parent = scene) => { m.position.set(x, y, z); parent.add(m); return m; };
 
+// ---------- Blender props (built by dd3d/blender/build_props.py into assets/props/*.glb) ----------
+// Every .glb has one root node named after the prop, origin at its base centre, front facing +Z.
+const PROP_NAMES = ['scale', 'acid_kit', 'loupe', 'lamp', 'crt', 'clock', 'safe', 'clipboard', 'notepad', 'radio',
+  'ringbox_red', 'ringbox_blue', 'plant', 'bust', 'ring_gold', 'chain', 'sapphire_rough', 'tennis_bracelet', 'solitaire'];
+const PROPS = {};
+// Coloured stones: full transmission just shows the green mat through them, so keep half of it and add a faint
+// self-tint so sapphires/garnets read as coloured from the seat. Clear stones stay fully transmissive.
+function gemTint(m, color) {
+  m.color.set(color); if (m.attenuationColor) m.attenuationColor.set(color);
+  const hsl = m.color.getHSL({});
+  if (hsl.s > 0.3) { m.transmission = 0.45; m.emissive.copy(m.color).multiplyScalar(0.3); m.roughness = 0.03; m.envMapIntensity = 1.8; }
+  return m;
+}
+function prepProp(root) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    const m = o.material;
+    if (m.transmission > 0) { // faceted gems / glass: own env map so they can sparkle above scene.environmentIntensity
+      m.envMap = scene.environment; m.envMapIntensity = 2.6; m.specularIntensity = 1; m.thickness ||= 0.004;
+      gemTint(m, m.color.clone());
+      if (o.name === 'lens') { m.envMapIntensity = 0.15; m.specularIntensity = 0.35; m.thickness = 0.01; } // keep the magnifier see-through
+      o.castShadow = false;
+    } else if (m.metalness > 0.9) { m.envMap = scene.environment; m.envMapIntensity = m.roughness < 0.2 ? 1.5 : 1.1; }
+  });
+  return root;
+}
+{
+  const gltf = new GLTFLoader();
+  await Promise.all(PROP_NAMES.map(async (n) => { PROPS[n] = prepProp((await gltf.loadAsync('assets/props/' + n + '.gltf.json')).scene); }));
+}
+const prop = (n, x = 0, y = 0, z = 0, parent = scene, ry = 0) => { const o = PROPS[n].clone(); o.rotation.y = ry; return put(o, x, y, z, parent); };
+const named = (root, n) => root.getObjectByName(n);
+// glTF UVs are top-down, so canvas textures on Blender planes need flipY = false
+function screenOn(root, name, tex, lit = false) {
+  const m = named(root, name); tex.flipY = false; tex.needsUpdate = true;
+  m.material = lit ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }) : new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  m.castShadow = false;
+  return m;
+}
+
 // ---------- room ----------
 const WALL_Z = -1.3, WIN = { x0: -0.95, x1: 0.95, y0: 1.0, y1: 2.15 };
 put(box(1.0, 3.2, 0.12, M.planks, 0), -1.45, 1.6, WALL_Z);
@@ -249,54 +306,35 @@ mat.rotation.y = 0.01;
 // ---------- shelves + clutter ----------
 function shelf(x, y, w) { put(box(w, 0.04, 0.3, M.shelf, 0.006), x, y, WALL_Z + 0.17); }
 shelf(-1.45, 1.4, 0.8); shelf(-1.45, 1.85, 0.8); shelf(1.45, 1.4, 0.8); shelf(1.45, 1.85, 0.8);
-function ringBox(x, y, z, mat, ry = 0) {
-  const g = new THREE.Group(); put(g, x, y, z); g.rotation.y = ry;
-  put(box(0.11, 0.06, 0.11, mat, 0.015), 0, 0.03, 0, g);
-  const lid = put(box(0.11, 0.05, 0.02, mat, 0.01), 0, 0.085, -0.05, g); lid.rotation.x = -0.4;
-  put(new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 12, 32), M.gold), 0, 0.075, 0.005, g);
-}
-ringBox(-1.65, 1.42, WALL_Z + 0.18, M.velvetR, 0.2); ringBox(-1.47, 1.42, WALL_Z + 0.2, M.velvetB, -0.1); ringBox(1.25, 1.87, WALL_Z + 0.18, M.velvetR, 0.3);
-const safe = put(box(0.26, 0.26, 0.22, new THREE.MeshStandardMaterial({ color: 0x4a4f57, metalness: 0.4, roughness: 0.5 }), 0.02), -1.3, 2.0, WALL_Z + 0.17);
-put(cyl(0.035, 0.035, 0.02, M.steel), -1.3, 2.01, WALL_Z + 0.29).rotation.x = Math.PI / 2;
+function ringBox(x, y, z, color, ry = 0) { const b = prop('ringbox_' + color, x, y, z, scene, ry); b.scale.setScalar(1.2); return b; }
+ringBox(-1.65, 1.42, WALL_Z + 0.18, 'red', 0.2); ringBox(-1.47, 1.42, WALL_Z + 0.2, 'blue', -0.1); ringBox(1.1, 1.87, WALL_Z + 0.2, 'red', 0.3);
+const safe = prop('safe', -1.3, 1.87, WALL_Z + 0.19);
 put(cyl(0.05, 0.045, 0.12, new THREE.MeshStandardMaterial({ color: 0x9fc8d8, transparent: true, opacity: 0.55, roughness: 0.1 })), -1.65, 1.93, WALL_Z + 0.17);
-const radio = put(box(0.34, 0.18, 0.12, new THREE.MeshStandardMaterial({ color: 0xa8784e, roughness: 0.6 }), 0.03), 1.5, 1.51, WALL_Z + 0.18);
-put(cyl(0.05, 0.05, 0.01, M.black), 1.4, 1.51, WALL_Z + 0.245).rotation.x = Math.PI / 2;
-put(box(0.12, 0.04, 0.01, new THREE.MeshStandardMaterial({ color: 0xf4d58a, emissive: 0x8a6a20, emissiveIntensity: 0.6 }), 0), 1.56, 1.54, WALL_Z + 0.245);
-put(cyl(0.004, 0.004, 0.3, M.steel, 8), 1.62, 1.72, WALL_Z + 0.15).rotation.z = -0.5;
-const pot = put(cyl(0.07, 0.055, 0.12, M.terracotta), 1.72, 1.92, WALL_Z + 0.17);
-for (let k = 0; k < 7; k++) { const l = put(new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 0), M.leaf), 1.72 + Math.cos(k) * 0.06, 2.02 + (k % 3) * 0.04, WALL_Z + 0.17 + Math.sin(k) * 0.05); l.scale.set(1, 1.6, 0.5); l.rotation.set(k, k * 2, k); l.castShadow = true; }
-const bust = new THREE.Group(); put(bust, 1.25, 1.42, WALL_Z + 0.18);
-put(box(0.14, 0.03, 0.12, M.black, 0.01), 0, 0.015, 0, bust); put(cyl(0.03, 0.04, 0.18, M.black), 0, 0.12, 0, bust);
-put(box(0.16, 0.07, 0.07, M.black, 0.03), 0, 0.2, 0, bust);
-const neck = put(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.005, 10, 48, Math.PI), M.gold), 0, 0.2, 0.04, bust); neck.rotation.z = Math.PI;
-put(new THREE.Mesh(new THREE.OctahedronGeometry(0.014), new THREE.MeshStandardMaterial({ color: 0x3f6fd0, roughness: 0.05, metalness: 0.2 })), 0, 0.135, 0.045, bust);
+const radio = prop('radio', 1.53, 1.42, WALL_Z + 0.19, scene, -0.08);
+const plant = prop('plant', 1.72, 1.87, WALL_Z + 0.17, scene, 0.4);
+const bust = prop('bust', 1.2, 1.42, WALL_Z + 0.19, scene, 0.1);
 
-// LED clock
+// LED clock (wall-mounted above the top shelf)
 const clockTex = canvasTex(256, 96, () => {});
 function drawClock() { redraw(clockTex, (g, w, h) => { g.fillStyle = '#120a08'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a20'; g.shadowBlur = 18; g.fillStyle = '#ff6a4a'; g.font = 'bold 64px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(clockText(S.t), w / 2, h / 2 + 3); }); }
-const clock = put(box(0.34, 0.14, 0.08, M.black, 0.015), 1.42, 2.02, WALL_Z + 0.16);
-put(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: clockTex, toneMapped: false })), 1.42, 2.02, WALL_Z + 0.201);
+const clock = prop('clock', 1.42, 1.96, WALL_Z + 0.13);
+screenOn(clock, 'display', clockTex);
 
 // CRT computer
 const crt = new THREE.Group(); put(crt, -1.25, 0.9, -0.42); crt.rotation.y = 0.45;
-put(box(0.46, 0.38, 0.4, M.beige, 0.05), 0, 0.24, 0, crt);
-put(box(0.3, 0.24, 0.2, M.beige, 0.04), 0, 0.22, -0.24, crt);
-put(box(0.5, 0.05, 0.4, M.beige, 0.02), 0, 0.025, 0.02, crt);
+prop('crt', 0, 0, 0, crt);
 const crtTex = canvasTex(320, 240, (g, w, h) => {
   g.fillStyle = '#0f2a1c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7cf0a8'; g.font = 'bold 22px "Courier New", monospace';
   ['SUPPLIER ORDERS', '> scrap gold  $41/g', '> silver     $0.9/g', '> gem dealer  LOCKED', '  (reach Tier 2)_'].forEach((t, k) => g.fillText(t, 16, 38 + k * 40));
   g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 2);
 });
-put(new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.27), new THREE.MeshBasicMaterial({ map: crtTex, toneMapped: false })), 0, 0.25, 0.201, crt);
-put(box(0.44, 0.025, 0.15, M.beige, 0.008), 0.02, 0.012, 0.34, crt);
+screenOn(crt, 'screen', crtTex);
 
-// banker's lamp (with light)
-const lamp = new THREE.Group(); put(lamp, 1.52, 0.9, -0.45); lamp.rotation.y = -0.6;
-put(cyl(0.1, 0.11, 0.025, M.brass), 0, 0.012, 0, lamp);
-put(cyl(0.008, 0.008, 0.32, M.brass, 12), 0, 0.17, 0, lamp);
-const shade = put(new THREE.Mesh(new THREE.SphereGeometry(0.12, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2f6b4f, roughness: 0.25, metalness: 0.15, side: THREE.DoubleSide })), 0, 0.34, 0.03, lamp);
-shade.scale.set(1.25, 0.75, 1); shade.castShadow = true;
-put(new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe2b0 })), 0, 0.33, 0.03, lamp);
+// banker's lamp (with light; the SpotLight is moved under the model's bulb in the lights section)
+const lamp = new THREE.Group(); put(lamp, 1.55, 0.9, -0.56); lamp.rotation.y = -0.6;
+const lampModel = prop('lamp', 0, 0, 0, lamp);
+lampModel.traverse((o) => { if (o.isMesh && /^(bulb|socket|bead|pull|arm)/.test(o.name)) o.castShadow = false; });
+named(lampModel, 'bulb').material = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
 
 // corkboard on left side wall + rent note
 const cork = put(box(0.04, 0.6, 0.9, M.cork, 0.01), -1.88, 1.65, -0.45);
@@ -308,40 +346,30 @@ const tools = {};
 function tool(key, group, tagOffsetY = 0.12) { group.traverse((o) => { if (o.isMesh) o.userData.tool = key; }); tools[key] = { group, tagY: tagOffsetY }; scene.add(group); return group; }
 // scale
 const scaleG = new THREE.Group(); scaleG.position.set(-1.0, 0.9, 0.1); scaleG.rotation.y = 0.25;
-put(box(0.3, 0.06, 0.24, M.steel, 0.02), 0, 0.03, 0, scaleG);
-put(cyl(0.09, 0.09, 0.012, M.steel), 0, 0.068, -0.02, scaleG);
+const scaleModel = prop('scale', 0, 0, 0, scaleG);
 const scaleTex = canvasTex(200, 64, () => {});
-const scaleScreen = put(new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.04), new THREE.MeshBasicMaterial({ map: scaleTex, toneMapped: false })), 0, 0.035, 0.1205, scaleG);
+const scaleScreen = screenOn(scaleModel, 'screen', scaleTex);
 function drawScale() { redraw(scaleTex, (g, w, h) => { g.fillStyle = '#16261c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7cf0a8'; g.font = 'bold 40px "Courier New", monospace'; g.textAlign = 'right'; g.textBaseline = 'middle'; const c = CUSTOMERS[S.i]; g.fillText(c && S.used.scale ? c.grams : '0.0 g', w - 12, h / 2 + 2); }); }
 tool('scale', scaleG, 0.16);
 // acid kit
 const acidG = new THREE.Group(); acidG.position.set(-0.78, 0.9, -0.28); acidG.rotation.y = 0.15;
-put(box(0.3, 0.05, 0.12, M.shelf, 0.012), 0, 0.025, 0, acidG);
-[[0xe8b83e, -0.09], [0xc8cdd2, 0], [0xd46a5a, 0.09]].forEach(([col, x]) => {
-  put(cyl(0.03, 0.032, 0.11, new THREE.MeshStandardMaterial({ color: col, roughness: 0.15, transparent: true, opacity: 0.85 })), x, 0.1, 0, acidG);
-  put(cyl(0.014, 0.018, 0.04, M.black, 16), x, 0.175, 0, acidG);
-});
+prop('acid_kit', 0, 0, 0, acidG);
 tool('acid', acidG, 0.25);
-// loupe (hand magnifier)
+// loupe (hand magnifier, lying on the mat: model base sits on the mat surface y 0.908)
 const loupeG = new THREE.Group(); loupeG.position.set(-0.55, 0.915, 0.32); loupeG.rotation.set(0, 0.6, 0);
-const rim = put(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 16, 48), M.black), 0, 0, 0, loupeG); rim.rotation.x = Math.PI / 2; rim.castShadow = true;
-const lens = put(new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.008, 48), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.35, roughness: 0.02, metalness: 0.3, envMapIntensity: 3 })), 0, 0, 0, loupeG);
-const handle = put(cyl(0.014, 0.016, 0.16, new THREE.MeshStandardMaterial({ color: 0x3a2a30, roughness: 0.5 })), 0.14, 0, 0, loupeG); handle.rotation.z = Math.PI / 2;
+prop('loupe', 0, -0.007, 0, loupeG);
 tool('loupe', loupeG, 0.1);
-// hot sheet clipboard on corkboard
+// hot sheet clipboard on the back wall (group origin = board centre; model origin = its bottom edge)
 const hotG = new THREE.Group(); hotG.position.set(-1.28, 1.62, WALL_Z + 0.09); hotG.rotation.z = 0.04;
-put(box(0.24, 0.32, 0.012, new THREE.MeshStandardMaterial({ color: 0xb8864e, roughness: 0.7 }), 0.01), 0, 0, 0, hotG);
-put(box(0.08, 0.03, 0.02, M.steel, 0.005), 0, 0.15, 0.01, hotG);
+const hotModel = prop('clipboard', 0, -0.16, 0, hotG);
 const hotTex = canvasTex(256, 320, (g, w, h) => { g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a1a'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('HOT SHEET', w / 2, 52); g.font = '22px Nunito, sans-serif'; g.fillText('reported stolen', w / 2, 84); g.fillStyle = '#22181a'; for (let k = 0; k < 7; k++) g.fillRect(28, 120 + k * 26, 120 + ((k * 37) % 70), 6); });
-put(new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.25), new THREE.MeshStandardMaterial({ map: hotTex, roughness: 0.9 })), 0, -0.015, 0.0075, hotG);
+screenOn(hotModel, 'paper', hotTex, true);
 tool('hot', hotG, 0.24);
 
 // ---------- appraisal notepad on a stand ----------
 const noteTex = canvasTex(512, 640, () => {});
-const noteG = new THREE.Group(); put(noteG, 0.95, 0.86, 0.22); noteG.rotation.set(0, -0.3, 0);
-const board = put(box(0.4, 0.5, 0.015, new THREE.MeshStandardMaterial({ color: 0xb8864e, roughness: 0.7 }), 0.01), 0, 0.2, 0, noteG); board.rotation.x = -0.6;
-const note = put(new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.45), new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.95 })), 0, 0.2 + 0.006, 0.006, noteG); note.rotation.x = -0.6;
-note.position.y = 0.2 + Math.cos(0.6) * 0.009 - 0.0; note.position.z = Math.cos(0.6) * 0.009;
+const noteG = new THREE.Group(); put(noteG, 0.95, 0.9, 0.22); noteG.rotation.set(0, -0.3, 0);
+const note = screenOn(prop('notepad', 0, 0, 0, noteG), 'paper', noteTex, true);
 function drawNote() {
   const c = CUSTOMERS[S.i];
   redraw(noteTex, (g, w, h) => {
@@ -364,24 +392,22 @@ function drawNote() {
 
 // ---------- the piece on the mat ----------
 const piece = new THREE.Group(); put(piece, 0, 0.93, 0.02);
-function gemMat(color) { return new THREE.MeshStandardMaterial({ color, roughness: 0.04, metalness: 0.15, envMapIntensity: 3, flatShading: true }); }
+// Jewelry .glbs are real size; scale them up so they read on the mat from the seat.
+const PIECE_SCALE = { ring_gold: 6, solitaire: 6, chain: 2.8, sapphire_rough: 10, tennis_bracelet: 4.2 };
+function pieceModel(c) {
+  if (c.kind === 'ring') return c.metal === 0xe8b83e ? 'ring_gold' : 'solitaire';
+  return { chain: 'chain', stone: 'sapphire_rough', bracelet: 'tennis_bracelet' }[c.kind];
+}
 function buildPiece(c) {
   piece.clear(); if (!c) return;
-  const metal = c.metal ? new THREE.MeshStandardMaterial({ color: c.metal, metalness: 1, roughness: 0.2, envMapIntensity: 2.4 }) : null;
-  if (c.kind === 'ring') {
-    const rg = new THREE.Group(); put(rg, 0, 0, 0, piece); rg.rotation.x = -0.5;
-    const band = put(new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 24, 64), metal), 0, 0.055, 0, rg); band.castShadow = true;
-    put(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.02, 6), metal), 0, 0.118, 0, rg);
-    const gem = put(new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), gemMat(c.stone)), 0, 0.142, 0, rg); gem.scale.y = 0.8; gem.castShadow = true;
-  } else if (c.kind === 'chain') {
-    const pts = []; for (let k = 0; k <= 40; k++) { const a = k / 40; pts.push(new THREE.Vector3(-0.3 + a * 0.6, 0.008, Math.sin(a * Math.PI) * 0.16 - 0.06 + Math.sin(a * 18) * 0.01)); }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    for (let k = 0; k < 60; k++) { const p = curve.getPoint(k / 59); const link = put(new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.0028, 8, 16), metal), p.x, p.y, p.z, piece); link.rotation.set(Math.PI / 2 + (k % 2) * 1.2, 0, k * 0.3); link.castShadow = true; }
-  } else if (c.kind === 'stone') {
-    const gem = put(new THREE.Mesh(new THREE.DodecahedronGeometry(0.05, 0), gemMat(c.stone)), 0, 0.04, 0, piece); gem.scale.set(1.2, 0.8, 1); gem.rotation.set(0.4, 0.3, 0.2); gem.castShadow = true;
-  } else if (c.kind === 'bracelet') {
-    const ring = put(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.006, 12, 96), metal), 0, 0.012, 0, piece); ring.rotation.x = Math.PI / 2; ring.scale.set(1, 0.7, 1);
-    for (let k = 0; k < 36; k++) { const a = (k / 36) * Math.PI * 2; const d = put(new THREE.Mesh(new THREE.OctahedronGeometry(0.009, 0), gemMat(0xffffff)), Math.cos(a) * 0.11, 0.02, Math.sin(a) * 0.077, piece); d.rotation.y = a; }
+  const name = pieceModel(c);
+  const holder = new THREE.Group(); put(holder, 0, -0.022, 0, piece); // piece sits 2.2 cm above the mat surface
+  const m = prop(name, 0, 0, 0, holder); m.scale.setScalar(PIECE_SCALE[name]);
+  if (c.kind === 'ring') { holder.rotation.x = 0.3; holder.position.y = -0.021; }
+  if (c.kind === 'stone') m.rotation.set(0, 0.5, 0);
+  const stone = named(m, 'stone');
+  if (stone && c.stone && name !== 'sapphire_rough') { // tint the set stone from the customer data (garnet, CZ, ...)
+    stone.material = gemTint(stone.material.clone(), c.stone);
   }
 }
 
@@ -393,7 +419,7 @@ const pendant = new THREE.PointLight(0xffc27a, 3.2, 4.5, 1.6); pendant.position.
 const bulb = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffe6b0 })), 0, 2.38, 0.15);
 put(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide })), 0, 2.46, 0.15);
 put(cyl(0.006, 0.006, 0.6, M.black, 8), 0, 2.8, 0.15);
-const lampLight = new THREE.SpotLight(0xffc98a, 6, 2.5, 0.9, 0.6, 1.4); lampLight.position.set(1.5, 1.22, -0.43); lampLight.target.position.set(0.9, 0.9, 0.15); lampLight.castShadow = true; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
+const lampLight = new THREE.SpotLight(0xffc98a, 6, 2.5, 0.9, 0.6, 1.4); lampLight.position.set(1.5, 1.22, -0.43); lampLight.target.position.set(0.9, 0.9, 0.15); lampLight.castShadow = true; lamp.updateMatrixWorld(true); named(lampModel, 'bulb').getWorldPosition(lampLight.position); lampLight.position.y -= 0.02; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
 const neon = new THREE.PointLight(0xff6fa0, 1.2, 3, 2); neon.position.set(0.7, 1.9, -1.6); scene.add(neon);
 const fill = new THREE.PointLight(0x6e86c8, 0.6, 5, 2); fill.position.set(-1.4, 2.2, 0.8); scene.add(fill);
 
@@ -412,6 +438,8 @@ function useTool(k) {
   const f = TOOLS.find((x) => x[0] === k);
   S.used = { ...S.used, [k]: true }; S.t += 10; S.log = f[1] + ': ' + c.facts[f[2]] + '.';
   if (k === 'loupe') { piece.userData.zoom = 1; }
+  if (k === c.key && (c.risk === 'fake' || c.risk === 'stolen')) react('nervous');
+  else if (k === 'id' && c.risk === 'stolen') react('annoyed');
   sync();
 }
 async function next(log) {
@@ -451,7 +479,7 @@ function sync() {
   lg.style.display = 'flex';
 }
 $('buy').onclick = () => { const c = CUSTOMERS[S.i]; if (!c) return; if (S.cash < S.offer) { S.log = 'Not enough cash for that.'; return sync(); } S.cash -= S.offer; S.inv += 1; S.bought.push({ ci: S.i, paid: S.offer }); next('Bought the ' + c.item.toLowerCase() + ' for $' + S.offer + '. Into the back room.'); };
-$('haggle').onclick = () => { const c = CUSTOMERS[S.i]; if (!c) return; const left = c.patience - S.haggles; if (left <= 0) { S.rep -= 1; return next('They had enough and walked out. Rep −1.'); } const o = round5(S.offer * 0.85); S.offer = o; S.haggles += 1; S.line = left === 1 ? 'Fine. $' + o + '. Last offer.' : 'Hmm… OK. $' + o + '.'; S.log = 'You talked them down to $' + o + '.'; sync(); };
+$('haggle').onclick = () => { const c = CUSTOMERS[S.i]; if (!c) return; const left = c.patience - S.haggles; if (left <= 0) { S.rep -= 1; return next('They had enough and walked out. Rep −1.'); } const o = round5(S.offer * 0.85); S.offer = o; S.haggles += 1; react(left === 1 ? 'annoyed' : 'nervous'); S.line = left === 1 ? 'Fine. $' + o + '. Last offer.' : 'Hmm… OK. $' + o + '.'; S.log = 'You talked them down to $' + o + '.'; sync(); };
 $('askid').onclick = () => useTool('id');
 $('pass').onclick = () => { const c = CUSTOMERS[S.i]; if (c) next('You passed on the ' + c.item.toLowerCase() + '.'); };
 $('restart').onclick = async () => { S = START(); await paintCustomer(CUSTOMERS[0]); buildPiece(CUSTOMERS[0]); fadeTo = 1; sync(); };

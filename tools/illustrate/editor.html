@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Diamond District: character editor</title>
+<!-- classic script on purpose: works when opened straight from file:// -->
+<script src="rig.js"></script>
+<style>
+  :root { --bg:#2E231D; --panel:#3A2C24; --ink:#160F0C; --paper:#F4ECD8; --brass:#E8B83E; --muted:#C9B49A; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--paper); font:13px/1.35 Nunito, system-ui, sans-serif; display:grid; grid-template-columns: 340px 1fr; height:100vh; }
+  #side { overflow-y:auto; background:var(--panel); padding:10px 12px 40px; border-right:3px solid var(--ink); }
+  h1 { font-size:16px; margin:2px 0 8px; color:var(--brass); }
+  details { border-top:1px solid #554236; padding:4px 0; }
+  summary { cursor:pointer; font-weight:800; color:var(--brass); padding:3px 0; }
+  .f { display:grid; grid-template-columns: 112px 1fr 42px; gap:6px; align-items:center; margin:3px 0; }
+  .f label { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .f input[type=range] { width:100%; }
+  .f select, .f input[type=text] { width:100%; background:#FBF5E6; border:2px solid var(--ink); border-radius:4px; padding:2px 4px; }
+  .f input[type=color] { width:100%; height:22px; border:2px solid var(--ink); padding:0; background:none; }
+  .f .v { font-size:11px; color:var(--muted); text-align:right; }
+  .f button.clr { font-size:10px; padding:1px 3px; }
+  button, .btn { font:800 12px Nunito, system-ui, sans-serif; padding:6px 10px; border-radius:9px; border:2px solid var(--ink); background:#FFFFFF; color:var(--ink); box-shadow:0 2px 0 var(--ink); cursor:pointer; }
+  button.primary { background:var(--brass); }
+  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:6px 0; }
+  #main { display:flex; flex-direction:column; overflow:auto; }
+  #bar { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:10px 14px; border-bottom:3px solid var(--ink); background:var(--panel); position:sticky; top:0; z-index:2; }
+  #bar .expr.on { background:var(--brass); }
+  #stage { display:flex; gap:24px; padding:18px; align-items:flex-end; flex-wrap:wrap; }
+  .frame { position:relative; background:linear-gradient(#C98CB0,#D9796A 55%,#E8A07A); border:3px solid var(--ink); border-radius:4px; }
+  .frame.checker { background:repeating-conic-gradient(#d9d0c2 0 25%, #efe8dc 0 50%) 0 0/20px 20px; }
+  .cap { font-size:11px; color:var(--muted); margin-top:4px; }
+  #strip { display:flex; gap:8px; padding:0 18px 18px; flex-wrap:wrap; }
+  #strip .frame { cursor:pointer; }
+  #cast { min-width:160px; }
+  input[type=number] { width:80px; background:#FBF5E6; border:2px solid var(--ink); border-radius:4px; padding:3px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <h1>Character spec</h1>
+  <div class="row">
+    <select id="cast" title="characters loaded from cast.json"><option value="">(no cast loaded)</option></select>
+  </div>
+  <div class="row">
+    <button id="load">Load JSON…</button><input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="save">Save spec</button>
+    <button id="saveCast" title="download the whole cast with this character updated">Save cast</button>
+  </div>
+  <div class="row">
+    Seed <input id="seed" type="number" value="1">
+    <button class="primary" id="rand">Randomize</button>
+    <button id="next">Next seed</button>
+  </div>
+  <div id="fields"></div>
+</div>
+<div id="main">
+  <div id="bar">
+    <span>Expression:</span><span id="exprs"></span>
+    <span style="flex:1"></span>
+    <label><input type="checkbox" id="grain" checked> paper grain</label>
+    <label><input type="checkbox" id="sill" checked> show sill</label>
+    <label><input type="checkbox" id="checker"> checker bg</label>
+    PNG height <input id="pngH" type="number" value="1024" min="128" max="4096" step="64">
+    <button id="svgOut">Export SVG</button>
+    <button class="primary" id="pngOut">Export PNG</button>
+  </div>
+  <div id="stage">
+    <div><div class="frame" id="big"></div><div class="cap">Full size (the sill hides everything below the dashed line in game)</div></div>
+    <div><div class="frame" id="small"></div><div class="cap">Game size, ~300 px tall</div></div>
+  </div>
+  <div id="strip"></div>
+</div>
+<script>
+(function () {
+  const R = window.DDRig;
+  let spec = R.normalize(R.randomSpec(1));
+  let cast = null, castIndex = -1;
+  let expr = 'neutral';
+  const $ = (id) => document.getElementById(id);
+  const get = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+  const set = (o, p, v) => { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach((k) => { if (a[k] == null || typeof a[k] !== 'object') a[k] = {}; a = a[k]; }); a[ks[ks.length - 1]] = v; };
+  const toHexColor = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '#888888');
+
+  // ---- build the trait panel from the rig's schema
+  function buildFields() {
+    const host = $('fields'); host.innerHTML = '';
+    R.SCHEMA.forEach((grp, gi) => {
+      const det = document.createElement('details'); det.open = gi < 3;
+      det.innerHTML = `<summary>${grp.group}</summary>`;
+      grp.fields.forEach(([path, type, a, b, step]) => {
+        const row = document.createElement('div'); row.className = 'f';
+        const lab = document.createElement('label'); lab.textContent = path; lab.title = path; row.appendChild(lab);
+        let inp, out = document.createElement('span'); out.className = 'v';
+        const val = get(spec, path);
+        if (type === 'select') {
+          inp = document.createElement('select');
+          a.forEach((o) => { const op = document.createElement('option'); op.value = o; op.textContent = o; inp.appendChild(op); });
+          inp.value = val; inp.onchange = () => { set(spec, path, typeof a[0] === 'number' ? Number(inp.value) : inp.value); draw(); };
+        } else if (type === 'range') {
+          inp = document.createElement('input'); inp.type = 'range'; inp.min = a; inp.max = b; inp.step = step; inp.value = val ?? 0; out.textContent = val ?? 0;
+          inp.oninput = () => { set(spec, path, Number(inp.value)); out.textContent = inp.value; draw(); };
+        } else if (type === 'bool') {
+          inp = document.createElement('input'); inp.type = 'checkbox'; inp.checked = !!val; inp.onchange = () => { set(spec, path, inp.checked); draw(); };
+        } else if (type === 'color') {
+          inp = document.createElement('input'); inp.type = 'color'; inp.value = toHexColor(val); inp.style.opacity = val ? 1 : 0.35;
+          inp.oninput = () => { set(spec, path, inp.value); inp.style.opacity = 1; draw(); };
+          const clr = document.createElement('button'); clr.className = 'clr'; clr.textContent = 'auto'; clr.title = 'unset (use automatic / none)';
+          clr.onclick = () => { set(spec, path, null); inp.style.opacity = 0.35; draw(); };
+          out = clr;
+        } else {
+          inp = document.createElement('input'); inp.type = 'text'; inp.value = val ?? ''; inp.onchange = () => { set(spec, path, inp.value); draw(); };
+        }
+        row.appendChild(inp); row.appendChild(out); det.appendChild(row);
+      });
+      host.appendChild(det);
+    });
+  }
+
+  // ---- previews
+  function draw() {
+    const grain = $('grain').checked, sill = $('sill').checked;
+    $('big').innerHTML = R.render(spec, { expression: expr, height: 560, grain, sill, uid: 'big' });
+    $('small').innerHTML = R.render(spec, { expression: expr, height: 300, grain, sill, uid: 'small' });
+    const strip = $('strip'); strip.innerHTML = '';
+    R.EXPRESSION_NAMES.forEach((e) => {
+      const d = document.createElement('div');
+      d.innerHTML = `<div class="frame">${R.render(spec, { expression: e, height: 200, grain: false, uid: 'st-' + e })}</div><div class="cap">${e}</div>`;
+      d.querySelector('.frame').onclick = () => { expr = e; syncExpr(); draw(); };
+      strip.appendChild(d);
+    });
+    document.querySelectorAll('.frame').forEach((fr) => fr.classList.toggle('checker', $('checker').checked));
+  }
+  function syncExpr() { document.querySelectorAll('#exprs button').forEach((b) => b.classList.toggle('on', b.dataset.e === expr)); }
+  R.EXPRESSION_NAMES.forEach((e) => { const b = document.createElement('button'); b.className = 'expr'; b.textContent = e; b.dataset.e = e; b.onclick = () => { expr = e; syncExpr(); draw(); }; $('exprs').appendChild(b); });
+
+  function setSpec(s) { spec = R.normalize(JSON.parse(JSON.stringify(s))); expr = spec.expression || 'neutral'; buildFields(); syncExpr(); draw(); }
+  function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+
+  // ---- cast handling
+  function setCast(c) {
+    cast = Array.isArray(c) ? c : c.characters || [c];
+    const sel = $('cast'); sel.innerHTML = '';
+    cast.forEach((ch, i) => { const o = document.createElement('option'); o.value = i; o.textContent = ch.name || ch.id; sel.appendChild(o); });
+    castIndex = 0; setSpec(cast[0]);
+  }
+  $('cast').onchange = () => { if (!cast) return; castIndex = Number($('cast').value); setSpec(cast[castIndex]); };
+  $('load').onclick = () => $('file').click();
+  $('file').onchange = async () => {
+    const f = $('file').files[0]; if (!f) return;
+    const data = JSON.parse(await f.text());
+    if (Array.isArray(data) || data.characters) setCast(data); else setSpec(data);
+    $('file').value = '';
+  };
+  $('save').onclick = () => download((spec.id || 'character') + '.json', new Blob([JSON.stringify(spec, null, 2)], { type: 'application/json' }));
+  $('saveCast').onclick = () => {
+    const out = cast ? cast.slice() : [];
+    if (castIndex >= 0 && cast) out[castIndex] = spec; else out.push(spec);
+    download('cast.json', new Blob([JSON.stringify({ characters: out }, null, 2)], { type: 'application/json' }));
+  };
+  $('rand').onclick = () => setSpec(R.randomSpec(Number($('seed').value) || 1));
+  $('next').onclick = () => { $('seed').value = (Number($('seed').value) || 0) + 1; $('rand').onclick(); };
+  ['grain', 'sill', 'checker'].forEach((id) => { $(id).onchange = draw; });
+
+  // ---- export
+  $('svgOut').onclick = () => {
+    const svg = R.render(spec, { expression: expr, height: Number($('pngH').value) || 1024, grain: $('grain').checked });
+    download(`${spec.id || 'character'}_${expr}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+  };
+  $('pngOut').onclick = () => {
+    const H = Number($('pngH').value) || 1024, Wd = Math.round((H * 260) / 320);
+    const svg = R.render(spec, { expression: expr, height: H, grain: $('grain').checked });
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = Wd; c.height = H;
+      c.getContext('2d').drawImage(img, 0, 0, Wd, H);
+      c.toBlob((b) => download(`${spec.id || 'character'}_${expr}.png`, b), 'image/png');
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  };
+
+  // try cast.json when served over http; from file:// use "Load JSON…"
+  buildFields(); syncExpr(); draw();
+  if (location.protocol.startsWith('http')) fetch('cast.json').then((r) => (r.ok ? r.json() : null)).then((d) => d && setCast(d)).catch(() => {});
+})();
+</script>
+</body>
+</html>

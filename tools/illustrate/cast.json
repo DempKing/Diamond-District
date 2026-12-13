@@ -1,0 +1,711 @@
+{
+  "characters": [
+    {
+      "id": "okafor",
+      "name": "Mr. Okafor",
+      "role": "Retired teacher, selling his mother's ring (honest)",
+      "expression": "neutral",
+      "build": "average",
+      "height": 0,
+      "skin": "#8E5C3E",
+      "skinShade": "#6E4430",
+      "head": {
+        "shape": "long",
+        "width": 1.02,
+        "jaw": "strong",
+        "nose": "broad",
+        "noseSize": 1.05,
+        "ears": 1.08,
+        "age": 0.8
+      },
+      "eyes": {
+        "color": "#4A2E1A",
+        "shape": "droopy",
+        "size": 0.95,
+        "bags": true
+      },
+      "brows": {
+        "thick": 1.2,
+        "color": "#C8C0B4",
+        "bushy": true
+      },
+      "mouth": {
+        "width": 1.0,
+        "lips": "full",
+        "lipColor": "#6A3A30"
+      },
+      "hair": {
+        "style": "sides",
+        "color": "#D9D2C7",
+        "shade": "#A89E92"
+      },
+      "facialHair": {
+        "beard": "none",
+        "mustache": "mustache",
+        "color": "#E4DED4"
+      },
+      "outfit": {
+        "top": "coat",
+        "color": "#8A6E52",
+        "shade": "#6A523C",
+        "shirt": "#F2E6D0",
+        "collar": "shirt",
+        "tie": "#2F6B4F",
+        "pattern": "tweed",
+        "patternColor": "rgba(40,24,16,0.28)",
+        "pocketSquare": "#B83A48"
+      },
+      "acc": {
+        "glasses": "round",
+        "glassesColor": "#C99A3E",
+        "metal": "#E8B83E",
+        "rings": 1
+      },
+      "pose": {
+        "hands": "clasped",
+        "item": "none"
+      }
+    },
+    {
+      "id": "jayden",
+      "name": "Jayden",
+      "role": "Big talker with a 'solid gold' chain (fake)",
+      "expression": "proud",
+      "build": "slim",
+      "height": 2,
+      "neck": 0.9,
+      "skin": "#F0C9A6",
+      "skinShade": "#D6A47E",
+      "head": {
+        "shape": "round",
+        "width": 0.98,
+        "jaw": "pointed",
+        "nose": "pointy",
+        "noseSize": 0.95,
+        "ears": 1.12,
+        "freckles": true
+      },
+      "eyes": {
+        "color": "#2F5F8A",
+        "shape": "wide",
+        "size": 1.06
+      },
+      "brows": {
+        "thick": 0.9
+      },
+      "mouth": {
+        "width": 1.12,
+        "braces": false
+      },
+      "hair": {
+        "style": "messy",
+        "color": "#6A3E22",
+        "shade": "#4A2A16"
+      },
+      "outfit": {
+        "top": "track",
+        "color": "#C4503E",
+        "shade": "#9E3C2E",
+        "shirt": "#2A2530",
+        "trim": "#F2E6D0"
+      },
+      "acc": {
+        "hat": "cap",
+        "hatColor": "#33507A",
+        "hatTrim": "#E8B83E",
+        "necklace": "thick",
+        "metal": "#E8B83E",
+        "earrings": "stud1",
+        "gem": "#EAF6FB",
+        "rings": 2
+      },
+      "pose": {
+        "hands": "down",
+        "item": "none"
+      }
+    },
+    {
+      "id": "rosa",
+      "name": "Rosa",
+      "role": "Traveler with a rough blue stone (honest, underpriced)",
+      "expression": "happy",
+      "build": "average",
+      "height": 3,
+      "skin": "#E0AA84",
+      "skinShade": "#C08A64",
+      "head": {
+        "shape": "heart",
+        "width": 1.0,
+        "jaw": "soft",
+        "nose": "snub",
+        "noseSize": 1.0,
+        "freckles": true,
+        "cheeks": 0.4
+      },
+      "eyes": {
+        "color": "#5A3A26",
+        "shape": "almond",
+        "size": 1.05,
+        "lashes": true
+      },
+      "brows": {
+        "thick": 1.05
+      },
+      "mouth": {
+        "width": 1.05,
+        "lips": "full",
+        "lipColor": "#B8605A"
+      },
+      "hair": {
+        "style": "curly",
+        "color": "#3E2622",
+        "shade": "#2A1816",
+        "volume": 1.05
+      },
+      "outfit": {
+        "top": "jacket",
+        "color": "#4F8A72",
+        "shade": "#3A6B57",
+        "shirt": "#F2E6D0",
+        "trim": "#5E9A80",
+        "scarf": "#E0A040"
+      },
+      "acc": {
+        "glasses": "shades",
+        "glassesColor": "#6E4328",
+        "glassesOnHead": true,
+        "earrings": "hoops",
+        "metal": "#E8B83E"
+      },
+      "pose": {
+        "hands": "clasped",
+        "item": "none"
+      }
+    },
+    {
+      "id": "hood",
+      "name": "Man in a hood",
+      "role": "In a hurry, selling a stolen bracelet",
+      "expression": "shifty",
+      "build": "slim",
+      "height": -2,
+      "shadow": 0.85,
+      "lookSide": 1,
+      "skin": "#D8A880",
+      "skinShade": "#B88A64",
+      "head": {
+        "shape": "long",
+        "width": 0.95,
+        "jaw": "pointed",
+        "nose": "long",
+        "noseSize": 1.1,
+        "ears": 0.95,
+        "gaunt": true
+      },
+      "eyes": {
+        "color": "#3A4A3A",
+        "shape": "narrow",
+        "size": 0.95,
+        "bags": true,
+        "sleepy": 0.2
+      },
+      "brows": {
+        "thick": 1.25,
+        "y": 1
+      },
+      "mouth": {
+        "width": 0.9
+      },
+      "hair": {
+        "style": "crop",
+        "color": "#22202A",
+        "shade": "#161419"
+      },
+      "facialHair": {
+        "beard": "stubble",
+        "color": "#22202A"
+      },
+      "outfit": {
+        "top": "hoodie",
+        "color": "#4E5468",
+        "shade": "#383C4C",
+        "shirt": "#2A2530",
+        "trim": "#C8C0B4"
+      },
+      "acc": {
+        "hat": "hood",
+        "hatColor": "#4E5468",
+        "hatShade": "#383C4C"
+      },
+      "pose": {
+        "hands": "down",
+        "item": "none"
+      }
+    },
+    {
+      "id": "lindqvist",
+      "name": "Mrs. Lindqvist",
+      "role": "Widow with her late husband's 'diamond' (fake, sincere)",
+      "expression": "neutral",
+      "build": "slim",
+      "height": 8,
+      "scale": 0.97,
+      "skin": "#F4D6C0",
+      "skinShade": "#DDB298",
+      "blushColor": "#E8807A",
+      "head": {
+        "shape": "round",
+        "width": 0.97,
+        "jaw": "double",
+        "nose": "button",
+        "noseSize": 1.0,
+        "age": 0.88,
+        "cheeks": 0.7
+      },
+      "eyes": {
+        "color": "#4F7FA8",
+        "shape": "round",
+        "size": 1.0,
+        "lashes": true
+      },
+      "brows": {
+        "thick": 0.8,
+        "color": "#B8B0C2"
+      },
+      "mouth": {
+        "width": 0.92,
+        "lips": "thin",
+        "lipColor": "#C87A8A"
+      },
+      "hair": {
+        "style": "bun",
+        "color": "#E6E0EC",
+        "shade": "#B8B0C2"
+      },
+      "outfit": {
+        "top": "cardigan",
+        "color": "#7E5588",
+        "shade": "#5F3F6A",
+        "shirt": "#F2E6D0",
+        "trim": "#9C6FA6",
+        "brooch": "#3A2440"
+      },
+      "acc": {
+        "glasses": "cat",
+        "glassesColor": "#7E5588",
+        "glassesCord": true,
+        "earrings": "pearls",
+        "necklace": "pearls",
+        "metal": "#DCE3EA",
+        "rings": 1
+      },
+      "pose": {
+        "hands": "clasped",
+        "item": "none"
+      }
+    },
+    {
+      "id": "tarrow",
+      "name": "Benny Tarrow",
+      "role": "Pawnbroker from across the street, 'just browsing'",
+      "expression": "proud",
+      "build": "broad",
+      "height": -1,
+      "skin": "#C99A72",
+      "skinShade": "#A87A54",
+      "head": {
+        "shape": "square",
+        "width": 1.03,
+        "jaw": "square",
+        "nose": "hook",
+        "noseSize": 1.12,
+        "ears": 0.9,
+        "age": 0.45,
+        "mole": true
+      },
+      "eyes": {
+        "color": "#3A2A22",
+        "shape": "narrow",
+        "size": 0.95,
+        "sleepy": 0.3
+      },
+      "brows": {
+        "thick": 1.4
+      },
+      "mouth": {
+        "width": 1.1,
+        "goldTooth": true
+      },
+      "hair": {
+        "style": "slick",
+        "color": "#26202A",
+        "shade": "#18141C",
+        "temples": "#B8B0A8"
+      },
+      "facialHair": {
+        "mustache": "pencil",
+        "color": "#26202A"
+      },
+      "outfit": {
+        "top": "suit",
+        "color": "#6A2A3A",
+        "shade": "#4A1C2A",
+        "shirt": "#2A2530",
+        "collar": "shirt",
+        "tie": "#D8A03A",
+        "pattern": "pinstripe",
+        "patternColor": "rgba(255,240,220,0.35)",
+        "pocketSquare": "#E8B83E"
+      },
+      "acc": {
+        "metal": "#E8B83E",
+        "rings": 3,
+        "necklace": "none"
+      },
+      "pose": {
+        "hands": "clasped",
+        "item": "none"
+      }
+    },
+    {
+      "id": "priya",
+      "name": "Priya",
+      "role": "Bride-to-be hunting for 'the' ring",
+      "expression": "happy",
+      "build": "slim",
+      "height": 4,
+      "skin": "#B97A55",
+      "skinShade": "#97603F",
+      "blushColor": "#D85A6A",
+      "head": {
+        "shape": "oval",
+        "width": 0.97,
+        "jaw": "soft",
+        "nose": "button",
+        "noseSize": 1.05
+      },
+      "eyes": {
+        "color": "#3A2418",
+        "shape": "almond",
+        "size": 1.1,
+        "lashes": true
+      },
+      "brows": {
+        "thick": 1.1
+      },
+      "mouth": {
+        "width": 1.05,
+        "lips": "full",
+        "lipColor": "#A8404E"
+      },
+      "hair": {
+        "style": "braid",
+        "color": "#2A1E22",
+        "shade": "#1A1216"
+      },
+      "outfit": {
+        "top": "blouse",
+        "color": "#E8A0A8",
+        "shade": "#C87A88",
+        "shirt": "#FFF4E6",
+        "trim": "#E8B83E"
+      },
+      "acc": {
+        "earrings": "drops",
+        "gem": "#3FA36A",
+        "metal": "#E8B83E",
+        "necklace": "pendant",
+        "hatTrim": "#E8B83E"
+      },
+      "pose": {
+        "hands": "raise",
+        "item": "none"
+      }
+    },
+    {
+      "id": "lou",
+      "name": "Big Lou",
+      "role": "Scrap-gold dealer with a bag of broken chains",
+      "expression": "neutral",
+      "build": "heavy",
+      "height": -4,
+      "skin": "#E8B898",
+      "skinShade": "#C8907A",
+      "blushColor": "#D86A5A",
+      "head": {
+        "shape": "pear",
+        "width": 1.06,
+        "jaw": "double",
+        "nose": "bulb",
+        "noseSize": 1.05,
+        "ears": 0.9,
+        "age": 0.4,
+        "cheeks": 0.8
+      },
+      "eyes": {
+        "color": "#4F7FA8",
+        "shape": "round",
+        "size": 0.88
+      },
+      "brows": {
+        "thick": 1.3,
+        "color": "#A8542A"
+      },
+      "mouth": {
+        "width": 1.0
+      },
+      "hair": {
+        "style": "bald",
+        "color": "#B8642E"
+      },
+      "facialHair": {
+        "beard": "full",
+        "mustache": "walrus",
+        "color": "#B8642E"
+      },
+      "outfit": {
+        "top": "puffer",
+        "color": "#D8A03A",
+        "shade": "#B07A22",
+        "shirt": "#9C3A3A",
+        "pattern": "none"
+      },
+      "acc": {
+        "hat": "beanie",
+        "hatColor": "#3A4A5A",
+        "hatPom": false,
+        "metal": "#E8B83E",
+        "rings": 1
+      },
+      "pose": {
+        "hands": "present",
+        "item": "pouch"
+      }
+    },
+    {
+      "id": "mateo",
+      "name": "Mateo",
+      "role": "Nervous teenager selling his grandma's watch",
+      "expression": "nervous",
+      "build": "slim",
+      "height": 6,
+      "neck": 0.8,
+      "skin": "#C68E62",
+      "skinShade": "#A4704A",
+      "head": {
+        "shape": "oval",
+        "width": 0.96,
+        "jaw": "weak",
+        "nose": "snub",
+        "noseSize": 0.95,
+        "ears": 1.25
+      },
+      "eyes": {
+        "color": "#3A2418",
+        "shape": "round",
+        "size": 1.12
+      },
+      "brows": {
+        "thick": 1.0
+      },
+      "mouth": {
+        "width": 0.95,
+        "braces": true
+      },
+      "hair": {
+        "style": "quiff",
+        "color": "#1E1A22",
+        "shade": "#141018",
+        "volume": 0.9
+      },
+      "outfit": {
+        "top": "hoodie",
+        "color": "#E0B040",
+        "shade": "#B88A28",
+        "shirt": "#2A2530",
+        "trim": "#F2E6D0"
+      },
+      "acc": {
+        "headphones": "#2A2630"
+      },
+      "pose": {
+        "hands": "clasped",
+        "item": "watch",
+        "itemMetal": "#E8B83E"
+      }
+    },
+    {
+      "id": "baptiste",
+      "name": "Mme. Baptiste",
+      "role": "Retired jeweler, sharper loupe than yours",
+      "expression": "proud",
+      "build": "average",
+      "height": 6,
+      "skin": "#5C3A28",
+      "skinShade": "#45291B",
+      "blushColor": "#B84A4A",
+      "head": {
+        "shape": "heart",
+        "width": 1.0,
+        "jaw": "round",
+        "nose": "broad",
+        "noseSize": 0.95,
+        "age": 0.75
+      },
+      "eyes": {
+        "color": "#3A2418",
+        "shape": "almond",
+        "size": 0.98,
+        "lashes": true
+      },
+      "brows": {
+        "thick": 0.9,
+        "color": "#C8C0B4"
+      },
+      "mouth": {
+        "width": 1.0,
+        "lips": "full",
+        "lipColor": "#6A2A30"
+      },
+      "hair": {
+        "style": "afro",
+        "color": "#D9D2C7",
+        "shade": "#A89E92",
+        "volume": 0.82
+      },
+      "outfit": {
+        "top": "cardigan",
+        "color": "#C8942E",
+        "shade": "#A07020",
+        "shirt": "#2E3A6A",
+        "collar": "turtleneck",
+        "trim": "#2E3A6A"
+      },
+      "acc": {
+        "glasses": "half",
+        "glassesColor": "#B83A48",
+        "glassesCord": true,
+        "earrings": "studs",
+        "gem": "#3FA36A",
+        "necklace": "loupe",
+        "metal": "#E8B83E",
+        "rings": 2
+      },
+      "pose": {
+        "hands": "hold",
+        "item": "loupe"
+      }
+    },
+    {
+      "id": "mei",
+      "name": "Mei",
+      "role": "Bike courier, delivery for the back office",
+      "expression": "annoyed",
+      "build": "average",
+      "height": 2,
+      "skin": "#F0D0B0",
+      "skinShade": "#D4AC88",
+      "head": {
+        "shape": "square",
+        "width": 0.95,
+        "jaw": "soft",
+        "nose": "button",
+        "noseSize": 0.9
+      },
+      "eyes": {
+        "color": "#2A1E1A",
+        "shape": "narrow",
+        "size": 1.05
+      },
+      "brows": {
+        "thick": 1.25
+      },
+      "mouth": {
+        "width": 0.95
+      },
+      "hair": {
+        "style": "bob",
+        "color": "#1A1820",
+        "shade": "#100E14"
+      },
+      "outfit": {
+        "top": "jacket",
+        "color": "#2F8A8A",
+        "shade": "#226A6A",
+        "shirt": "#F2E6D0",
+        "trim": "#E86A3A"
+      },
+      "acc": {
+        "strap": "#2A2630",
+        "earrings": "studs",
+        "gem": "#E86A3A",
+        "metal": "#DCE3EA"
+      },
+      "pose": {
+        "hands": "present",
+        "item": "parcel"
+      }
+    },
+    {
+      "id": "gerald",
+      "name": "Gerald",
+      "role": "Sunburnt tourist, wants a souvenir with 'real gold'",
+      "expression": "surprised",
+      "build": "heavy",
+      "height": 0,
+      "skin": "#F2C2A6",
+      "skinShade": "#D89C80",
+      "blushColor": "#E86A5A",
+      "head": {
+        "shape": "round",
+        "width": 1.04,
+        "jaw": "round",
+        "nose": "bulb",
+        "noseSize": 0.92,
+        "ears": 1.05,
+        "age": 0.55,
+        "cheeks": 1
+      },
+      "eyes": {
+        "color": "#4F7FA8",
+        "shape": "round",
+        "size": 0.96
+      },
+      "brows": {
+        "thick": 1.0,
+        "color": "#C89A5A"
+      },
+      "mouth": {
+        "width": 1.05
+      },
+      "hair": {
+        "style": "crop",
+        "color": "#D8B070",
+        "shade": "#B08A50",
+        "hairline": 6
+      },
+      "facialHair": {
+        "mustache": "handlebar",
+        "color": "#D8B070"
+      },
+      "outfit": {
+        "top": "tshirt",
+        "color": "#2F8A9A",
+        "shade": "#22697A",
+        "shirt": "#2F8A9A",
+        "pattern": "floral",
+        "patternColor": "#F4ECD8"
+      },
+      "acc": {
+        "hat": "bucket",
+        "hatColor": "#C8B48A",
+        "glasses": "none",
+        "strap": "#3A2A22"
+      },
+      "pose": {
+        "hands": "raise",
+        "item": "none"
+      }
+    }
+  ]
+}

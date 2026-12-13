@@ -15,8 +15,8 @@ uv pip install --python .venv/bin/python bpy==5.0.1
 
 ```sh
 .venv/bin/python build_props.py --list                                   # what exists
-.venv/bin/python build_props.py --out ../../prototype/web/assets/props               # build everything (~3 s)
-.venv/bin/python build_props.py --out ../../prototype/web/assets/props --only scale lamp
+.venv/bin/python build_props.py --out out             # build everything (~3 s)
+.venv/bin/python build_props.py --out out --only scale lamp
 .venv/bin/python build_props.py --out out --preview                      # + out/preview/<name>.png (Cycles CPU, 24 spp)
 ```
 
@@ -84,3 +84,12 @@ dials (`KHR_materials_emissive_strength`), and gems/glass with Transmission + IO
 node group with a Thickness input, which `L.mat(..., volume_color=...)` adds).
 Only image textures export, so wood grain, terracotta, grille cloth, hardboard and the snake-plant leaf are
 small numpy-generated images (128-512 px); everything else is flat PBR. Vertex colours are not exported.
+
+## Shipping to the web prototype
+
+The artifact host does not serve binary `.glb`, so the prototype loads self-contained glTF JSON instead (same model, buffer embedded as base64):
+
+```sh
+.venv/bin/python build_props.py --out out
+node glb2json.cjs out ../../prototype/web/assets/props   # writes <name>.gltf.json
+```
