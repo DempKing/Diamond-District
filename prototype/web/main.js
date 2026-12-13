@@ -244,25 +244,169 @@ const put = (m, x, y, z, parent = scene) => { m.position.set(x, y, z); parent.ad
 const PROP_NAMES = ['scale', 'acid_kit', 'loupe', 'lamp', 'crt', 'clock', 'safe', 'clipboard', 'notepad', 'radio',
   'ringbox_red', 'ringbox_blue', 'plant', 'bust', 'ring_gold', 'chain', 'sapphire_rough', 'tennis_bracelet', 'solitaire'];
 const PROPS = {};
-// Coloured stones: full transmission just shows the green mat through them, so keep half of it and add a faint
-// self-tint so sapphires/garnets read as coloured from the seat. Clear stones stay fully transmissive.
-function gemTint(m, color) {
-  m.color.set(color); if (m.attenuationColor) m.attenuationColor.set(color);
-  const hsl = m.color.getHSL({});
-  if (hsl.s > 0.3) { m.transmission = 0.45; m.emissive.copy(m.color).multiplyScalar(0.3); m.roughness = 0.03; m.envMapIntensity = 1.8; }
+// ---------- gems ----------
+// Gems get their own high-contrast "light box" environment (dark room, many small hot panels) so the flat facets
+// reflect a mosaic of bright and dark instead of one smooth grey, even in a still frame.
+const gemEnv = (() => {
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x0a0706);
+  const geo = new THREE.BoxGeometry(1, 1, 1), r = rand(4242);
+  const panel = (col, k, dir, dist, w, h) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k) }));
+    m.position.copy(dir).multiplyScalar(dist); m.lookAt(0, 0, 0); m.scale.set(w, h, 0.05); s.add(m);
+  };
+  for (let i = 0; i < 70; i++) { // scattered lights of all sizes, denser overhead
+    const y = -0.3 + r() * 1.3, a = r() * Math.PI * 2, rr = Math.sqrt(1 - Math.min(1, y * y));
+    const dir = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr).normalize();
+    panel(r() < 0.75 ? 0xfff4e0 : 0xffc98a, 3 + r() * 14, dir, 5, 0.25 + r() * 1.1, 0.25 + r() * 1.6);
+  }
+  panel(0xffd9a8, 10, new THREE.Vector3(0.2, 1, 0.3).normalize(), 5, 1.6, 1.0); // the pendant overhead
+  panel(0xffc98a, 8, new THREE.Vector3(0.8, 0.6, -0.3).normalize(), 5, 1.2, 0.6); // desk lamp
+  panel(0x9ab4ff, 3, new THREE.Vector3(-0.6, 0.5, 0.6).normalize(), 5, 1.0, 1.4); // cool window fill
+  const tex = pmrem.fromScene(s, 0, 0.1, 20).texture;
+  s.traverse((o) => o.material?.dispose()); geo.dispose();
+  return tex;
+})();
+const GEM = { // ior, dispersion (three 0.170 MeshPhysicalMaterial), fake internal "fire" strength + colour spread
+  diamond: { ior: 2.42, dispersion: 0.9, fire: 1.0, spread: 0.06 },
+  cz: { ior: 2.15, dispersion: 1.4, fire: 0.95, spread: 0.085 }, // a touch more rainbow than diamond
+  colour: { ior: 1.77, dispersion: 0.4, fire: 0.6, spread: 0.0 } // no colour split: keeps the hue pure
+};
+// Faceted gem: real transmission + dispersion, plus a cheap stand-in for total internal reflection: each flat
+// facet bounces the refracted ray off a per-facet pseudo-random pavilion direction and samples the light box
+// once per colour channel (slightly different directions = fire). View-dependent, so parallax and rotation
+// make facets flash, but a still frame is already a sparkly mosaic instead of a flat white ring.
+function gemify(m, kind, tint) {
+  const g = GEM[kind];
+  Object.assign(m, { flatShading: true, side: THREE.FrontSide, transmission: 1, ior: g.ior, dispersion: g.dispersion, roughness: 0, metalness: 0,
+    specularIntensity: 1, envMap: gemEnv, envMapIntensity: 1.6, thickness: 0.003, attenuationDistance: Infinity, emissiveIntensity: 1 });
+  m.specularColor?.set(0xffffff); m.emissive.set(0);
+  const fireTint = new THREE.Color(1, 1, 1);
+  if (kind === 'colour') { // rich, saturated stone: deep body colour from attenuation, glints keep the hue
+    const c = new THREE.Color(tint), hsl = c.getHSL({});
+    const body = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.25 + 0.15), Math.min(0.45, hsl.l));
+    m.color.copy(body).lerp(new THREE.Color(1, 1, 1), 0.25); m.attenuationColor.copy(body); m.attenuationDistance = 0.02; m.thickness = 0.004;
+    m.emissive.copy(body).multiplyScalar(0.3); m.envMapIntensity = 0.9; m.specularIntensity = 0.55;
+    fireTint.copy(body).lerp(new THREE.Color(1, 1, 1), 0.12).multiplyScalar(2.2);
+    if (/rough/.test(m.name)) m.roughness = 0.12; // water-worn crystal faces
+  } else { m.color.set(0xffffff); m.attenuationColor.set(0xffffff); }
+  m.userData.gem = kind;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFire = { value: g.fire }; sh.uniforms.uSpread = { value: g.spread }; sh.uniforms.uFireTint = { value: fireTint }; sh.uniforms.uFireMax = { value: kind === 'colour' ? 0.9 : 50 };
+    sh.fragmentShader = 'uniform float uFire; uniform float uSpread; uniform vec3 uFireTint; uniform float uFireMax;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      {
+        vec3 vd = normalize( vViewPosition );
+        vec3 nW = inverseTransformDirection( normal, viewMatrix );
+        vec3 h = sin( nW * vec3( 17.0, 23.0, 29.0 ) + nW.yzx * vec3( 13.0, 11.0, 19.0 ) + nW.zxy * 7.0 ); // smooth in n: stable per flat facet
+        vec3 rd = refract( - vd, normal, 1.0 / ior );
+        vec3 pn = normalize( h + normal * 0.35 );
+        vec3 fire = vec3( 0.0 );
+        for ( int c = 0; c < 3; c ++ ) {
+          vec3 d = reflect( rd, pn ) + ( float( c ) - 1.0 ) * uSpread * vec3( h.y, h.z, h.x );
+          vec3 dW = inverseTransformDirection( normalize( d ), viewMatrix );
+          fire[ c ] = textureCubeUV( envMap, envMapRotation * dW, 0.0 )[ c ];
+        }
+        outgoingLight = outgoingLight * 0.55 + min( fire * envMapIntensity, vec3( uFireMax ) ) * uFire * uFireTint;
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'gem-' + kind;
+  m.needsUpdate = true;
   return m;
 }
+function gemTint(m, color) { return gemify(m, gemKind(m, color), color); }
+function gemKind(m, color) {
+  const c = new THREE.Color(color), chroma = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+  if (chroma > 0.25) return 'colour';
+  return /cz/i.test(m.name) ? 'cz' : 'diamond';
+}
+// Star glints: a few sprites on upward crown facets that twinkle over time and flash with the view direction.
+const starTex = canvasTex(64, 64, (g, w) => {
+  const c = w / 2, grad = g.createRadialGradient(c, c, 0, c, c, c * 0.32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.25, 'rgba(255,255,255,.55)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, w, w);
+  g.globalCompositeOperation = 'lighter';
+  const ray = (ang, len, wid) => { g.save(); g.translate(c, c); g.rotate(ang); const l = g.createLinearGradient(-len, 0, len, 0); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(0.5, 'rgba(255,255,255,1)'); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.beginPath(); g.moveTo(-len, 0); g.lineTo(0, -wid); g.lineTo(len, 0); g.lineTo(0, wid); g.fill(); g.restore(); };
+  ray(0, c, 2.2); ray(Math.PI / 2, c, 2.2); ray(Math.PI / 4, c * 0.5, 1.4); ray(-Math.PI / 4, c * 0.5, 1.4);
+});
+starTex.colorSpace = THREE.NoColorSpace;
+const glintMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uMap: { value: starTex }, uViewH: { value: 720 } },
+  vertexShader: `attribute vec3 nrm; attribute vec4 seed; attribute float gsize; uniform float uTime; uniform float uViewH; varying float vI; varying vec3 vCol;
+    void main() {
+      vec4 wp = modelMatrix * vec4( position, 1.0 );
+      vec3 n = normalize( mat3( modelMatrix ) * nrm ), v = normalize( cameraPosition - wp.xyz ), r = reflect( - v, n );
+      float flash = pow( max( 0.0, 0.5 + 0.5 * sin( dot( r, vec3( 31.0, 47.0, 23.0 ) ) * ( 0.6 + seed.y ) + seed.x * 6.283 ) ), 6.0 );
+      float tw = pow( max( 0.0, sin( uTime * ( 0.7 + seed.y * 1.6 ) + seed.x * 40.0 ) ), 8.0 );
+      vI = clamp( max( flash, tw ) * ( 0.55 + 0.45 * seed.z ), 0.0, 1.0 );
+      vCol = mix( vec3( 1.0 ), 0.55 + 0.45 * cos( 6.283 * ( seed.x * 5.0 + vec3( 0.0, 0.33, 0.67 ) ) ), step( 0.5, seed.w ) * 0.75 );
+      gl_Position = projectionMatrix * viewMatrix * wp;
+      gl_Position.z -= 0.0005 * gl_Position.w;
+      float px = gsize * length( modelMatrix[ 0 ].xyz ) * projectionMatrix[ 1 ][ 1 ] * uViewH * 0.5 / gl_Position.w;
+      gl_PointSize = clamp( px * 3.0, 13.0, 34.0 ) * vI * ( 0.65 + 0.35 * seed.z );
+    }`,
+  fragmentShader: `uniform sampler2D uMap; varying float vI; varying vec3 vCol;
+    void main() { if ( vI < 0.02 ) discard; float a = texture2D( uMap, gl_PointCoord ).r; gl_FragColor = vec4( vCol * a * min( 1.0, vI * 1.6 ) * 1.6, 1.0 ); }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+});
+// tint: per-glint chance of a coloured flash (fire); count: how many glints on this stone mesh
+function addGlints(mesh, count, fire, seed = 7, size = 0) {
+  if (!size) { mesh.geometry.computeBoundingBox(); const v = mesh.geometry.boundingBox.getSize(new THREE.Vector3()); size = Math.max(v.x, v.z); }
+  const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index, r = rand(seed);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), cand = [];
+  const tri = idx ? idx.count / 3 : pos.count / 3;
+  for (let t = 0; t < tri; t++) {
+    const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    a.fromBufferAttribute(pos, i0); b.fromBufferAttribute(pos, i1); c.fromBufferAttribute(pos, i2);
+    n.subVectors(c, b).cross(a.clone().sub(b)).normalize();
+    if (n.y > 0.55) cand.push([a.clone().add(b).add(c).divideScalar(3), n.clone()]);
+  }
+  if (!cand.length) return;
+  const P = [], N = [], S = [];
+  for (let k = 0; k < count; k++) {
+    const [p, nn] = cand[Math.floor(r() * cand.length)];
+    P.push(p.x, p.y, p.z); N.push(nn.x, nn.y, nn.z); S.push(r(), r(), r(), r() < fire ? 0.5 + r() * 0.5 : r() * 0.12);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('nrm', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('seed', new THREE.Float32BufferAttribute(S, 4)); g.setAttribute('gsize', new THREE.Float32BufferAttribute(new Array(count).fill(size), 1));
+  const pts = new THREE.Points(g, glintMat); pts.renderOrder = 5; pts.frustumCulled = false; pts.raycast = () => {};
+  mesh.add(pts);
+}
+// Magnifier lens: clear transmission (front faces only, so the back surface doesn't frost it), a glassy
+// clearcoat that catches the light box as a crisp highlight, and the refracted lookup scaled about the lens
+// centre on screen = the mat and its grid show through ~1.6x magnified.
+const lensU = { uLensC: { value: new THREE.Vector2(0.5, 0.5) }, uLensK: { value: 0.5 } };
+function lensify(o) {
+  const m = o.material;
+  Object.assign(m, { side: THREE.FrontSide, transmission: 1, thickness: 0.014, ior: 1.5, roughness: 0, metalness: 0, clearcoat: 1, clearcoatRoughness: 0,
+    specularIntensity: 1, envMap: gemEnv, envMapIntensity: 0.7, attenuationDistance: Infinity });
+  m.color.set(0xffffff); m.specularColor?.set(0xffffff);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, lensU);
+    sh.fragmentShader = 'uniform vec2 uLensC; uniform float uLensK;\n' + sh.fragmentShader.replace('#include <transmission_pars_fragment>',
+      THREE.ShaderChunk.transmission_pars_fragment.replaceAll('refractionCoords /= 2.0;', 'refractionCoords /= 2.0; refractionCoords = uLensC + ( refractionCoords - uLensC ) * uLensK;'));
+  };
+  m.customProgramCacheKey = () => 'lens';
+  m.needsUpdate = true;
+}
+const tmpHSL = {};
+const GLINTS = { stones: 46, stone: 9 }; // per stone mesh name; the bracelet's 40 stones are one merged mesh
 function prepProp(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = o.receiveShadow = true;
     const m = o.material;
-    if (m.transmission > 0) { // faceted gems / glass: own env map so they can sparkle above scene.environmentIntensity
-      m.envMap = scene.environment; m.envMapIntensity = 2.6; m.specularIntensity = 1; m.thickness ||= 0.004;
-      gemTint(m, m.color.clone());
-      if (o.name === 'lens') { m.envMapIntensity = 0.15; m.specularIntensity = 0.35; m.thickness = 0.01; } // keep the magnifier see-through
+    if (m.transmission > 0) {
       o.castShadow = false;
-    } else if (m.metalness > 0.9) { m.envMap = scene.environment; m.envMapIntensity = m.roughness < 0.2 ? 1.5 : 1.1; }
+      if (o.name === 'lens') lensify(o);
+      else if (!/gem|diamond|cz|sapphire/.test(m.name)) { // bottle glass: unchanged
+        m.envMap = scene.environment; m.envMapIntensity = 2.6; m.specularIntensity = 1; m.thickness ||= 0.004;
+        m.color.getHSL(tmpHSL); if (tmpHSL.s > 0.3) { m.transmission = 0.45; m.emissive.copy(m.color).multiplyScalar(0.3); m.roughness = 0.03; m.envMapIntensity = 1.8; }
+      }
+      else { gemTint(m, m.color.clone()); addGlints(o, m.userData.gem === 'colour' ? 4 : GLINTS[o.name] ?? 4, m.userData.gem === 'cz' ? 0.45 : m.userData.gem === 'diamond' ? 0.3 : 0, o.name.length * 13 + 5, o.name === 'stones' ? 0.0036 : 0); }
+    } else if (m.metalness > 0.9) {
+      m.envMap = scene.environment; m.envMapIntensity = m.roughness < 0.2 ? 1.5 : 1.1;
+      if (m.name === 'white_gold') { m.color.set(0xb4bac2); m.envMapIntensity = 1.1; m.roughness = 0.16; }
+    }
   });
   return root;
 }
@@ -307,7 +451,7 @@ mat.rotation.y = 0.01;
 function shelf(x, y, w) { put(box(w, 0.04, 0.3, M.shelf, 0.006), x, y, WALL_Z + 0.17); }
 shelf(-1.45, 1.4, 0.8); shelf(-1.45, 1.85, 0.8); shelf(1.45, 1.4, 0.8); shelf(1.45, 1.85, 0.8);
 function ringBox(x, y, z, color, ry = 0) { const b = prop('ringbox_' + color, x, y, z, scene, ry); b.scale.setScalar(1.2); return b; }
-ringBox(-1.65, 1.42, WALL_Z + 0.18, 'red', 0.2); ringBox(-1.47, 1.42, WALL_Z + 0.2, 'blue', -0.1); ringBox(1.1, 1.87, WALL_Z + 0.2, 'red', 0.3);
+ringBox(-1.65, 1.42, WALL_Z + 0.18, 'red', 0.2); ringBox(-1.47, 1.42, WALL_Z + 0.2, 'blue', -0.1); ringBox(1.16, 1.87, WALL_Z + 0.2, 'red', 0.3);
 const safe = prop('safe', -1.3, 1.87, WALL_Z + 0.19);
 put(cyl(0.05, 0.045, 0.12, new THREE.MeshStandardMaterial({ color: 0x9fc8d8, transparent: true, opacity: 0.55, roughness: 0.1 })), -1.65, 1.93, WALL_Z + 0.17);
 const radio = prop('radio', 1.53, 1.42, WALL_Z + 0.19, scene, -0.08);
@@ -317,7 +461,7 @@ const bust = prop('bust', 1.2, 1.42, WALL_Z + 0.19, scene, 0.1);
 // LED clock (wall-mounted above the top shelf)
 const clockTex = canvasTex(256, 96, () => {});
 function drawClock() { redraw(clockTex, (g, w, h) => { g.fillStyle = '#120a08'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a20'; g.shadowBlur = 18; g.fillStyle = '#ff6a4a'; g.font = 'bold 64px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(clockText(S.t), w / 2, h / 2 + 3); }); }
-const clock = prop('clock', 1.42, 1.96, WALL_Z + 0.13);
+const clock = prop('clock', 1.42, 1.87, WALL_Z + 0.13); // sits on the top shelf (was hovering 9 cm above it)
 screenOn(clock, 'display', clockTex);
 
 // CRT computer
@@ -331,7 +475,7 @@ const crtTex = canvasTex(320, 240, (g, w, h) => {
 screenOn(crt, 'screen', crtTex);
 
 // banker's lamp (with light; the SpotLight is moved under the model's bulb in the lights section)
-const lamp = new THREE.Group(); put(lamp, 1.55, 0.9, -0.56); lamp.rotation.y = -0.6;
+const lamp = new THREE.Group(); put(lamp, 0.96, 0.9, -0.48); lamp.rotation.y = -0.3;
 const lampModel = prop('lamp', 0, 0, 0, lamp);
 lampModel.traverse((o) => { if (o.isMesh && /^(bulb|socket|bead|pull|arm)/.test(o.name)) o.castShadow = false; });
 named(lampModel, 'bulb').material = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
@@ -357,7 +501,7 @@ prop('acid_kit', 0, 0, 0, acidG);
 tool('acid', acidG, 0.25);
 // loupe (hand magnifier, lying on the mat: model base sits on the mat surface y 0.908)
 const loupeG = new THREE.Group(); loupeG.position.set(-0.55, 0.915, 0.32); loupeG.rotation.set(0, 0.6, 0);
-prop('loupe', 0, -0.007, 0, loupeG);
+const lensObj = named(prop('loupe', 0, -0.007, 0, loupeG), 'lens');
 tool('loupe', loupeG, 0.1);
 // hot sheet clipboard on the back wall (group origin = board centre; model origin = its bottom edge)
 const hotG = new THREE.Group(); hotG.position.set(-1.28, 1.62, WALL_Z + 0.09); hotG.rotation.z = 0.04;
@@ -368,7 +512,7 @@ tool('hot', hotG, 0.24);
 
 // ---------- appraisal notepad on a stand ----------
 const noteTex = canvasTex(512, 640, () => {});
-const noteG = new THREE.Group(); put(noteG, 0.95, 0.9, 0.22); noteG.rotation.set(0, -0.3, 0);
+const noteG = new THREE.Group(); put(noteG, 0.97, 0.9, 0.27); noteG.rotation.set(0, -0.3, 0); noteG.scale.setScalar(0.88);
 const note = screenOn(prop('notepad', 0, 0, 0, noteG), 'paper', noteTex, true);
 function drawNote() {
   const c = CUSTOMERS[S.i];
@@ -419,7 +563,7 @@ const pendant = new THREE.PointLight(0xffc27a, 3.2, 4.5, 1.6); pendant.position.
 const bulb = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffe6b0 })), 0, 2.38, 0.15);
 put(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide })), 0, 2.46, 0.15);
 put(cyl(0.006, 0.006, 0.6, M.black, 8), 0, 2.8, 0.15);
-const lampLight = new THREE.SpotLight(0xffc98a, 6, 2.5, 0.9, 0.6, 1.4); lampLight.position.set(1.5, 1.22, -0.43); lampLight.target.position.set(0.9, 0.9, 0.15); lampLight.castShadow = true; lamp.updateMatrixWorld(true); named(lampModel, 'bulb').getWorldPosition(lampLight.position); lampLight.position.y -= 0.02; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
+const lampLight = new THREE.SpotLight(0xffc98a, 6, 2.5, 0.9, 0.6, 1.4); lampLight.position.set(1.5, 1.22, -0.43); lampLight.target.position.set(0.55, 0.9, 0.12); lampLight.castShadow = true; lamp.updateMatrixWorld(true); named(lampModel, 'bulb').getWorldPosition(lampLight.position); lampLight.position.y -= 0.02; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
 const neon = new THREE.PointLight(0xff6fa0, 1.2, 3, 2); neon.position.set(0.7, 1.9, -1.6); scene.add(neon);
 const fill = new THREE.PointLight(0x6e86c8, 0.6, 5, 2); fill.position.set(-1.4, 2.2, 0.8); scene.add(fill);
 
@@ -517,6 +661,8 @@ function frame() {
     const el = tagEls[k]; if (el) { el.style.left = ((tmp.x + 1) / 2) * innerWidth + 'px'; el.style.top = ((1 - tmp.y) / 2) * innerHeight + 'px'; }
   });
   pendant.intensity = 3.2 + Math.sin(t * 7) * 0.04;
+  glintMat.uniforms.uTime.value = t; glintMat.uniforms.uViewH.value = renderer.domElement.height;
+  if (lensObj) { lensObj.getWorldPosition(tmp); tmp.y += 0.009; tmp.project(camera); lensU.uLensC.value.set((tmp.x + 1) / 2, (tmp.y + 1) / 2); }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
