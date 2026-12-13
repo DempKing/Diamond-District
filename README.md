@@ -2,6 +2,10 @@
 
 A cozy first-person jeweler game. You run a small shop: customers bring jewelry and raw materials (gems, gold, silver) to sell. Appraise them, buy or pass (some are fake, some are stolen), craft them into finished pieces at the bench, and sell them. A better shop brings better customers and suppliers.
 
+## ▶ Play
+
+**https://dempking.github.io/Diamond-District/**: the 3D counter prototype runs in the browser (desktop Chrome, Edge, Firefox or Safari).
+
 ## Layout
 
 - `design/canvas/` – the design canvas mock-ups (game overview, counter screen, workbench minigame, art direction, customer component). Each `.dc.html` is one artboard; `canvas.json` lays them out.
