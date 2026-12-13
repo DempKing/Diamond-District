@@ -101,7 +101,11 @@ The head is built front-on and then bent through a surface map (`turnModel()` in
 
 - Near the outline it is an outline warp: the far side (the side the face turns to) narrows and gets a brow / eye-socket / cheekbone profile, the near side widens to show more skull, and the jaw and chin swing toward the turn.
 - On the face it is a rotation on a flattened cylinder: features slide toward the turn side, and the far eye, brow, lens and nostril narrow. The nose has depth, so its tip sticks out past the face centre, and its bridge line becomes a profile line on the far side. The far cheek falls into shade.
-- The far ear narrows and disappears from about turn 0.33. The near ear slides onto the side of the head. Earrings and glasses arms follow the visible ears.
+- The far ear narrows and disappears from about turn 0.33. The near ear grows a little and slides onto the side of the head; it is drawn over short or pulled-back hair, tucked behind long hair (long, bob, curly, locs: a hair strand loops over it), and stays behind sideburns under a brimmed hat, a hood or a headscarf. Earrings and glasses arms follow the visible ears.
+- The far glasses lens is squeezed toward its inner edge when it would cross the face outline, so it stays on the face at any turn.
+- The mouth is wrapped round a cylinder: the far half shortens more than the near half, the far corner gets a small fold, and the lip/chin shadow stays on the right.
+- Light stays in world space (upper left): the right flank of the nose and the right side of the face are the shaded ones whichever way the head turns, and the warm rim stays on the right.
+- `hair.temples` draws silvering inside the hair: a thin tapered grey patch at each temple plus three swept-back grey strokes; the far one fades out past about turn 0.55.
 - Hair, hats and beards are bent by the same map, so a new hair style or hat works in 3/4 with no extra code. Hair back layers get a parallax shift toward the near side.
 - The body turns by `bodyTurn` (default half the head turn): the chest centre line (zip, tie, buttons, necklace) shifts and the far shoulder narrows. The neck blends the head offset into the body offset.
 
@@ -113,8 +117,8 @@ While `WARP` is set, every shape built from points (`crPath`, `taperD`, `ellD`) 
 
 | pose | what it shows |
 |---|---|
-| `clasped` | both hand backs, fingers interlaced across each other, thumbs side by side on top |
-| `sill` | forearms lying along the window ledge, one hand resting on the other (good for a customer who has handed over their item) |
+| `clasped` | held up at chest height: both hand backs, the folded fingers as one block with two grooves, three fingertips curling over each side, thumbs side by side on top |
+| `sill` | leaning on the counter: elbows tucked in at the torso sides, foreshortened forearms coming forward and inward, hands flat on the sill line near the centre (apart, fingers pointing in), shoulders slightly raised and rounded forward (good for a customer who has handed over their item) |
 | `raise` / `wave` | open palm to the viewer, fingers spread, thumb out |
 | `point` | fist with the index finger up and in |
 | `hold` | fist around the item, item sticking out of the top |

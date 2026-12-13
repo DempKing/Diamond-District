@@ -629,8 +629,10 @@
       let g = '';
       const kx = (u) => TM.kx(u);
       // shade on the far flank of the bridge; a turned nose shows its side plane, so the shade widens
-      const sw = 1 + a * 1.6;
-      g += `<path d="${crPath([[U(2), top + 4], [U((5 + N.bridge * k) * sw), (top + tipY) / 2], [U(tr + 1.5 + a * 3), tipY - 2], [U(2 - a * 2), tipY - tr * 0.6]], true)}" fill="${skinSh}" opacity="0.9"/>`;
+      // shade on the right flank (away from the upper-left light) whichever way the head turns; turned left
+      // (t < 0) that flank is the visible side plane of the nose, so it widens
+      const sw = TM.t < 0 ? 1 + a * 0.8 : 1 - a * 0.3;
+      g += `<path d="${crPath([[cx + 2, top + 4], [cx + (5 + N.bridge * k) * sw, (top + tipY) / 2], [cx + tr + 1.5 + (TM.t < 0 ? a * 3 : 0), tipY - 2], [cx + 2 - (TM.t < 0 ? 0 : a), tipY - tr * 0.6]], true)}" fill="${skinSh}" opacity="0.9"/>`;
       // tip blob
       const tipD = crPath([[cx - tr * 0.95, tipY - tr * 0.35], [cx - tr * 0.2, tipY - tr * 1.05], [cx + tr * 0.95, tipY - tr * 0.5], [cx + tr * 0.85, tipY + tr * 0.45 + dr * 0.4], [cx + 1, tipY + tr * 0.8 + dr], [cx - tr * 0.7, tipY + tr * 0.55 + dr * 0.4]], true);
       g += ctx.lit(tipD, { fill: skin, shade: skinSh, off: [2.6, 2.2], stroke: false, sil: false, rim: false });
@@ -660,27 +662,28 @@
     const lipC = s.mouth.lipColor || mix(skinSh, '#B84A56', 0.3);
     const full = s.mouth.lips === 'full';
     let g = '';
-    const lowerLip = (x0, x1, yy, h) => (full ? `<path d="M${f(x0)} ${f(yy)}C${f(x0 + 3)} ${f(yy + h)} ${f(x1 - 3)} ${f(yy + h)} ${f(x1)} ${f(yy)}Z" fill="${lipC}"/>` : '') + taper([[x0 + 4, yy + h * 0.9 + 1.5], [(x0 + x1) / 2, yy + h + 2], [x1 - 4, yy + h * 0.9 + 1.5]], full ? 1.4 : 1.6, INK, 0.2, 0.2, full ? 0.55 : 0.5);
+    const lowerLip = (x0, x1, yy, h) => (full ? `<path d="${wD(`M${f(x0)} ${f(yy)}C${f(x0 + 3)} ${f(yy + h)} ${f(x1 - 3)} ${f(yy + h)} ${f(x1)} ${f(yy)}Z`)}" fill="${lipC}"/>` : '') + taper([[x0 + 4, yy + h * 0.9 + 1.5], [(x0 + x1) / 2, yy + h + 2], [x1 - 4, yy + h * 0.9 + 1.5]], full ? 1.4 : 1.6, INK, 0.2, 0.2, full ? 0.55 : 0.5);
     const teethWithClip = (d, ty1, ty2, extra = '') => {
       const id = ctx.id('mc');
-      return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${MOUTH_DARK}"/><g clip-path="url(#${id})">${extra}<path d="M${f(cx - w - 6)} ${f(ty1 - 10)}H${f(cx + w + 6)}V${f(ty2)}Q${f(cx)} ${f(ty2 + 2)} ${f(cx - w - 6)} ${f(ty2)}Z" fill="#FFFDF5"/>${s.mouth.goldTooth ? `<rect x="${f(cx + w * 0.3)}" y="${f(ty1 - 8)}" width="5" height="${f(ty2 - ty1 + 8)}" fill="#E8B83E"/><rect x="${f(cx + w * 0.3 + 1)}" y="${f(ty1 - 6)}" width="1.4" height="${f(ty2 - ty1 + 4)}" fill="#FFF2B0"/>` : ''}${s.mouth.braces ? `<path d="M${f(cx - w)} ${f(ty2 - 2.5)}H${f(cx + w)}" stroke="#9AA4AE" stroke-width="1.6"/>` : ''}</g><path d="${d}" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`;
+      d = wD(d);
+      return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${MOUTH_DARK}"/><g clip-path="url(#${id})">${extra}<path d="${wD(`M${f(cx - w - 6)} ${f(ty1 - 10)}H${f(cx + w + 6)}V${f(ty2)}Q${f(cx)} ${f(ty2 + 2)} ${f(cx - w - 6)} ${f(ty2)}Z`)}" fill="#FFFDF5"/>${s.mouth.goldTooth ? `<rect x="${f(X(f(cx + w * 0.3), f(ty1 - 8)))}" y="${f(ty1 - 8)}" width="5" height="${f(ty2 - ty1 + 8)}" fill="#E8B83E"/><rect x="${f(X(f(cx + w * 0.3 + 1), f(ty1 - 6)))}" y="${f(ty1 - 6)}" width="1.4" height="${f(ty2 - ty1 + 4)}" fill="#FFF2B0"/>` : ''}${s.mouth.braces ? `<path d="${wD(`M${f(cx - w)} ${f(ty2 - 2.5)}H${f(cx + w)}`)}" stroke="#9AA4AE" stroke-width="1.6"/>` : ''}</g><path d="${d}" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`;
     };
     if (kind === 'neutral') {
-      if (full) g += `<path d="M${f(cx - w * 0.75)} ${f(y)}Q${f(cx - 4)} ${f(y - 5)} ${f(cx)} ${f(y - 2.6)}Q${f(cx + 4)} ${f(y - 5)} ${f(cx + w * 0.75)} ${f(y)}Z" fill="${lipC}" opacity="0.8"/>`;
+      if (full) g += `<path d="${wD(`M${f(cx - w * 0.75)} ${f(y)}Q${f(cx - 4)} ${f(y - 5)} ${f(cx)} ${f(y - 2.6)}Q${f(cx + 4)} ${f(y - 5)} ${f(cx + w * 0.75)} ${f(y)}Z`)}" fill="${lipC}" opacity="0.8"/>`;
       g += lowerLip(cx - w * 0.7, cx + w * 0.7, y + 1, 5.5);
       g += taper([[cx - w, y + 0.5], [cx - 3, y + 2.3], [cx + w, y - 0.5]], 2.8, INK, 1.4, 1.2);
     } else if (kind === 'smile') {
       const d = `M${f(cx - w - 3)} ${f(y - 3)}C${f(cx - w * 0.4)} ${f(y + 1.5)} ${f(cx + w * 0.4)} ${f(y + 1.5)} ${f(cx + w + 3)} ${f(y - 3)}C${f(cx + w * 0.75)} ${f(y + 16)} ${f(cx - w * 0.75)} ${f(y + 16)} ${f(cx - w - 3)} ${f(y - 3)}Z`;
-      g += teethWithClip(d, y, y + 4.2, `<ellipse cx="${f(cx + 1)}" cy="${f(y + 13)}" rx="${f(w * 0.6)}" ry="5" fill="${TONGUE}"/>`);
+      g += teethWithClip(d, y, y + 4.2, `<ellipse cx="${f(X(f(cx + 1), f(y + 13)))}" cy="${f(y + 13)}" rx="${f(w * 0.6)}" ry="5" fill="${TONGUE}"/>`);
       g += taper([[cx - w - 6, y - 6], [cx - w - 3, y - 3], [cx - w - 3.5, y + 1]], 1.6, INK, 0.3, 0.3);
       g += taper([[cx + w + 6, y - 6], [cx + w + 3, y - 3], [cx + w + 3.5, y + 1]], 1.6, INK, 0.3, 0.3);
       g += taper([[cx - 6, y + 17], [cx, y + 18.2], [cx + 6, y + 17]], 1.5, INK, 0.2, 0.2, 0.5);
     } else if (kind === 'grimace') {
       const d = `M${f(cx - w - 1)} ${f(y - 2)}Q${f(cx - w * 0.5)} ${f(y - 5)} ${f(cx)} ${f(y - 3)}Q${f(cx + w * 0.5)} ${f(y - 1)} ${f(cx + w + 1)} ${f(y - 3)}L${f(cx + w + 2)} ${f(y + 4)}Q${f(cx + w * 0.4)} ${f(y + 8)} ${f(cx)} ${f(y + 6)}Q${f(cx - w * 0.5)} ${f(y + 5)} ${f(cx - w - 2)} ${f(y + 6)}Z`;
       let extra = '';
-      [-0.6, -0.2, 0.2, 0.6].forEach((t) => { extra += `<path d="M${f(cx + t * w)} ${f(y - 6)}V${f(y + 9)}" stroke="${INK}" stroke-width="1"/>`; });
-      g += teethWithClip(d, y + 1.2, y + 12, extra).replace(`<path d="M${f(cx - w - 6)}`, `<path d="M${f(cx - w - 6)}`);
-      g += `<path d="M${f(cx - w)} ${f(y + 1.4)}Q${f(cx)} ${f(y + 2.6)} ${f(cx + w)} ${f(y + 0.6)}" fill="none" stroke="${INK}" stroke-width="1.1"/>`;
+      [-0.6, -0.2, 0.2, 0.6].forEach((t) => { extra += `<path d="${wD(`M${f(cx + t * w)} ${f(y - 6)}V${f(y + 9)}`)}" stroke="${INK}" stroke-width="1"/>`; });
+      g += teethWithClip(d, y + 1.2, y + 12, extra).replace(`<path d="${wD(`M${f(cx - w - 6)}`, `<path d=`)}"M${f(cx - w - 6)}`);
+      g += `<path d="${wD(`M${f(cx - w)} ${f(y + 1.4)}Q${f(cx)} ${f(y + 2.6)} ${f(cx + w)} ${f(y + 0.6)}`)}" fill="none" stroke="${INK}" stroke-width="1.1"/>`;
       g += taper([[cx - 5, y + 11], [cx, y + 12], [cx + 5, y + 11]], 1.4, INK, 0.2, 0.2, 0.5);
     } else if (kind === 'frown') {
       g += lowerLip(cx - w * 0.6, cx + w * 0.6, y + 1, 4);
@@ -693,8 +696,8 @@
       g += taper([[cx + w + 4, y - 9], [cx + w + 5, y - 5], [cx + w + 3, y - 1]], 1.4, INK, 0.2, 0.2, 0.8);
     } else if (kind === 'o') {
       const d = ellD(cx, y + 4, 6.5 * s.mouth.width, 8.5);
-      g += `<path d="${d}" fill="${MOUTH_DARK}" stroke="${INK}" stroke-width="2.4"/><ellipse cx="${f(cx + 0.5)}" cy="${f(y + 9.5)}" rx="4" ry="2.6" fill="${TONGUE}"/>`;
-      g += `<path d="M${f(cx - 4.4)} ${f(y - 1.6)}Q${f(cx)} ${f(y - 3)} ${f(cx + 4.4)} ${f(y - 1.6)}L${f(cx + 3.6)} ${f(y + 0.4)}Q${f(cx)} ${f(y - 0.6)} ${f(cx - 3.6)} ${f(y + 0.4)}Z" fill="#FFFDF5"/>`;
+      g += `<path d="${d}" fill="${MOUTH_DARK}" stroke="${INK}" stroke-width="2.4"/><ellipse cx="${f(X(f(cx + 0.5), f(y + 9.5)))}" cy="${f(y + 9.5)}" rx="4" ry="2.6" fill="${TONGUE}"/>`;
+      g += `<path d="${wD(`M${f(cx - 4.4)} ${f(y - 1.6)}Q${f(cx)} ${f(y - 3)} ${f(cx + 4.4)} ${f(y - 1.6)}L${f(cx + 3.6)} ${f(y + 0.4)}Q${f(cx)} ${f(y - 0.6)} ${f(cx - 3.6)} ${f(y + 0.4)}Z`)}" fill="#FFFDF5"/>`;
       g += taper([[cx - 5, y + 16], [cx, y + 17.4], [cx + 5, y + 16]], 1.4, INK, 0.2, 0.2, 0.5);
     } else if (kind === 'side') {
       const o = look < 0 ? -1 : 1, sx = cx + o * 5;
@@ -857,33 +860,32 @@
     g += finger(ctx, H, [[-pw * 0.5, -pw * 0.3], [-pw * 0.48, -pw * 0.7], [-pw * 0.22, -pw * 0.93], [pw * 0.1, -pw * 0.96]], { w: fw * 1.15, tip: 0.86, nail: 'top', crease: 'back' });
     return g;
   }
-  // Hands clasped with the fingers interlaced: both backs to the viewer, each hand's fingers lying across the
-  // back of the other hand, alternating rows; thumbs crossed on top.
+  // Hands clasped with the fingers interlaced, kept simple: two hand backs, one shared mass of folded fingers
+  // in the middle, three fingertips (nails up) curling over the far hand on each side, and both thumbs on top.
   function handsClasped(ctx, H) {
     const pw = H.pw, fw = H.fw;
-    const rs = ringSlots(H, ['A2', 'B2', 'A3']);
+    const rs = ringSlots(H, ['A1', 'B1', 'A0']);
     let g = '';
-    const pitch = fw * 0.98;                       // one hand's fingers sit a finger-width apart; the other hand's fill the gaps
-    const top = -pitch * 1.9;
+    const pitch = fw * 1.18, top = -pitch * 1.75, bot = top + pitch * 3.3;
     [-1, 1].forEach((sd) => {
       const M = (pts) => pts.map((p) => (p.length > 2 ? [p[0] * sd, p[1], p[2]] : [p[0] * sd, p[1]]));
-      const kn = [0, 1, 2, 3].map((i) => [-pw * 0.3, top + (i + (sd > 0 ? 0 : 0.5)) * pitch]);
-      g += palm(ctx, H, M([P(-pw * 1.25, top + 3, 1), P(-pw * 0.95, top - 2), P(-pw * 0.55, top - 4), P(-pw * 0.26, top + pitch * 0.4), P(-pw * 0.2, top + pitch * 2), P(-pw * 0.28, top + pitch * 3.8), P(-pw * 0.6, top + pitch * 4.5), P(-pw * 1.0, top + pitch * 4.3), P(-pw * 1.25, top + pitch * 3.6, 1)]),
-        { extra: backDetail(H, M(kn.map(([x, y]) => [x - 1, y])), M([[-pw * 0.85, top + pitch * 2]])[0]) });
+      g += palm(ctx, H, M([P(-pw * 1.25, top + 3, 1), P(-pw * 0.95, top - 2), P(-pw * 0.55, top - 4), P(-pw * 0.3, top + pitch * 0.5), P(-pw * 0.28, top + pitch * 2), P(-pw * 0.36, bot + 2), P(-pw * 0.66, bot + 6), P(-pw * 1.02, bot + 3), P(-pw * 1.25, top + pitch * 3.1, 1)]),
+        { extra: backDetail(H, M([[-pw * 0.42, top + pitch * 0.4], [-pw * 0.42, top + pitch * 1.5]]), M([[-pw * 0.9, top + pitch * 1.8]])[0]) });
     });
-    // interlaced: A (left hand) rows and B (right hand) rows alternate top to bottom; each finger lies across the
-    // other hand's back and its tip (nail up) curls down over it
-    const rows = [];
-    for (let i = 0; i < 4; i++) { rows.push(['A', i, 1, top + i * pitch]); rows.push(['B', i, -1, top + (i + 0.5) * pitch]); }
-    rows.forEach(([h, i, dir, y]) => {
-      const x0 = -dir * pw * 0.42, x1 = dir * pw * (0.66 - (i === 3 ? 0.1 : 0) - (i === 0 ? 0.04 : 0));
-      const L = Math.abs(x1 - x0);
-      const pts = [[x0, y], [x0 + dir * L * 0.45, y - 0.8], [x0 + dir * L * 0.78, y + 1.2], [x1, y + 5]];
-      g += finger(ctx, H, pts, { w: fw * (i === 3 ? 0.86 : 1), tip: 0.88, nail: 'top', crease: 'back', ring: rs[h + i] });
+    // the folded fingers read as one rounded block with two soft grooves
+    const mass = [P(-pw * 0.5, top + 1), P(0, top - 3), P(pw * 0.5, top + 1), P(pw * 0.56, top + pitch * 1.6), P(pw * 0.46, bot + 3), P(0, bot + 6), P(-pw * 0.46, bot + 3), P(-pw * 0.56, top + pitch * 1.6)];
+    const groove = (y, dir) => taper([[-dir * pw * 0.36, y], [0, y + 1.4], [dir * pw * 0.32, y + 0.4]], 1.3, INK, 0.2, 0.2, 0.55);
+    g += palm(ctx, H, mass, { off: [3, 4], extra: groove(top + pitch * 1.05, 1) + groove(top + pitch * 2.15, -1) });
+    // fingertips: A's (from the left) curl down over B's back on the right, B's over A's on the left
+    [[1, 'A', 0], [-1, 'B', 0.5]].forEach(([dir, key, off]) => {
+      for (let i = 0; i < 3; i++) {
+        const y = top + (i + off) * pitch + 1, x0 = dir * pw * 0.38, x1 = dir * pw * (0.68 - i * 0.03);
+        g += finger(ctx, H, [[x0, y], [lerp(x0, x1, 0.6), y - 1.2], [x1, y + 6]], { w: fw * (i === 2 ? 1 : 1.12), tip: 0.94, nail: 'top', off: [1.4, 2], ring: rs[key + i], ringT: 0.3 });
+      }
     });
     // thumbs side by side on top, right over left
-    g += finger(ctx, H, [[-pw * 0.84, top + 1], [-pw * 0.52, top - pitch * 0.55], [-pw * 0.22, top - pitch * 0.8], [pw * 0.04, top - pitch * 0.85]], { w: fw * 1.15, tip: 0.86, nail: 'top', crease: 'back' });
-    g += finger(ctx, H, [[pw * 0.84, top + 2], [pw * 0.52, top - pitch * 0.4], [pw * 0.22, top - pitch * 0.62], [-pw * 0.02, top - pitch * 0.6]], { w: fw * 1.15, tip: 0.86, nail: 'top', crease: 'back' });
+    g += finger(ctx, H, [[-pw * 0.84, top + 1], [-pw * 0.52, top - pitch * 0.55], [-pw * 0.22, top - pitch * 0.8], [pw * 0.04, top - pitch * 0.85]], { w: fw * 1.2, tip: 0.86, nail: 'top' });
+    g += finger(ctx, H, [[pw * 0.84, top + 2], [pw * 0.52, top - pitch * 0.4], [pw * 0.22, top - pitch * 0.62], [-pw * 0.02, top - pitch * 0.6]], { w: fw * 1.2, tip: 0.86, nail: 'top', crease: 'back' });
     return g;
   }
   // One hand lying flat (back up), pointing toward +x: fingers side by side, nails showing, thumb behind.
@@ -959,8 +961,10 @@
   // ---------------------------------------------------------------- the body
   function torsoModel(s, m) {
     const b = BUILDS[s.build] || BUILDS.average;
-    const cx = 130, nb = 212, S = b.S, nw = b.n * (s.neck || 1);
-    const R = [P(cx, nb - 4), P(cx + nw + 3, nb - 7), P(cx + nw + 22, nb + 1), P(cx + S - 16, nb + 9), P(cx + S - 2, nb + 25), P(cx + S + 4, nb + 52)];
+    // leaning on the sill: shoulders hunch up a little and round forward (slightly narrower)
+    const sill = s.pose && s.pose.hands === 'sill', sd = sill ? -4 : 0;
+    const cx = 130, nb = 212, S = b.S * (sill ? 0.97 : 1), nw = b.n * (s.neck || 1);
+    const R = [P(cx, nb - 4), P(cx + nw + 3, nb - 7), P(cx + nw + 22, nb + 1 + sd * 0.6), P(cx + S - 16, nb + 9 + sd), P(cx + S - 2, nb + 25 + sd), P(cx + S + 4, nb + 52 + sd * 0.4)];
     if (b.heavy) R.push(P(cx + S + 12, nb + 92));
     R.push(P(cx + S + 6, 346, 1), P(cx, 352));
     const pts = [...R, ...mirX(cx)(R.slice(1, -1)).reverse()];
@@ -1193,9 +1197,16 @@
         g += withWarp(null, () => line(`M${f(xs)} ${f(y0)}L${f(xe)} ${f(m.eyeY - 1)}`, 2.2, INK));
       });
       [[lx, -1], [rx, 1]].forEach(([x, side]) => {
-        const d = lens(x, side);
+        // the far lens is squeezed toward its inner edge so it never leaves the face outline
+        let lw = WARP;
+        if (TM.a > 0.05 && side === TM.sg) {
+          const base = WARP, xi = base(x - side * 13, y), xo = base(x + side * 16, y);
+          const lim = m.cx + TM.hwSide(Math.min(m.eyeY, y), side) - side * 2.5;
+          if ((xo - lim) * side > 0) { const k = clamp((lim - xi) / (xo - xi), 0.15, 1); lw = (xx, yy) => xi + (base(xx, yy) - xi) * k; }
+        }
+        const d = withWarp(lw, () => lens(x, side));
         g += `<path d="${d}" fill="${dark ? '#2A2630' : '#DDF0F4'}" fill-opacity="${dark ? 0.92 : 0.16}"/>`;
-        g += `<path d="${wD(`M${f(x - 8)} ${f(y + 5)}L${f(x + 1)} ${f(y - 7)}L${f(x + 5)} ${f(y - 7)}L${f(x - 4)} ${f(y + 5)}Z`)}" fill="#FFFFFF" opacity="${dark ? 0.35 : 0.5}"/>`;
+        g += `<path d="${withWarp(lw, () => wD(`M${f(x - 8)} ${f(y + 5)}L${f(x + 1)} ${f(y - 7)}L${f(x + 5)} ${f(y - 7)}L${f(x - 4)} ${f(y + 5)}Z`))}" fill="#FFFFFF" opacity="${dark ? 0.35 : 0.5}"/>`;
         g += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${kind === 'half' ? 3.4 : 4.2}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${gc}" stroke-width="${kind === 'half' ? 1.4 : 2}" stroke-linejoin="round"/>`;
       });
       const by = kind === 'half' ? y - 1 : y - 3;
@@ -1305,17 +1316,25 @@
     const earD = withWarp(null, () => crPath([P(0, m.eyeY - 3), P(9 * earK, m.eyeY - 8 * earK), P(14 * earK, m.eyeY + 3), P(11 * earK, m.eyeY + 17 * earK), P(4 * earK, m.eyeY + 25 * earK), P(-1, m.eyeY + 22)], true));
     const earIn = withWarp(null, () => taper([[8 * earK, m.eyeY - 2], [10.5 * earK, m.eyeY + 8], [4 * earK, m.eyeY + 16 * earK]], 1.6, INK, 0.3, 0.3) + `<path d="M2 ${f(m.eyeY + 2)}Q${f(8 * earK)} ${f(m.eyeY + 4)} 4 ${f(m.eyeY + 14 * earK)}Z" fill="${skinSh}"/>`);
     const ears = {}, lobes = {};
-    let earsBehind = '', earsFront = '';
+    let earsBehind = '', earsFront = '', earsTop = '';
+    const coverHat = hat && (hat.hood || ['hood', 'headscarf'].includes(hs.hat));
+    const sideburnHat = hs.hat !== 'none' && hs.brimY && SHORT_UNDER_HAT.includes(s.hair.style) && !['hood', 'headscarf', 'beret'].includes(hs.hat);
+    const earMode = coverHat || sideburnHat ? 'front' : ['bald', 'sides', 'buzz', 'crop', 'slick', 'quiff', 'messy', 'bun', 'ponytail', 'braid'].includes(s.hair.style) ? 'top' : ['long', 'bob', 'curly', 'locs'].includes(s.hair.style) ? 'tuck' : 'front';
     [-1, 1].forEach((side) => {
       const far = ta > 0.04 && side === tsg;
       let xa = X(m.cx + side * (m.hw(m.eyeY + 8) - 3), m.eyeY + 8), kE = 1;
-      if (far) kE = 1 - ta * 2.3; else if (ta > 0.04) { kE = 1 + 0.08 * ta; xa -= side * ta * 15; }
+      if (far) kE = 1 - ta * 2.3; else if (ta > 0.04) { kE = 1 + 0.28 * ta; xa -= side * ta * 13; }
       if (kE < 0.3) { ears[side] = null; return; }
       const T = `translate(${f(xa)} 0) scale(${f(side * kE)} 1)`;
       ctx.silT = T;
       const svg = `<g transform="${T}">${ctx.lit(earD, { fill: skin, shade: skinSh, off: side > 0 ? [3, 2] : [-1, 2], rim: side > 0 })}${earIn}</g>`;
       ctx.silT = null;
-      if (!far && ta >= 0.15) earsFront += svg; else earsBehind += svg;
+      if (!far && ta >= 0.15) {
+        // near ear: over short or pulled-back hair, tucked behind long hair, hidden only by big hair / covering hats
+        if (earMode === 'top') earsTop += svg;
+        else if (earMode === 'tuck') earsTop += svg + taper([[xa - side * 3, m.eyeY - 9], [xa + side * 6 * kE * earK, m.eyeY - 12], [xa + side * 13 * kE * earK, m.eyeY - 4], [xa + side * 15 * kE * earK, m.eyeY + 12]], 3.6, hairC, 0.5, 0.3) + taper([[xa + side * 4 * kE, m.eyeY - 11], [xa + side * 12 * kE * earK, m.eyeY - 6]], 1.1, deepOf(hairC), 0.3, 0.3, 0.7);
+        else earsFront += svg;
+      } else earsBehind += svg;
       ears[side] = xa + side * kE * 1.5;
       lobes[side] = [xa + side * kE * 5 * earK, m.eyeY + 23 * earK];
     });
@@ -1330,8 +1349,10 @@
     if (s.head.gaunt) faceX += `<path d="${crPath([P(m.cx - m.C + 6, m.eyeY + 18), P(m.cx - m.C + 11, m.mouthY - 4), P(m.cx - m.J + 8, m.chinY - 22), P(m.cx - m.C + 2, m.chinY - 30)], true)}" fill="${skinSh}" opacity="0.7"/>`;
     // the turned-away side of the face falls into shade
     if (ta > 0.04) {
-      const dx = tsg > 0 ? -(2 + 6 * ta) : 5 + 10 * ta;
-      faceX += `<path d="${m.d} ${TM.outlineD(dx)}" fill="${skinSh}" fill-rule="evenodd" opacity="${tsg > 0 ? 0.6 : 0.85}"/>`;
+      // light comes from the upper left in world space, so the right-hand side of the head is the shaded one
+      // whichever way it turns: turned right it is the far cheek, turned left it is the side of the head
+      const dx = -(2 + (tsg > 0 ? 6 : 4) * ta);
+      faceX += `<path d="${m.d} ${TM.outlineD(dx)}" fill="${skinSh}" fill-rule="evenodd" opacity="${tsg > 0 ? 0.6 : 0.45}"/>`;
     }
     head += ctx.lit(m.d, { fill: skin, shade: skinSh, off: [9, 6], extra: faceX, sw: 2.7 });
     head += earsFront;
@@ -1363,8 +1384,18 @@
     head += eyeL.svg + eyeR.svg;
     // mouth (drawn front-on, then slid and narrowed), mustache, nose
     {
-      const mx = TM.S(m.cx + 1, m.mouthY, 4), km = 1 - 0.2 * ta;
-      head += `<g transform="translate(${f(mx)} 0) scale(${f(km)} 1) translate(${f(-(m.cx + 1))} 0)">${withWarp(null, () => drawMouth(ctx, s, m, E.mouth, skinSh, look[0]))}</g>`;
+      // 3/4 mouth: drawn front-on, then wrapped around a small cylinder so the far half shortens more than the
+      // near half; the far corner gets a fold that curves round the face
+      const mx = TM.S(m.cx + 1, m.mouthY, 4), Rm = 30, ph = TM.phi * 0.95, sp = Math.sin(ph);
+      const MW = ta ? (x) => mx + Rm * (Math.sin(Math.asin(clamp((x - m.cx - 1) / Rm, -0.98, 0.98)) + ph) - sp) : null;
+      head += withWarp(MW, () => drawMouth(ctx, s, m, E.mouth, skinSh, look[0]));
+      if (ta > 0.12) {
+        const w = 14.5 * s.mouth.width, y = m.mouthY, open = ['smile', 'grimace', 'o'].includes(E.mouth);
+        const cxF = MW(m.cx + 1 + tsg * (w + (open ? 4 : 1))), k = Math.min(1, ta * 1.4);
+        head += withWarp(null, () => taper([[cxF - tsg * 1, y - (open ? 4 : 2)], [cxF + tsg * 1.6, y + 1], [cxF + tsg * 0.6, y + (open ? 8 : 5)]], 1.3, INK, 0.2, 0.2, 0.35 * k));
+        // lip / chin shading stays on the side away from the upper-left light
+        head += `<ellipse cx="${f(MW(m.cx + 1 + w * 0.45))}" cy="${f(y + 9)}" rx="${f(w * 0.45)}" ry="3.2" fill="${skinSh}" opacity="${f(0.35 * k)}"/>`;
+      }
     }
     if (s.facialHair.mustache && s.facialHair.mustache !== 'none') head += withWarp(ta ? (x, y) => TM.S(x, y, 3) : null, () => ctx.lit(mustacheShape(m, s.facialHair.mustache), { fill: fhC, shade: shadeOf(fhC), off: [3, 3], sw: W.mid, sil: false, extra: taper([[m.cx - 8, m.noseY + 7], [m.cx - 13, m.mouthY - 2]], 1, shadeOf(fhC)) + taper([[m.cx + 9, m.noseY + 7], [m.cx + 14, m.mouthY - 2]], 1, shadeOf(fhC)) }));
     head += drawNose(ctx, s, m, skin, skinSh, TM);
@@ -1378,7 +1409,20 @@
         const hlx = taper([[m.cx - m.T * 0.75, m.top + 22], [m.cx - m.T * 0.45, m.top + 6], [m.cx - m.T * 0.05, m.top + 1]], 4.2, hairHi, 0.4, 0.4);
         const hl2 = taper([[m.cx - m.T * 0.5, m.top + 24], [m.cx - m.T * 0.3, m.top + 14], [m.cx - m.T * 0.02, m.top + 10]], 2.4, hairHi, 0.3, 0.3);
         let tmpl = '';
-        if (hair.temples && s.hair.temples) { const tc = s.hair.temples; [-1, 1].forEach((sg) => { tmpl += `<path d="${crPath([[m.cx + sg * (m.hw(m.tY - 8) + 12), m.tY - 10], [m.cx + sg * (m.hw(m.eyeY) + 12), m.eyeY + 4], [m.cx + sg * (m.hw(m.eyeY) - 3), m.eyeY + 4], [m.cx + sg * (m.hw(m.tY) - 2), m.tY]], true)}" fill="${tc}"/>` + taper([[m.cx + sg * (m.hw(m.tY - 4) + 2), m.tY - 4], [m.cx + sg * (m.hw(m.tY + 10) + 2), m.tY + 10]], 1.2, shadeOf(tc)); }); }
+        if (hair.temples && s.hair.temples) {
+          // silvering: a tapered grey patch hugging the temple inside the hair shape, plus a few sleek strokes swept back
+          const tc = s.hair.temples, hiC = mix(tc, '#FFFFFF', 0.35);
+          [-1, 1].forEach((sg) => {
+            const far = ta > 0.04 && sg === tsg, kw = far ? Math.max(0.25, 1 - ta * 1.1) : 1 + ta * 0.2;
+            const e = (y, d) => m.cx + sg * (m.hw(y) + d);
+            const y0 = m.tY - 14, y1 = m.eyeY + 2;
+            if (far && ta > 0.55) return;
+            tmpl += `<path d="${crPath([[e(y0 + 4, 0), y0 + 4], [e(m.tY, 1), m.tY], [e(y1, 0.5), y1], [e(y1 - 6, -2.5 * kw), y1 - 8], [e(m.tY + 2, -3.5 * kw), m.tY + 2], [e(y0 + 6, -1.5 * kw), y0 + 8]], true)}" fill="${tc}" opacity="0.8"/>`;
+            [[-2, 0], [-5, 5], [-8, 10]].forEach(([d, dy], k) => {
+              tmpl += taper([[e(y1 - dy, d * kw + 1), y1 - dy - 2], [e(m.tY - dy * 0.3, d * kw), m.tY - dy * 0.5], [e(y0 - 6, d * kw - 8), y0 - 10 - dy]], 1.5 - k * 0.3, k ? hiC : tc, 0.3, 0.2, 0.9);
+            });
+          });
+        }
         if (hairPat) hf += ctx.lit(d, { fill: hairC, shade: hairSh, off: [4, 3], stroke: false, sil: false, rim: false, extra: '' }).replace('<g clip-path', '<g opacity="0.75" clip-path');
         else hf += ctx.lit(d, { fill: p.fill === 'shade' ? hairSh : hairC, shade: hairSh, off: [7, 5], sw: p.sw || W.main, extra: p.noHi ? '' : tmpl + hlx + hl2 });
       });
@@ -1392,6 +1436,7 @@
       sil.head.push(hairMask ? `<g${hairMask}>${tmp.join('')}</g>` : tmp.join(''));
       ctx.sil = sil.head;
     }
+    head += earsTop;
     // brows over the hair (comic convention), then glasses
     const browC = s.brows.color || (lum(hairC) > 0.55 ? mix(hairC, INK, 0.25) : mix(hairC, INK, 0.55));
     const bL = E.browL || E.brow, bR = E.browR || E.brow;
@@ -1481,13 +1526,29 @@
       front += limb(() => tg(`translate(${f(hcx)} ${cy})`, () => handsClasped(ctx, HM)), () => arm(B.cx - B.S + 8, 345, hcx - wxo, cy + 4, 20, 12) + arm(B.cx + B.S - 8, 345, hcx + wxo, cy + 4, 20, 12));
       if (item) front += `<g transform="translate(${f(hcx + 2)} ${cy - pw * 0.7}) scale(0.9)">${item}</g>`;
     } else if (pose === 'sill') {
-      const cy = 251, rs = ringSlots(HM, ['A2', 'B2', 'A3']);
-      const ax = hcx - pw * 0.5, bx = hcx + pw * 0.62;
-      const armA = () => arm(B.cx - B.S - 12, 266, ax - pw * 0.56, cy + 1, 18, 11.5);
-      const armB = () => arm(B.cx + B.S + 12, 266, bx + pw * 0.56, cy - 3, 18, 11.5);
-      front += limb(() => tg(`translate(${f(ax)} ${cy})`, () => handFlat(ctx, HM, 'A', rs)), armA);
-      front += limb(() => tg(`translate(${f(bx)} ${cy - 4}) scale(-1 1)`, () => handFlat(ctx, HM, 'B', rs)), armB);
-      frontPivot = [B.cx, 264];
+      // leaning on the counter: elbows tucked in at the sides, forearms coming forward and inward (foreshortened),
+      // hands resting flat on the ledge near the centre, fingers pointing in, apart or just touching
+      const rs = ringSlots(HM, ['A2', 'B2', 'A3']), fx = 0.82, fy = 0.78, hr = 16;
+      const cy = SILL_Y - 8, gap = pw * 0.98, ax = hcx - gap, bx = hcx + gap;
+      // one bent-arm shape per side: upper arm hanging down the torso side, elbow resting back on the ledge,
+      // forearm running forward and inward to the wrist
+      const bentArm = (sg) => {
+        const ak = Math.sqrt(HM.size), w1 = (bare ? 10 : 12.5) * ak, S = B.S;
+        const Wr = [hcx + sg * (gap + pw * 0.5), cy + 2];
+        const X0 = (d) => B.cx + bodyDx * 0.5 + sg * d;
+        const outl = [P(X0(S - 30), B.nb + 22, 1), P(X0(S - 4), B.nb + 26), P(X0(S + 2), SILL_Y - 30), P(X0(S - 4), SILL_Y - 10), P(X0(S - 18), SILL_Y - 3),
+          P(Wr[0] + sg * 6, Wr[1] + w1, 1), P(Wr[0], Wr[1] - w1, 1), P(X0(S - 30), SILL_Y - 24), P(X0(S - 32), SILL_Y - 40)];
+        const fill = bare ? skin : sleeve, sh = bare ? skinSh : slSh;
+        let g = ctx.lit(crPath(sg > 0 ? outl : outl.slice().reverse(), true), { fill, shade: sh, off: [-sg * 5, 4], sw: W.main,
+          extra: taper([[X0(S - 22), SILL_Y - 30], [X0(S - 14), SILL_Y - 20], [X0(S - 18), SILL_Y - 10]], 1.4, INK, 0.2, 0.2, 0.5) });
+        if (!bare) g += ctx.lit(cuffD(X0(S - 20), SILL_Y - 8, Wr[0], Wr[1], w1, 7), { fill: cuffCol, off: [3, 2], sw: W.mid, sil: false });
+        return g;
+      };
+      const armA = () => bentArm(-1), armB = () => bentArm(1);
+      front += limb(() => tg(`translate(${f(ax)} ${f(cy)}) rotate(${hr}) scale(${fx} ${fy})`, () => handFlat(ctx, HM, 'A', rs, { short: 0.9 })), armA);
+      front += limb(() => tg(`translate(${f(bx)} ${f(cy)}) rotate(${-hr}) scale(${-fx} ${fy})`, () => handFlat(ctx, HM, 'B', rs, { short: 0.9 })), armB);
+      if (item) front += `<g transform="translate(${f(hcx)} ${f(SILL_Y - 14)}) scale(0.85)">${item}</g>`;
+      frontPivot = [B.cx, SILL_Y];
     } else if (pose === 'present') {
       const cy = 250, wxo = pw * 1.24;
       const sc = 1.1, bot = ITEM_BOTTOM[s.pose.item] != null ? ITEM_BOTTOM[s.pose.item] : 8;
