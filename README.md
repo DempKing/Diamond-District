@@ -6,6 +6,8 @@ A cozy first-person jeweler game. Buy loose diamonds, gems and metal (watch out 
 
 **https://dempking.github.io/Diamond-District/**: the 3D counter prototype runs in the browser (desktop Chrome, Edge, Firefox or Safari).
 
+Hosting: GitHub Pages, Settings → Pages → Deploy from a branch → `claude/gallant-meitner-wi65zo`, folder `/ (root)`. Every push to that branch redeploys.
+
 ## Layout
 
 - `design/canvas/` – the design canvas mock-ups (game overview, counter screen, workbench minigame, art direction, customer component). Each `.dc.html` is one artboard; `canvas.json` lays them out.
