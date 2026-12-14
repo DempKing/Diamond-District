@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diamond District</title>
+<meta name="claude:search" content="Diamond District main menu: new game, continue, saved games">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&family=Patrick+Hand&display=swap">
+<style>
+  :root { --ink:#160f0c; --paper:#fbf5e6; --brass:#e8b83e; --neon:#ff6fa0; --planks:#2e231d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #120c0a; color: var(--paper); font-family: Nunito, system-ui, sans-serif; overflow: hidden; }
+  .bg { position: fixed; inset: -30px; background: url(assets/menu_bg.webp) center/cover; filter: blur(5px) brightness(.55) saturate(1.1);
+    animation: drift 40s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: scale(1.04) translateX(-10px); } to { transform: scale(1.08) translateX(10px); } }
+  .vignette { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 30%, rgba(10,6,5,.85) 100%); pointer-events: none; }
+  main { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 40px; align-items: center; padding: 0 6vw; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 24px; align-content: center; overflow: auto; } }
+
+  /* neon sign title */
+  .sign { text-align: left; }
+  .sign h1 { margin: 0; font: 900 clamp(48px, 7vw, 96px)/.92 Nunito, sans-serif; letter-spacing: -1px; color: #ffe0ea;
+    text-shadow: 0 0 6px #ff3d7f, 0 0 18px #ff3d7f, 0 0 42px #ff3d7f, 0 0 80px rgba(255,61,127,.6); animation: flicker 7s infinite; }
+  .sign h1 span { display: block; color: #fff3c9; text-shadow: 0 0 6px #e8b83e, 0 0 18px #e8b83e, 0 0 42px #e8b83e, 0 0 80px rgba(232,184,62,.5); }
+  @keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: .55; } 94% { opacity: 1; } 96% { opacity: .7; } 97% { opacity: 1; } }
+  .tag { margin: 18px 0 0; font: 400 26px 'Patrick Hand', cursive; color: #f2e2c8; max-width: 30ch; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .gem { display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -2px; background: linear-gradient(135deg,#bfe9ff,#fff 40%,#8fc7ff 60%,#e7f6ff);
+    clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%); filter: drop-shadow(0 0 6px #bfe9ff); }
+
+  /* paper card */
+  .card { background: var(--paper); color: var(--ink); border-radius: 6px; padding: 26px 26px 20px; position: relative; transform: rotate(.6deg);
+    box-shadow: 0 24px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.25);
+    background-image: repeating-linear-gradient(transparent 0 31px, rgba(80,120,170,.18) 31px 32px); }
+  .card:before { content: ''; position: absolute; left: 48px; top: 0; bottom: 0; width: 2px; background: rgba(200,70,60,.35); }
+  .tape { position: absolute; top: -12px; left: 50%; width: 120px; height: 26px; margin-left: -60px; background: rgba(232,215,160,.85); transform: rotate(-2deg); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .pad { margin-left: 38px; }
+  h2 { font: 400 36px/1 'Patrick Hand', cursive; margin: 0 0 4px; }
+  .sub { font: 400 19px 'Patrick Hand', cursive; color: #5a4a3e; margin: 0 0 16px; }
+  .list { display: flex; flex-direction: column; gap: 9px; }
+  button { font: 800 16px Nunito, system-ui, sans-serif; text-align: left; padding: 11px 14px; border-radius: 10px; border: 2px solid var(--ink); background: #fff; color: var(--ink);
+    cursor: pointer; box-shadow: 0 3px 0 var(--ink); display: flex; gap: 12px; align-items: center; }
+  button:hover { background: #f6e7bf; transform: translateY(-1px); }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  button.primary { background: var(--brass); }
+  button.small { padding: 6px 10px; font-size: 13px; box-shadow: 0 2px 0 var(--ink); }
+  button.danger { color: #8e2a1a; border-color: #8e2a1a; box-shadow: 0 2px 0 #8e2a1a; }
+  button .hint { margin-left: auto; font: 400 16px 'Patrick Hand', cursive; color: #5a4a3e; }
+  .slot { border: 2px dashed rgba(22,15,12,.3); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; background: rgba(255,255,255,.55); }
+  .slot.filled { border-style: solid; border-color: var(--ink); background: #fff; }
+  .slot .name { font: 900 16px Nunito, sans-serif; }
+  .slot .meta { font: 400 17px 'Patrick Hand', cursive; color: #4a3a2e; grid-column: 1; }
+  .slot .acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
+  .slot.active { box-shadow: 0 0 0 3px var(--brass); }
+  label { font: 400 20px 'Patrick Hand', cursive; display: block; margin: 6px 0 4px; }
+  input[type=text] { width: 100%; font: 400 24px 'Patrick Hand', cursive; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fffdf6; color: var(--ink); }
+  .how p { font: 400 19px/1.35 'Patrick Hand', cursive; margin: 0 0 8px; }
+  .how b { font-family: Nunito, sans-serif; font-size: 14px; }
+  .foot { margin: 14px 0 0 38px; font: 400 15px 'Patrick Hand', cursive; color: #7a6a5e; }
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="vignette"></div>
+<main>
+  <div class="sign">
+    <h1>Diamond<span>District</span></h1>
+    <p class="tag"><i class="gem"></i>Buy the stones. Design the piece. Make it by hand. Don't get fooled.</p>
+  </div>
+  <div class="card" role="region" aria-live="polite"><div class="tape"></div><div class="pad" id="view"></div><div class="foot">Progress saves automatically after every action.</div></div>
+</main>
+<script type="module">
+import { SLOTS, slotInfo, activeSlot, setActiveSlot, latestSlot, startNewGame, deleteSlot, dayName } from './shared/state.js';
+
+const view = document.getElementById('view');
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter((k) => k != null)); return e; };
+const btn = (icon, label, fn, cls = '', hint) => h('button', { class: cls, onclick: fn }, h('span', {}, icon), h('span', {}, label), hint ? h('span', { class: 'hint' }, hint) : null);
+const money = (n) => '$' + Math.round(n).toLocaleString();
+const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+const play = (n) => { setActiveSlot(n); location.href = 'index.html'; };
+const slotLine = (i) => `Day ${i.day} · ${dayName(i.day)} · ${money(i.cash)} · Rep ${i.rep} · ${i.pieces} in case${i.savedAt ? ' · ' + ago(i.savedAt) : ''}`;
+
+function home() {
+  const last = latestSlot(), info = last && slotInfo(last), any = [...Array(SLOTS)].some((_, i) => slotInfo(i + 1));
+  view.replaceChildren(
+    h('h2', {}, 'Open the shop'),
+    h('div', { class: 'sub' }, info ? `${info.shop}: ${slotLine(info)}` : 'A rinky-dink counter, a bench, and $2,500.'),
+    h('div', { class: 'list' },
+      info ? btn('▶', 'Continue', () => play(last), 'primary', 'day ' + info.day) : null,
+      btn('✦', 'New game', () => newGame(), info ? '' : 'primary'),
+      any ? btn('📂', 'Saved games', () => slots()) : null,
+      btn('📖', 'How to play', () => how()),
+    ),
+  );
+  view.querySelector('button')?.focus();
+}
+
+function slots() {
+  const list = h('div', { class: 'list' });
+  for (let n = 1; n <= SLOTS; n++) {
+    const i = slotInfo(n);
+    list.append(i
+      ? h('div', { class: 'slot filled' + (n === activeSlot() ? ' active' : '') },
+          h('div', { class: 'name' }, `${n}. ${i.shop}`), h('div', { class: 'meta' }, slotLine(i)),
+          h('div', { class: 'acts' }, btn('▶', 'Load', () => play(n), 'small primary'), btn('🗑', '', () => confirmDelete(n, i), 'small danger')))
+      : h('div', { class: 'slot' }, h('div', { class: 'name' }, `${n}. Empty`), h('div', { class: 'meta' }, 'No game here yet'),
+          h('div', { class: 'acts' }, btn('✦', 'New', () => name(n), 'small'))));
+  }
+  view.replaceChildren(h('h2', {}, 'Saved games'), h('div', { class: 'sub' }, `${SLOTS} save slots`), list, h('div', { class: 'list', style: 'margin-top:12px' }, btn('↩', 'Back', home)));
+}
+
+function confirmDelete(n, i) {
+  view.replaceChildren(h('h2', {}, 'Delete this save?'), h('div', { class: 'sub' }, `${i.shop}, day ${i.day}, ${money(i.cash)}. This can't be undone.`),
+    h('div', { class: 'list' }, btn('🗑', 'Delete it', () => { deleteSlot(n); slots(); }, 'danger'), btn('↩', 'Keep it', slots)));
+}
+
+function newGame() {
+  const free = [...Array(SLOTS)].map((_, i) => i + 1).find((n) => !slotInfo(n));
+  if (free) return name(free);
+  // all full: choose one to overwrite
+  const list = h('div', { class: 'list' });
+  for (let n = 1; n <= SLOTS; n++) { const i = slotInfo(n); list.append(btn('↻', `Overwrite ${n}. ${i.shop}`, () => name(n), 'danger', 'day ' + i.day)); }
+  view.replaceChildren(h('h2', {}, 'All slots are full'), h('div', { class: 'sub' }, 'Pick a save to replace.'), list, h('div', { class: 'list', style: 'margin-top:12px' }, btn('↩', 'Back', home)));
+}
+
+function name(n) {
+  const input = h('input', { type: 'text', maxlength: '28', value: 'Corner Counter', 'aria-label': 'Shop name' });
+  const go = () => { startNewGame(n, input.value.trim() || 'Corner Counter'); location.href = 'index.html'; };
+  input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  view.replaceChildren(h('h2', {}, 'Name your shop'), h('div', { class: 'sub' }, `Slot ${n}${slotInfo(n) ? ' (replaces the old save)' : ''}`),
+    h('label', {}, 'The sign over the door says…'), input,
+    h('div', { class: 'list', style: 'margin-top:14px' }, btn('🔑', 'Open for business', go, 'primary'), btn('↩', 'Back', home)));
+  input.focus(); input.select();
+}
+
+function how() {
+  view.replaceChildren(h('h2', {}, 'How it works'),
+    h('div', { class: 'how' },
+      h('p', {}, h('b', {}, 'MORNING: '), 'Order metal and certified stones on the shop computer, or haggle with dealers at the window. Check what they sell with the loupe, scale and acid. Some of them lie.'),
+      h('p', {}, h('b', {}, 'DESIGN: '), 'Sketch a ring, pendant, earrings or bracelet from the stock you own.'),
+      h('p', {}, h('b', {}, 'BENCH: '), 'Shape, solder, set and polish. Your timing decides the grade, from Rough to Masterwork.'),
+      h('p', {}, h('b', {}, 'AFTERNOON: '), 'Sell from the display case and take commissions. Pay the rent. Grow the shop.'),
+      h('p', {}, h('b', {}, 'ESC '), 'opens the menu anywhere.')),
+    h('div', { class: 'list' }, btn('↩', 'Back', home)));
+}
+
+if (new URLSearchParams(location.search).has('new')) newGame(); else home();
+window.__ready = true;
+</script>
+</body>
+</html>

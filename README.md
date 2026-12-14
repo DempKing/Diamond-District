@@ -4,16 +4,19 @@ A cozy first-person jeweler game. Buy loose diamonds, gems and metal (watch out 
 
 ## ▶ Play
 
-**https://dempking.github.io/Diamond-District/**: the 3D counter prototype runs in the browser (desktop Chrome, Edge, Firefox or Safari).
+**https://dempking.github.io/Diamond-District/**: opens the main menu (3 save slots). Runs in desktop Chrome, Edge, Firefox or Safari.
+
+Scenes: `menu.html` (main menu), `index.html` (the counter: buy supplies, sell, ledger), `design.html` (design studio), `bench.html` (3D workbench). Press ☰ or Esc in any scene for the in-game menu.
 
 Hosting: GitHub Pages, Settings → Pages → Deploy from a branch → `claude/gallant-meitner-wi65zo`, folder `/ (root)`. Every push to that branch redeploys.
 
 ## Layout
 
 - `design/canvas/` – the design canvas mock-ups (game overview, counter screen, workbench minigame, art direction, customer component). Each `.dc.html` is one artboard; `canvas.json` lays them out.
-- `prototype/web/` – the 3D counter prototype (three.js 0.170, loaded from jsDelivr). Serve the folder and open `index.html`:
+- `prototype/web/` – the playable prototype (three.js 0.170, loaded from jsDelivr). `shared/state.js` holds the save data and item tables; `shared/menu.js` is the in-game menu. Serve the folder and open `menu.html`:
   `cd prototype/web && python3 -m http.server 8000`
 - `prototype/shot.cjs` – Playwright screenshot/click test for the prototype.
+- `prototype/tests/` – Playwright runs: `play.cjs` (scripted days at the counter), `bench_shot.cjs` (workbench crafts), `e2e.cjs` (all scenes load, menu works). They expect a local three.js copy, since they serve a local build.
 
-- `tools/blender/` – Blender prop pipeline (bpy 5.0.1): builds every prop as GLB; `glb2json.cjs` converts them for the web prototype.
+- `tools/blender/` – Blender prop pipeline (bpy 5.0.1): builds every prop as GLB (`build_props.py` for the counter, `build_bench.py` for the workbench); `glb2json.cjs` converts them for the web prototype.
 - `tools/illustrate/` – 2D customer illustration rig: `editor.html` (character editor) and `render.cjs` (batch renders a cast × 7 expressions to PNG). The game uses 520×640 WebP copies in `prototype/web/assets/customers_game/`.

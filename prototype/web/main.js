@@ -2,36 +2,20 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { installMenu } from './shared/menu.js';
+import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone } from './shared/state.js';
+import { CHARS, CATCH, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
+  pieceScore, maxPay, respond, visitorsFor, catalogueFor } from './counter-data.js';
 
-// ---------- game data ----------
-const CUSTOMERS = [
-  { name: 'Mr. Okafor', skin: '#8E5C3E', skinShade: '#6E4430', hair: '#D9D2C7', hairShade: '#A89E92', eye: '#4A2E1A', style: 'grey', glasses: true, coat: '#8A6E52', coatShade: '#6A523C', shirt: '#F2E6D0', mood: 'calm', look: 0,
-    kind: 'ring', item: 'Old gold ring', metal: 0xe8b83e, stone: 0xb83a48, ask: 180, looks: 260, worth: 260, risk: 'none', patience: 2, grams: '4.1 g',
-    say: 'Evening. This was my mother’s ring. I could let it go for $180.', tells: [],
-    facts: { Stone: 'Garnet, clean', Weight: '4.1 g', Metal: '14k gold', 'Hot sheet': 'Clear', ID: 'License, matches' } },
-  { name: 'Jayden', skin: '#F0C9A6', skinShade: '#D6A47E', hair: '#6A3E22', hairShade: '#4A2A16', eye: '#2F5F8A', style: 'short', cap: true, coat: '#C4503E', coatShade: '#9E3C2E', shirt: '#2A2530', mood: 'proud', look: 3,
-    kind: 'chain', item: '“Gold” chain', metal: 0xe8b83e, stone: 0, ask: 300, looks: 450, worth: 15, risk: 'fake', key: 'acid', patience: 1, grams: '22.0 g',
-    say: 'Found it in my uncle’s stuff. Solid gold, easy. $300, no haggling.', tells: ['Talks fast'],
-    facts: { Stone: 'None, stamp blurry', Weight: '22 g, light', Metal: 'Plated brass! FAKE', 'Hot sheet': 'Clear', ID: 'School ID' } },
-  { name: 'Rosa', skin: '#E0AA84', skinShade: '#C08A64', hair: '#3E2622', hairShade: '#2A1816', eye: '#5A3A26', style: 'long', earrings: true, coat: '#4F8A72', coatShade: '#3A6B57', shirt: '#F2E6D0', mood: 'calm', look: 0,
-    kind: 'stone', item: 'Rough blue stone', metal: 0, stone: 0x3f6fd0, ask: 400, looks: 650, worth: 650, risk: 'none', patience: 3, grams: '3.2 ct',
-    say: 'Brought this back from a trip. Someone said sapphire? I’d take $400.', tells: [],
-    facts: { Stone: 'Natural sapphire', Weight: '3.2 ct rough', Metal: 'n/a', 'Hot sheet': 'Clear', ID: 'Passport, matches' } },
-  { name: 'Man in a hood', skin: '#D8A880', skinShade: '#B88A64', hair: '#22202A', hairShade: '#161419', eye: '#3A4A3A', style: 'short', hood: true, coat: '#4E5468', coatShade: '#383C4C', shirt: '#2A2530', mood: 'nervous', look: -5,
-    kind: 'bracelet', item: 'Tennis bracelet', metal: 0xdce3ea, stone: 0xffffff, ask: 900, looks: 2400, worth: 2400, risk: 'stolen', key: 'hot', patience: 1, grams: '14.0 g',
-    say: 'Diamonds, white gold. $900 cash. Right now. I’m in a hurry, man.', tells: ['Keeps watching the door', 'Wants cash fast'],
-    facts: { Stone: 'Real diamonds', Weight: '14 g', Metal: '18k white gold', 'Hot sheet': 'MATCH! Stolen Tue', ID: '“Left it at home”' } },
-  { name: 'Mrs. Lindqvist', skin: '#F4D6C0', skinShade: '#DDB298', hair: '#E6E0EC', hairShade: '#B8B0C2', eye: '#4F7FA8', style: 'bun', earrings: true, coat: '#7E5588', coatShade: '#5F3F6A', shirt: '#F2E6D0', mood: 'calm', look: 2,
-    kind: 'ring', item: 'Solitaire ring', metal: 0xdce3ea, stone: 0xeaf6fb, ask: 600, looks: 1100, worth: 90, risk: 'fake', key: 'loupe', patience: 2, grams: '3.6 g',
-    say: 'My late husband said it was a full carat, dear. I’d like $600, please.', tells: [],
-    facts: { Stone: 'Cubic zirconia! FAKE', Weight: '3.6 g', Metal: '14k white gold', 'Hot sheet': 'Clear', ID: 'License, matches' } }
-];
-const TOOLS = [['loupe', 'Loupe', 'Stone'], ['scale', 'Scale', 'Weight'], ['acid', 'Acid test', 'Metal'], ['hot', 'Hot sheet', 'Hot sheet'], ['id', 'Ask for ID', 'ID']];
-const OPEN = 14 * 60, CLOSE = 18 * 60;
-const START = () => ({ i: 0, t: OPEN + 15, cash: 1400, rep: 12, offer: CUSTOMERS[0].ask, haggles: 0, used: {}, bought: [], inv: 1, log: 'Click a tool on the bench to check the piece. Each check takes 10 minutes.', line: CUSTOMERS[0].say });
-let S = START();
-const round5 = (v) => Math.max(5, Math.round(v / 5) * 5);
+// ---------- game state ----------
+// G is the shared save (state.js). G.counter holds this scene's day: phase, visitor queue, today's stats.
+let G = load();
+let C = null; // = G.counter
+const TOOLS = [['loupe', 'Loupe'], ['scale', 'Scale'], ['acid', 'Acid / tester'], ['hot', 'Hot sheet'], ['id', 'Ask for ID']];
+const H = (h, m = 0) => h * 60 + m;
+const PHASE_END = { morning: H(12), afternoon: H(18) };
 const clockText = (m) => String(((Math.floor(m / 60) - 1) % 12) + 1).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const cur = () => (C && (C.phase === 'morning' || C.phase === 'afternoon') ? C.queue[C.qi] : null);
 
 // ---------- renderer ----------
 const stage = document.getElementById('stage');
@@ -104,74 +88,29 @@ const matTex = canvasTex(1024, 560, (g, w, h) => {
 });
 
 // ---------- customer portrait (2D comic cut-out) ----------
-function customerSVG(c) {
-  const look = c.look || 0, m = c.mood || 'calm';
-  const BROWS = { calm: 'M98 114 Q110 108 122 113 M138 113 Q150 108 162 114', nervous: 'M98 110 Q110 110 122 104 M138 104 Q150 110 162 110', proud: 'M98 112 Q110 104 122 110 M138 108 Q150 100 162 106' };
-  const MOUTH = { calm: 'M116 168 Q130 176 144 168', nervous: 'M118 172 Q124 167 130 172 Q136 177 142 171', proud: 'M114 168 Q132 178 148 162' };
-  const O = 'stroke="#22181A" stroke-width="3.5" stroke-linejoin="round"';
-  const old = c.style === 'grey' || c.style === 'bun';
-  const parts = [];
-  if (c.hood) parts.push(`<path d="M60 150 C50 50 210 50 200 150 L214 262 L46 262 Z" fill="${c.coatShade}" ${O}/>`);
-  if (c.style === 'long') parts.push(`<path d="M72 118 C64 50 196 50 188 118 L198 232 C170 248 90 248 62 232 Z" fill="${c.hairShade}" ${O}/>`);
-  parts.push(`<path d="M20 320 C26 244 72 212 130 212 C188 212 234 244 240 320 Z" fill="${c.coat}" ${O}/>`,
-    `<path d="M152 214 C198 220 230 250 236 320 L174 320 C180 272 170 238 152 214 Z" fill="${c.coatShade}"/>`,
-    `<path d="M96 222 L118 268 M164 222 L142 268" fill="none" stroke="#22181A" stroke-width="3" stroke-linecap="round"/>`,
-    `<path d="M110 212 L130 250 L150 212 Z" fill="${c.shirt}" ${O}/>`,
-    `<path d="M114 172 L114 220 Q130 230 146 220 L146 172 Z" fill="${c.skin}" ${O}/>`,
-    `<path d="M115 180 Q130 200 145 180 L145 200 Q130 212 115 200 Z" fill="${c.skinShade}"/>`,
-    `<ellipse cx="85" cy="130" rx="9" ry="14" fill="${c.skin}" ${O}/>`, `<ellipse cx="175" cy="130" rx="9" ry="14" fill="${c.skin}" ${O}/>`,
-    `<path d="M84 108 C84 60 176 60 176 108 C176 150 164 182 130 192 C96 182 84 150 84 108 Z" fill="${c.skin}" ${O}/>`,
-    `<path d="M160 96 C176 114 174 160 146 186 C158 158 162 128 160 96 Z" fill="${c.skinShade}"/>`);
-  if (old) parts.push(`<path d="M106 92 Q130 86 154 92 M112 100 Q130 95 148 100 M98 138 Q104 142 110 138 M150 138 Q156 142 162 138" fill="none" stroke="#22181A" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>`);
-  parts.push(`<ellipse cx="110" cy="128" rx="10" ry="7" fill="#FFFDF6" stroke="#22181A" stroke-width="2"/>`, `<ellipse cx="150" cy="128" rx="10" ry="7" fill="#FFFDF6" stroke="#22181A" stroke-width="2"/>`,
-    `<circle cx="${110 + look}" cy="128" r="5" fill="${c.eye}"/>`, `<circle cx="${150 + look}" cy="128" r="5" fill="${c.eye}"/>`,
-    `<circle cx="${110 + look}" cy="128" r="2.5" fill="#22181A"/>`, `<circle cx="${150 + look}" cy="128" r="2.5" fill="#22181A"/>`,
-    `<circle cx="${108 + look}" cy="126" r="1.5" fill="#fff"/>`, `<circle cx="${148 + look}" cy="126" r="1.5" fill="#fff"/>`,
-    `<path d="M99 125 Q110 117 121 124 M139 124 Q150 117 161 125" fill="none" stroke="#22181A" stroke-width="3.5" stroke-linecap="round"/>`,
-    `<path d="${BROWS[m]}" fill="none" stroke="${old ? c.hairShade : '#22181A'}" stroke-width="5.5" stroke-linecap="round"/>`,
-    `<path d="M130 126 C128 140 121 148 125 153 C129 157 138 155 141 150" fill="${c.skin}" stroke="#22181A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
-    `<path d="M110 150 Q105 160 110 170 M150 150 Q155 160 150 170" fill="none" stroke="#22181A" stroke-width="1.8" stroke-linecap="round" opacity="0.45"/>`,
-    `<path d="${MOUTH[m]}" fill="none" stroke="#22181A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`);
-  if (c.style === 'short' && !c.hood && !c.cap) parts.push(`<path d="M78 116 C70 70 98 46 130 46 C164 46 192 70 182 116 L174 96 L166 116 L156 90 L146 110 L132 84 L118 110 L106 90 L96 114 L88 98 Z" fill="${c.hair}" ${O}/>`);
-  if (c.style === 'long') parts.push(`<path d="M78 118 C72 64 100 46 130 46 C164 46 190 66 182 118 C174 98 166 90 158 82 C156 98 148 106 138 110 C140 94 136 84 130 78 C122 94 110 106 96 110 C100 96 100 88 98 82 C88 92 82 104 78 118 Z" fill="${c.hair}" ${O}/>`,
-    `<path d="M80 110 C72 150 74 190 68 214 L88 206 C90 170 88 140 92 116 Z M180 110 C188 150 186 190 192 214 L172 206 C170 170 172 140 168 116 Z" fill="${c.hair}" ${O}/>`);
-  if (c.style === 'grey') parts.push(`<path d="M85 126 C81 112 83 98 92 90 L99 95 C96 106 96 116 98 126 Z M175 126 C179 112 177 98 168 90 L161 95 C164 106 164 116 162 126 Z" fill="${c.hair}" ${O}/>`,
-    `<path d="M108 160 Q130 150 152 160 Q146 168 130 164 Q114 168 108 160 Z" fill="${c.hair}" stroke="#22181A" stroke-width="2.5"/>`,
-    `<path d="M112 176 Q130 196 148 176 Q140 192 130 192 Q120 192 112 176 Z" fill="${c.hair}" stroke="#22181A" stroke-width="2.5"/>`);
-  if (c.style === 'bun') parts.push(`<circle cx="130" cy="48" r="20" fill="${c.hair}" ${O}/>`, `<path d="M84 112 C80 66 108 56 132 56 C160 56 180 70 176 112 C166 84 140 74 112 86 C100 92 90 100 84 112 Z" fill="${c.hair}" ${O}/>`);
-  if (c.cap) parts.push(`<path d="M80 96 C80 44 180 44 180 96 Z" fill="#33507A" ${O}/>`, `<path d="M74 94 L208 92 Q218 100 206 106 L80 104 Z" fill="#243C60" ${O}/>`);
-  if (c.hood) parts.push(`<path d="M84 108 C84 60 176 60 176 108 C160 100 100 100 84 108 Z" fill="#0E0A10" opacity="0.35"/>`, `<path d="M66 142 C58 58 202 58 194 142 C188 80 72 80 66 142 Z" fill="${c.coatShade}" ${O}/>`);
-  if (c.glasses) parts.push(`<rect x="95" y="117" width="30" height="22" rx="6" fill="#fff" fill-opacity="0.15" stroke="#22181A" stroke-width="3"/><rect x="135" y="117" width="30" height="22" rx="6" fill="#fff" fill-opacity="0.15" stroke="#22181A" stroke-width="3"/><path d="M125 126 L135 126" stroke="#22181A" stroke-width="3"/>`);
-  if (c.earrings) parts.push(`<circle cx="84" cy="148" r="4.5" fill="#E8B83E" stroke="#22181A" stroke-width="1.8"/><circle cx="176" cy="148" r="4.5" fill="#E8B83E" stroke="#22181A" stroke-width="1.8"/>`);
-  if (m === 'nervous') parts.push(`<path d="M186 92 Q194 106 186 114 Q178 106 186 92 Z" fill="#A9DDF0" stroke="#22181A" stroke-width="2"/>`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="640" viewBox="0 0 260 320">${parts.join('')}</svg>`;
-}
+// Art comes from the illustration tool: assets/customers/<id>_<expr>.png, shrunk by make_game_art.py into customers_game/*.webp
 const custCanvas = document.createElement('canvas'); custCanvas.width = 832; custCanvas.height = 1024;
 const custTex = new THREE.CanvasTexture(custCanvas); custTex.colorSpace = THREE.SRGBColorSpace; custTex.anisotropy = 4;
-// Customer art comes from the illustration tool (tools/illustrate): assets/customers/<art>_<expression>.png
-const ART = ['okafor', 'jayden', 'rosa', 'hood', 'lindqvist'];
-const ART_DEFAULT = { okafor: 'neutral', jayden: 'proud', rosa: 'happy', hood: 'shifty', lindqvist: 'neutral' };
 const artCache = {};
 function artImage(file) {
   if (!artCache[file]) artCache[file] = new Promise((res) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = 'assets/customers_game/' + file; });
   return artCache[file];
 }
 let painted = '';
-async function paintCustomer(c, expr) {
+async function paintCustomer(id, expr) {
   const g = custCanvas.getContext('2d');
-  if (!c) { painted = ''; g.clearRect(0, 0, 832, 1024); custTex.needsUpdate = true; return; }
-  const art = ART[CUSTOMERS.indexOf(c)], e = expr || ART_DEFAULT[art], file = art + '_' + e + '.webp';
+  if (!id) { painted = ''; g.clearRect(0, 0, 832, 1024); custTex.needsUpdate = true; return; }
+  const file = id + '_' + (expr || CHARS[id].expr) + '.webp';
   if (painted === file) return;
   painted = file;
   const img = await artImage(file);
   if (painted !== file) return;
   g.clearRect(0, 0, 832, 1024);
   if (img) g.drawImage(img, 0, 0, 832, 1024);
-  else { const svg = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(customerSVG(c)); }); g.drawImage(svg, 0, 0, 832, 1024); }
   custTex.needsUpdate = true;
 }
 // The customer reacts to what you do.
-function react(expr) { const c = CUSTOMERS[S.i]; if (c) paintCustomer(c, expr); }
+function react(expr) { const v = cur(); if (v) paintCustomer(v.who, expr); }
 
 // ---------- street backdrop ----------
 const streetTex = canvasTex(2048, 1024, (g, w, h) => {
@@ -460,19 +399,26 @@ const bust = prop('bust', 1.2, 1.42, WALL_Z + 0.19, scene, 0.1);
 
 // LED clock (wall-mounted above the top shelf)
 const clockTex = canvasTex(256, 96, () => {});
-function drawClock() { redraw(clockTex, (g, w, h) => { g.fillStyle = '#120a08'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a20'; g.shadowBlur = 18; g.fillStyle = '#ff6a4a'; g.font = 'bold 64px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(clockText(S.t), w / 2, h / 2 + 3); }); }
+function drawClock() { redraw(clockTex, (g, w, h) => { g.fillStyle = '#120a08'; g.fillRect(0, 0, w, h); g.shadowColor = '#ff3a20'; g.shadowBlur = 18; g.fillStyle = '#ff6a4a'; g.font = 'bold 64px "Courier New", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(clockText(C ? C.t : H(9)), w / 2, h / 2 + 3); }); }
 const clock = prop('clock', 1.42, 1.87, WALL_Z + 0.13); // sits on the top shelf (was hovering 9 cm above it)
 screenOn(clock, 'display', clockTex);
 
-// CRT computer
+// CRT computer = the supplier terminal (click it: the camera moves in and the order screen opens)
 const crt = new THREE.Group(); put(crt, -1.25, 0.9, -0.42); crt.rotation.y = 0.45;
-prop('crt', 0, 0, 0, crt);
-const crtTex = canvasTex(320, 240, (g, w, h) => {
-  g.fillStyle = '#0f2a1c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7cf0a8'; g.font = 'bold 22px "Courier New", monospace';
-  ['SUPPLIER ORDERS', '> scrap gold  $41/g', '> silver     $0.9/g', '> gem dealer  LOCKED', '  (reach Tier 2)_'].forEach((t, k) => g.fillText(t, 16, 38 + k * 40));
-  g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 2);
-});
-screenOn(crt, 'screen', crtTex);
+const crtModel = prop('crt', 0, 0, 0, crt);
+const crtTex = canvasTex(320, 240, () => {});
+function drawCrt() {
+  redraw(crtTex, (g, w, h) => {
+    g.fillStyle = '#0b2418'; g.fillRect(0, 0, w, h);
+    g.shadowColor = '#7cf0a8'; g.shadowBlur = 6; g.fillStyle = '#7cf0a8'; g.font = 'bold 21px "Courier New", monospace';
+    const open = C && (C.phase === 'morning' || C.phase === 'midday');
+    const pr = (k) => { const p = G.prices[k], q = G.prevPrices?.[k]; return '$' + p.toFixed(2) + (q ? (p > q ? ' +' : p < q ? ' -' : '') : ''); };
+    ['SUPPLY NET  ' + dayName(G.day).slice(0, 3).toUpperCase(), '14K  ' + pr('gold14y') + '/g', '18K  ' + pr('gold18y') + '/g', '925  ' + pr('silver925') + '/g', open ? '> CLICK TO ORDER_' : '> CLOSED TILL 9AM']
+      .forEach((t, k) => g.fillText(t, 14, 34 + k * 44));
+    g.shadowBlur = 0; g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 2);
+  });
+}
+const crtScreen = screenOn(crtModel, 'screen', crtTex);
 
 // banker's lamp (with light; the SpotLight is moved under the model's bulb in the lights section)
 const lamp = new THREE.Group(); put(lamp, 0.96, 0.9, -0.48); lamp.rotation.y = -0.3;
@@ -482,18 +428,26 @@ named(lampModel, 'bulb').material = new THREE.MeshBasicMaterial({ color: 0xffe2b
 
 // corkboard on left side wall + rent note
 const cork = put(box(0.04, 0.6, 0.9, M.cork, 0.01), -1.88, 1.65, -0.45);
-const rent = put(new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshStandardMaterial({ map: canvasTex(220, 140, (g, w, h) => { g.fillStyle = '#f7d9a8'; g.fillRect(0, 0, w, h); g.fillStyle = '#22181a'; g.font = '30px "Patrick Hand", cursive'; g.fillText('Rent $150', 16, 52); g.fillText('due Friday!', 16, 100); }), roughness: 0.9 })), -1.855, 1.78, -0.72);
+const rent = put(new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshStandardMaterial({ map: canvasTex(220, 140, (g, w, h) => { g.fillStyle = '#f7d9a8'; g.fillRect(0, 0, w, h); g.fillStyle = '#22181a'; g.font = '30px "Patrick Hand", cursive'; g.fillText('Rent $50', 16, 52); g.fillText('every night!', 16, 100); }), roughness: 0.9 })), -1.855, 1.78, -0.72);
 rent.rotation.y = Math.PI / 2; rent.rotation.z = 0.06;
 
 // ---------- clickable tools ----------
 const tools = {};
-function tool(key, group, tagOffsetY = 0.12) { group.traverse((o) => { if (o.isMesh) o.userData.tool = key; }); tools[key] = { group, tagY: tagOffsetY }; scene.add(group); return group; }
+function tool(key, group, tagOffsetY = 0.12) { group.userData.tool = key; group.traverse((o) => { if (o.isMesh) o.userData.tool = key; }); tools[key] = { group, tagY: tagOffsetY }; if (!group.parent) scene.add(group); return group; }
 // scale
 const scaleG = new THREE.Group(); scaleG.position.set(-1.0, 0.9, 0.1); scaleG.rotation.y = 0.25;
 const scaleModel = prop('scale', 0, 0, 0, scaleG);
 const scaleTex = canvasTex(200, 64, () => {});
 const scaleScreen = screenOn(scaleModel, 'screen', scaleTex);
-function drawScale() { redraw(scaleTex, (g, w, h) => { g.fillStyle = '#16261c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7cf0a8'; g.font = 'bold 40px "Courier New", monospace'; g.textAlign = 'right'; g.textBaseline = 'middle'; const c = CUSTOMERS[S.i]; g.fillText(c && S.used.scale ? c.grams : '0.0 g', w - 12, h / 2 + 2); }); }
+function drawScale() {
+  redraw(scaleTex, (g, w, h) => {
+    g.fillStyle = '#16261c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7cf0a8'; g.font = 'bold 40px "Courier New", monospace'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    const o = cur()?.offer; let t = '0.0 g';
+    if (o && C.used.scale) t = o.kind === 'stone' ? o.real.carat.toFixed(2) + 'ct' : o.real.grams.toFixed(1) + ' g';
+    g.fillText(t, w - 12, h / 2 + 2);
+  });
+}
+
 tool('scale', scaleG, 0.16);
 // acid kit
 const acidG = new THREE.Group(); acidG.position.set(-0.78, 0.9, -0.28); acidG.rotation.y = 0.15;
@@ -506,7 +460,7 @@ tool('loupe', loupeG, 0.1);
 // hot sheet clipboard on the back wall (group origin = board centre; model origin = its bottom edge)
 const hotG = new THREE.Group(); hotG.position.set(-1.28, 1.62, WALL_Z + 0.09); hotG.rotation.z = 0.04;
 const hotModel = prop('clipboard', 0, -0.16, 0, hotG);
-const hotTex = canvasTex(256, 320, (g, w, h) => { g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a1a'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('HOT SHEET', w / 2, 52); g.font = '22px Nunito, sans-serif'; g.fillText('reported stolen', w / 2, 84); g.fillStyle = '#22181a'; for (let k = 0; k < 7; k++) g.fillRect(28, 120 + k * 26, 120 + ((k * 37) % 70), 6); });
+const hotTex = canvasTex(512, 640, (g, w, h) => { g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a1a'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('HOT SHEET', w / 2, 52); g.font = '22px Nunito, sans-serif'; g.fillText('reported stolen', w / 2, 84); g.fillStyle = '#22181a'; for (let k = 0; k < 7; k++) g.fillRect(28, 120 + k * 26, 120 + ((k * 37) % 70), 6); });
 screenOn(hotModel, 'paper', hotTex, true);
 tool('hot', hotG, 0.24);
 
@@ -514,46 +468,224 @@ tool('hot', hotG, 0.24);
 const noteTex = canvasTex(512, 640, () => {});
 const noteG = new THREE.Group(); put(noteG, 0.97, 0.9, 0.27); noteG.rotation.set(0, -0.3, 0); noteG.scale.setScalar(0.88);
 const note = screenOn(prop('notepad', 0, 0, 0, noteG), 'paper', noteTex, true);
+const PH = '"Patrick Hand", cursive';
+function fitFont(g, text, maxW, size) { let s = size; g.font = s + 'px ' + PH; while (s > 20 && g.measureText(text).width > maxW) { s -= 2; g.font = s + 'px ' + PH; } }
+function estimate(o) {
+  const n = Object.keys(C.used).length, spread = [0.5, 0.3, 0.15, 0.08, 0.04, 0][n];
+  const center = o.lie && !caught(o, C.used) ? offerValue(o, 'claim', G.prices) : offerValue(o, 'real', G.prices);
+  return spread === 0 ? money(center) : money(round5(center * (1 - spread))) + '–' + money(round5(center * (1 + spread))).slice(1);
+}
+const metalShort = (k) => (k === 'brass' ? 'brass' : METALS[k].name.replace(' gold', '').replace('Sterling ', ''));
 function drawNote() {
-  const c = CUSTOMERS[S.i];
+  const v = cur();
   redraw(noteTex, (g, w, h) => {
     g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#cfe0ee'; g.lineWidth = 2; for (let y = 96; y < h; y += 52) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     g.strokeStyle = '#e8a8a0'; g.beginPath(); g.moveTo(56, 0); g.lineTo(56, h); g.stroke();
-    g.fillStyle = '#22181a'; g.font = '50px "Patrick Hand", cursive'; g.fillText(c ? c.item : 'Closed', 66, 74);
-    if (!c) return;
     let y = 138;
-    TOOLS.forEach(([k, , f]) => {
-      g.font = '36px "Patrick Hand", cursive'; g.fillStyle = '#5a4a40'; g.fillText(f, 66, y);
-      const v = S.used[k] ? c.facts[f] : '?'; g.fillStyle = /FAKE|MATCH|home/.test(v) ? '#a8221a' : '#22181a'; g.font = '38px "Patrick Hand", cursive'; g.textAlign = 'right'; g.fillText(v, w - 16, y); g.textAlign = 'left'; y += 52;
-    });
-    c.tells.forEach((t) => { g.fillStyle = '#a8221a'; g.font = '34px "Patrick Hand", cursive'; g.fillText('! ' + t, 66, y); y += 46; });
-    g.fillStyle = '#22181a'; g.fillRect(60, h - 80, w - 80, 3);
-    g.font = '38px "Patrick Hand", cursive'; g.fillText('Worth?', 66, h - 30);
-    g.fillStyle = '#1e5a3e'; g.font = '52px "Patrick Hand", cursive'; g.textAlign = 'right'; g.fillText(estimate(), w - 16, h - 28); g.textAlign = 'left';
+    const title = (t) => { g.fillStyle = '#22181a'; fitFont(g, t, w - 80, 50); g.fillText(t, 66, 74); };
+    const row = (label, val, red) => {
+      g.font = '34px ' + PH; g.fillStyle = '#5a4a40'; g.fillText(label, 66, y); const lw = g.measureText(label).width;
+      g.fillStyle = red ? '#a8221a' : '#22181a'; fitFont(g, String(val), w - 16 - 66 - lw - 16, 38); g.textAlign = 'right'; g.fillText(val, w - 16, y); g.textAlign = 'left'; y += 52;
+    };
+    const line = (t, col = '#22181a', size = 34) => { g.fillStyle = col; fitFont(g, t, w - 80, size); g.fillText(t, 66, y); y += 46; };
+    const foot = (label, val) => {
+      g.fillStyle = '#22181a'; g.fillRect(60, h - 80, w - 80, 3); g.font = '38px ' + PH; g.fillText(label, 66, h - 30);
+      g.fillStyle = '#1e5a3e'; fitFont(g, val, w - 220, 52); g.textAlign = 'right'; g.fillText(val, w - 16, h - 28); g.textAlign = 'left';
+    };
+    if (!v) {
+      if (C.phase === 'midday') {
+        title('Midday to-do');
+        line('1. Design a piece (design book)'); line('2. Make it at the workshop'); line('3. Open the shop for buyers');
+        y += 10; const mt = metalTotals(G);
+        line('Gold ' + mt.gold.toFixed(1) + ' g · silver ' + mt.silver.toFixed(0) + ' g', '#5a4a40', 32);
+        G.stones.slice(-4).forEach((s) => line('• ' + (s.claimedText && !s.revealed ? s.claimedText : describeStone(s)), '#5a4a40', 30));
+        foot('Open orders', String(G.commissions.filter((c) => c.status !== 'delivered' && c.status !== 'expired').length));
+      } else title(C.phase === 'evening' ? 'Closed for today' : 'Nobody waiting');
+      return;
+    }
+    if (v.offer) {
+      const o = v.offer; title(shortLabel(o));
+      TOOLS.forEach(([k]) => { const f = C.used[k] ? fact(o, k) : '?'; row(rowLabel(o, k), f, isRed(f)); });
+      v.tells.forEach((t) => line('! ' + t, '#a8221a', 32));
+      foot('Worth?', estimate(o));
+    } else if (v.type === 'buyer') {
+      title('Customer: ' + CHARS[v.who].name);
+      row('Budget', '~' + money(round5(v.budget * 0.8)) + '–' + money(round5(v.budget * 1.2)).slice(1));
+      row('Likes', (v.likes || []).join(', '));
+      const p = G.pieces.find((x) => x.id === C.pickId);
+      if (p) { const i = pieceInfo(p); row('Looking at', p.name); row('Grade', i.grade); row('Style', i.tags.slice(0, 4).join(', ')); if (v.minGrade) line('! Only buys ' + v.minGrade + ' or better', '#a8221a', 32); foot('Value', money(i.value)); }
+      else foot('Value', '—');
+    } else if (v.type === 'commission') {
+      title('Commission: ' + CHARS[v.who].name);
+      row('Piece', v.ctype + (v.stone ? ' · ' + GEMS[v.stone].name.toLowerCase() : '') + (v.metal ? ' · ' + metalShort(v.metal) : ''));
+      row('Budget', money(v.budget)); row('Due', dayName(G.day + v.dueIn) + ' (day ' + (G.day + v.dueIn) + ')');
+      row('Likes', (v.likes || []).join(', '));
+      if (v.stone) { const n = G.stones.filter((s) => !s.melee && (s.revealed === false ? s.claimed : s.kind) === v.stone).length; row('In stock', n ? n + ' ' + v.stone + ' ✓' : 'no ' + v.stone + '!', !n); }
+      foot('Deposit', money(round5(v.budget * 0.2)));
+    } else if (v.type === 'pickup') {
+      const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId);
+      title('Pickup: ' + c.client); row('Order', c.type + (c.stone ? ' · ' + c.stone : '')); row('Piece', p.name); row('Agreed', money(c.budget)); row('Deposit paid', money(c.deposit));
+      foot('Balance', money(pickupPay(c, p) - c.deposit));
+    }
   });
 }
 
-// ---------- the piece on the mat ----------
-const piece = new THREE.Group(); put(piece, 0, 0.93, 0.02);
-// Jewelry .glbs are real size; scale them up so they read on the mat from the seat.
-const PIECE_SCALE = { ring_gold: 6, solitaire: 6, chain: 2.8, sapphire_rough: 10, tennis_bracelet: 4.2 };
-function pieceModel(c) {
-  if (c.kind === 'ring') return c.metal === 0xe8b83e ? 'ring_gold' : 'solitaire';
-  return { chain: 'chain', stone: 'sapphire_rough', bracelet: 'tennis_bracelet' }[c.kind];
+// ---------- jewelry models (the Blender glTFs, tinted by metal and stone) ----------
+const isClear = (k) => k === 'diamond' || k === 'cz' || k === 'moissanite';
+const pearlMat = new THREE.MeshPhysicalMaterial({ color: 0xf2e6da, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 1, sheenColor: new THREE.Color(0xffd6e6), sheenRoughness: 0.4, envMapIntensity: 1.3 });
+function metalColor(k) {
+  if (k === 'brass') return 0xe8b83e;
+  const c = new THREE.Color(METALS[k]?.color ?? 0xe8b83e), hsl = c.getHSL({});
+  if (hsl.s < 0.2) return 0xbcc2c9; // silver, white gold, platinum: neutral bright metal
+  if (k === 'gold14r') return 0xe0a07c;
+  return k === 'gold24y' ? 0xf5bd34 : k === 'gold18y' ? 0xf0bf45 : 0xe8b83e;
 }
-function buildPiece(c) {
-  piece.clear(); if (!c) return;
-  const name = pieceModel(c);
-  const holder = new THREE.Group(); put(holder, 0, -0.022, 0, piece); // piece sits 2.2 cm above the mat surface
-  const m = prop(name, 0, 0, 0, holder); m.scale.setScalar(PIECE_SCALE[name]);
-  if (c.kind === 'ring') { holder.rotation.x = 0.3; holder.position.y = -0.021; }
-  if (c.kind === 'stone') m.rotation.set(0, 0.5, 0);
-  const stone = named(m, 'stone');
-  if (stone && c.stone && name !== 'sapphire_rough') { // tint the set stone from the customer data (garnet, CZ, ...)
-    stone.material = gemTint(stone.material.clone(), c.stone);
+function tintMetal(root, k) {
+  const col = metalColor(k);
+  root.traverse((o) => { if (o.isMesh && !o.material.userData.gem && o.material.metalness > 0.9) { o.material = o.material.clone(); o.material.color.set(col); } });
+}
+function tintStone(mesh, kind) {
+  if (kind === 'pearl') {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 32, 16), pearlMat); p.position.copy(mesh.position); p.position.y += 0.0032; p.castShadow = true;
+    mesh.visible = false; mesh.parent ? mesh.parent.add(p) : mesh.add(p); return p;
+  }
+  const m = mesh.material.clone(); m.name = kind === 'cz' ? 'cz' : kind; mesh.material = gemTint(m, GEMS[kind].color);
+  return mesh;
+}
+function stoneMesh(kind) { // a loose cut stone (round brilliant for colourless, oval for coloured)
+  const g = new THREE.Group(), m = named(PROPS[isClear(kind) ? 'solitaire' : 'ring_gold'], 'stone').clone();
+  m.position.set(0, 0, 0); g.add(m); tintStone(m, kind); return g;
+}
+function setting(kind) { // bezel cup + stone, as used for studs and pendants (origin at the cup's base)
+  const g = new THREE.Group(), b = named(PROPS.ring_gold, 'bezel').clone(); b.position.set(0, 0, 0); g.add(b);
+  if (kind) { const s = stoneMesh(kind); s.position.y = 0.0009; g.add(s); }
+  return g;
+}
+const SCALE = { mat: { ring: 6, chain: 2.8, bracelet: 4.2, stud: 6.5 }, case: { ring: 3.3, chain: 1.3, bracelet: 2.0, stud: 4 } };
+/** A piece of jewelry from its info ({type, metal, stone}); `where` = 'mat' or 'case'. Origin = surface it rests on. */
+function jewel(info, where) {
+  const S = SCALE[where], k = info.stone, root = new THREE.Group();
+  let m;
+  if (info.type === 'ring') {
+    m = PROPS[k && isClear(k) ? 'solitaire' : 'ring_gold'].clone(); m.scale.setScalar(S.ring); m.position.y = 0.001;
+    const st = named(m, 'stone');
+    if (!k) { ['stone', 'bezel'].forEach((n) => { const o = named(m, n); if (o) o.visible = false; }); m.traverse((o) => { if (/^bead/.test(o.name)) o.visible = false; }); }
+    else tintStone(st, k);
+    root.rotation.x = 0.3;
+  } else if (info.type === 'bracelet') {
+    m = PROPS.tennis_bracelet.clone(); m.scale.setScalar(S.bracelet);
+    if (!k) { named(m, 'stones').visible = false; named(m, 'prongs').visible = false; } else tintStone(named(m, 'stones'), k);
+  } else if (info.type === 'earrings') {
+    m = new THREE.Group(); m.scale.setScalar(S.stud);
+    [-0.009, 0.009].forEach((x) => {
+      let e;
+      if (k) e = setting(k);
+      else { e = new THREE.Mesh(new THREE.TorusGeometry(0.0055, 0.0009, 12, 40), M.gold.clone()); e.position.y = 0.0064; e.castShadow = true; }
+      e.position.x = x; m.add(e);
+    });
+  } else { // pendant / necklace: the cable chain with a set stone at the front of the loop
+    m = PROPS.chain.clone(); m.scale.setScalar(S.chain); named(m, 'tag').visible = false;
+    if (k) { const p = setting(k); p.position.set(0, 0.0003, 0.058); p.scale.setScalar(info.type === 'necklace' ? 1.6 : 1.25); m.add(p); }
+  }
+  tintMetal(m, info.metal); root.add(m);
+  return root;
+}
+
+// ---------- the item on the mat ----------
+const piece = new THREE.Group(); put(piece, 0, 0.93, 0.02);
+const PROP_SCALE = { ring_gold: 6, solitaire: 6, chain: 2.8, tennis_bracelet: 4.2 };
+function parcelTex(text) {
+  return canvasTex(256, 200, (g, w, h) => {
+    g.fillStyle = '#fbf7ee'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(120,100,80,.25)'; g.lineWidth = 2; [[0, h / 3, w, h / 3], [0, 2 * h / 3, w, 2 * h / 3], [w / 3, 0, w / 3, h], [2 * w / 3, 0, 2 * w / 3, h]].forEach(([a, b, c, d]) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); });
+    g.fillStyle = '#2a3a8a'; g.font = '28px ' + PH; g.fillText(text, 14, 34);
+  });
+}
+function cardTex(lines) {
+  return canvasTex(320, 220, (g, w, h) => {
+    g.fillStyle = '#f7e9c8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a2e1e'; g.font = '900 22px Nunito, sans-serif'; g.fillText('COMMISSION', 18, 34);
+    g.fillStyle = '#22181a'; lines.forEach((t, i) => { fitFont(g, t, w - 36, 30); g.fillText(t, 18, 74 + i * 36); });
+  });
+}
+function buildPiece(v) {
+  piece.clear(); piece.userData.still = false; if (!v) return;
+  const holder = new THREE.Group(); put(holder, 0, -0.022, 0, piece); // holder origin = the mat surface
+  if (v.offer) {
+    const o = v.offer;
+    if (o.kind === 'stone') {
+      const paper = put(new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.0015, 0.15), new THREE.MeshStandardMaterial({ map: parcelTex(o.claim.carat.toFixed(2) + ' ct'), roughness: 0.95 })), 0, 0.0008, 0, holder);
+      paper.receiveShadow = true;
+      const s = stoneMesh(o.real.kind); s.scale.setScalar(15 * Math.cbrt(o.real.carat)); s.position.y = 0.0016; holder.add(s);
+    } else if (o.kind === 'metal') {
+      [[0, 0, 0], [0.03, 0.0005, 0.02, 1.9]].forEach(([x, y, z, r = 0]) => { const c = PROPS.chain.clone(); c.scale.setScalar(o.real.grams > 20 ? 2.4 : 2.0); c.position.set(x, y, z); c.rotation.y = r; tintMetal(c, o.claim.metal); holder.add(c); });
+    } else {
+      const m = PROPS[o.model].clone(); m.scale.setScalar(PROP_SCALE[o.model]); holder.add(m);
+      if (o.model === 'ring_gold' || o.model === 'solitaire') { holder.rotation.x = 0.3; holder.position.y = -0.021; }
+      const st = o.real.stone && named(m, o.model === 'tennis_bracelet' ? 'stones' : 'stone');
+      if (st) tintStone(st, o.real.stone.kind);
+      tintMetal(m, o.claim.metal);
+    }
+  } else if (v.type === 'commission') {
+    const lines = [CHARS[v.who].name, v.ctype + (v.stone ? ', ' + v.stone : '') + (v.metal ? ', ' + metalShort(v.metal) : ''), '~' + money(v.budget), 'by ' + dayName(G.day + v.dueIn)];
+    const card = put(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.0015, 0.14), new THREE.MeshStandardMaterial({ map: cardTex(lines), roughness: 0.9 })), 0, 0.0008, 0, holder);
+    card.receiveShadow = true; card.rotation.y = -0.08; piece.userData.still = true;
+  } else {
+    const p = G.pieces.find((x) => x.id === (v.type === 'pickup' ? v.pieceId : C.pickId));
+    if (p) holder.add(jewel(pieceInfo(p), 'mat'));
   }
 }
+
+// ---------- display case on the counter (state.pieces with status 'case') ----------
+const caseG = new THREE.Group(); put(caseG, 0, 0.9, -0.47);
+put(box(1.14, 0.035, 0.23, M.trim, 0.008), 0, 0.0175, 0, caseG);
+put(box(1.08, 0.006, 0.2, new THREE.MeshStandardMaterial({ color: 0x23304e, roughness: 1 }), 0.002), 0, 0.038, 0, caseG);
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.1, envMapIntensity: 2.2, depthWrite: false, clearcoat: 1 });
+const glass = put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.21), glassMat), 0, 0.095, 0, caseG); glass.renderOrder = 3;
+{ // brass edges
+  const e = (w, h, d, x, y, z) => { const b = put(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M.brass), x, y, z, caseG); b.castShadow = true; };
+  [-0.105, 0.105].forEach((z) => e(1.104, 0.005, 0.005, 0, 0.155, z));
+  [-0.55, 0.55].forEach((x) => { e(0.005, 0.005, 0.214, x, 0.155, 0); [-0.105, 0.105].forEach((z) => e(0.005, 0.12, 0.005, x, 0.095, z)); });
+}
+const caseSlots = new THREE.Group(); put(caseSlots, 0, 0.041, -0.01, caseG);
+const CASE_X = [-0.44, -0.264, -0.088, 0.088, 0.264, 0.44];
+function priceTag(text) {
+  const t = canvasTex(160, 64, (g, w, h) => { g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7a2e1e'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#22181a'; g.font = '40px ' + PH; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.024), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 })); m.rotation.x = -1.1; return m;
+}
+const casePieces = () => G.pieces.filter((p) => p.status === 'case');
+function refreshCase() {
+  caseSlots.clear();
+  casePieces().slice(0, CASE_X.length).forEach((p, i) => {
+    const slot = new THREE.Group(); put(slot, CASE_X[i], 0, 0, caseSlots); slot.userData.pid = p.id;
+    const j = jewel(pieceInfo(p), 'case'); j.rotation.y = (i % 2 ? -0.5 : 0.5); slot.add(j); slot.userData.j = j;
+    put(priceTag(money(p.value)), 0, 0.012, 0.075, slot);
+  });
+}
+
+// ---------- links to the other rooms: design book + workshop door sign ----------
+const leather = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 });
+const bookG = new THREE.Group(); put(bookG, -0.8, 0.9, 0.47); bookG.rotation.y = 0.3;
+put(box(0.26, 0.004, 0.33, leather(0x24402f), 0.002), 0, 0.002, 0, bookG);
+put(box(0.248, 0.014, 0.318, M.paper, 0.002), 0.004, 0.011, 0, bookG);
+const coverTex = canvasTex(260, 330, (g, w, h) => {
+  g.fillStyle = '#2b4a36'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9b25a'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28);
+  g.fillStyle = '#e8c46a'; g.font = '900 30px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('DESIGNS', w / 2, 104);
+  g.strokeStyle = '#e8c46a'; g.lineWidth = 3; g.beginPath(); g.ellipse(w / 2, 200, 52, 22, 0, 0, Math.PI * 2); g.stroke(); // a ring sketch
+  g.beginPath(); g.moveTo(w / 2 - 18, 178); g.lineTo(w / 2, 150); g.lineTo(w / 2 + 18, 178); g.closePath(); g.stroke();
+  g.font = '22px ' + PH; g.fillText('sketch book', w / 2, 290);
+});
+put(new THREE.Mesh(new THREE.BoxGeometry(0.262, 0.004, 0.334), [leather(0x24402f), leather(0x24402f), new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.7 }), leather(0x24402f), leather(0x24402f), leather(0x24402f)]), 0, 0.02, 0, bookG).castShadow = true;
+const pencil = put(cyl(0.0045, 0.0045, 0.19, new THREE.MeshStandardMaterial({ color: 0xe8b83e, roughness: 0.6 }), 6), 0.02, 0.027, 0.02, bookG); pencil.rotation.set(0, -0.5, Math.PI / 2); pencil.position.set(0.03, 0.027, 0.09);
+// Workshop: a door in the right wall, with a hanging sign
+const doorG = new THREE.Group(); put(doorG, 1.885, 0, -0.62); doorG.rotation.y = -Math.PI / 2;
+put(box(0.62, 2.12, 0.05, M.trim, 0.01), 0, 1.06, 0, doorG);
+const doorPanel = put(box(0.54, 2.02, 0.04, new THREE.MeshStandardMaterial({ map: woodTex('#5a3420', '30,14,4', 21, 1), roughness: 0.65 }), 0.008), 0, 1.03, 0.018, doorG);
+put(cyl(0.022, 0.022, 0.03, M.brass, 20), -0.21, 1.02, 0.055, doorG).rotation.x = Math.PI / 2;
+const signTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#160f0c'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#7a2e1e'; g.font = '900 40px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('WORKSHOP', w / 2, 62); g.fillStyle = '#22181a'; g.font = '30px ' + PH; g.fillText('the bench →', w / 2, 102); });
+put(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 })), 0, 1.62, 0.045, doorG);
+
+tool('crt', crt, 0.56); tool('case', caseG, 0.2); tool('book', bookG, 0.07); tool('door', doorG, 1.9);
 
 // ---------- lights ----------
 scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2a1a10, 0.45));
@@ -567,111 +699,853 @@ const lampLight = new THREE.SpotLight(0xffc98a, 6, 2.5, 0.9, 0.6, 1.4); lampLigh
 const neon = new THREE.PointLight(0xff6fa0, 1.2, 3, 2); neon.position.set(0.7, 1.9, -1.6); scene.add(neon);
 const fill = new THREE.PointLight(0x6e86c8, 0.6, 5, 2); fill.position.set(-1.4, 2.2, 0.8); scene.add(fill);
 
-// ---------- UI ----------
 const $ = (id) => document.getElementById(id);
-const tagEls = {};
-TOOLS.filter(([k]) => tools[k]).forEach(([k, label]) => { const el = document.createElement('div'); el.className = 'tag'; el.textContent = label; $('tags').appendChild(el); tagEls[k] = el; });
-function estimate() {
-  const c = CUSTOMERS[S.i]; if (!c) return '';
-  const n = Object.keys(S.used).length, spread = [0.5, 0.3, 0.15, 0.08, 0.04, 0][n];
-  const center = c.risk !== 'fake' || S.used[c.key] ? c.worth : c.looks;
-  return spread === 0 ? '$' + center : '$' + round5(center * (1 - spread)) + '–' + round5(center * (1 + spread));
+// ---------- tool animations (first person; 1-3 s; a click skips; input is locked meanwhile) ----------
+const tweens = new Set();
+let skipAnim = false, animating = false, lensMode = false, animPhase = ''; // animPhase: for tests and debugging
+const easeIO = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a, b, k) => a + (b - a) * k;
+function tween(dur, fn, ease = easeIO) {
+  return new Promise((res) => { if (skipAnim) { fn(1); return res(); } tweens.add({ t: 0, dur, fn, ease, res }); });
 }
-function useTool(k) {
-  const c = CUSTOMERS[S.i]; if (!c || S.used[k] || S.t + 10 > CLOSE) return;
-  const f = TOOLS.find((x) => x[0] === k);
-  S.used = { ...S.used, [k]: true }; S.t += 10; S.log = f[1] + ': ' + c.facts[f[2]] + '.';
-  if (k === 'loupe') { piece.userData.zoom = 1; }
-  if (k === c.key && (c.risk === 'fake' || c.risk === 'stolen')) react('nervous');
-  else if (k === 'id' && c.risk === 'stolen') react('annoyed');
+const pause = (s) => tween(s, () => {});
+function runTweens(dt) {
+  for (const tw of [...tweens]) {
+    tw.t += dt; const k = skipAnim ? 1 : Math.min(1, tw.t / tw.dur);
+    tw.fn(tw.ease(k)); if (k >= 1) { tweens.delete(tw); tw.res(); }
+  }
+}
+// camera: still unless an animation moves it
+const BASE = { pos: CAM_BASE.clone(), look: LOOK.clone() };
+const camCur = { pos: CAM_BASE.clone(), look: LOOK.clone() };
+function camTo(pose, dur = 0.7) {
+  const p0 = camCur.pos.clone(), l0 = camCur.look.clone();
+  return tween(dur, (k) => { camCur.pos.lerpVectors(p0, pose.pos, k); camCur.look.lerpVectors(l0, pose.look, k); });
+}
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const POSE = {
+  scale: { pos: V(-0.5, 1.33, 0.82), look: V(-0.98, 0.93, 0.08) },
+  acid: { pos: V(-0.42, 1.3, 0.52), look: V(-0.78, 0.96, -0.3) },
+  mat: { pos: V(0, 1.3, 0.62), look: V(0, 0.92, 0.0) },
+  loupe: { pos: V(0, 1.24, 0.5), look: V(0, 0.93, 0.02) },
+};
+/** A point `dist` in front of a camera pose, nudged right/up in view space. */
+function inFront(pose, dist, right = 0, up = 0) {
+  const f = pose.look.clone().sub(pose.pos).normalize(), r = new THREE.Vector3().crossVectors(f, V(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, f);
+  return pose.pos.clone().addScaledVector(f, dist).addScaledVector(r, right).addScaledVector(u, up);
+}
+/** Orientation so the object's `axis` points at the camera pose, with its up roughly up. */
+function facing(pose, at, axis = V(0, 0, 1)) {
+  const m = new THREE.Matrix4().lookAt(pose.pos, at, V(0, 1, 0)); // -Z toward `at`
+  const q = new THREE.Quaternion().setFromRotationMatrix(m); // +Z now points back toward the camera
+  if (axis.y === 1) q.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2)); // lens: +Y -> camera
+  return q;
+}
+// move a group along an arc between two world poses
+function moveObj(o, toPos, toQuat, dur, arc = 0, toScale = null) {
+  const p0 = o.position.clone(), q0 = o.quaternion.clone(), s0 = o.scale.x;
+  return tween(dur, (k) => {
+    o.position.lerpVectors(p0, toPos, k); o.position.y += Math.sin(k * Math.PI) * arc;
+    if (toQuat) o.quaternion.slerpQuaternions(q0, toQuat, k);
+    if (toScale != null) o.scale.setScalar(lerp(s0, toScale, k));
+  });
+}
+const homeOf = (o) => (o.userData.home ??= { pos: o.position.clone(), quat: o.quaternion.clone(), scale: o.scale.x });
+const goHome = (o, dur, arc = 0) => { const h = homeOf(o); return moveObj(o, h.pos, h.quat, dur, arc, h.scale); };
+
+// small handwritten result card shown at the end of an animation
+function toast(text, red) {
+  const el = $('toast'); el.textContent = text; el.className = 'toast on' + (red ? ' red' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => { el.className = 'toast'; }, 1900);
+}
+
+// ----- scale -----
+const scalePan = named(scaleModel, 'pan');
+let scaleOverride = null;
+async function animScale(o, f) {
+  const box = new THREE.Box3().setFromObject(scalePan), top = box.getCenter(new THREE.Vector3()); top.y = box.max.y + 0.022 * 0.45;
+  homeOf(piece); piece.userData.anim = true;
+  camTo(POSE.scale, 0.7);
+  await moveObj(piece, top, null, 0.8, 0.14, 0.45); animPhase = 'scale-pan';
+  const py = scalePan.position.y, final = o.kind === 'stone' ? o.real.carat : o.real.grams, unit = o.kind === 'stone' ? 'ct' : ' g', dec = o.kind === 'stone' ? 2 : 1;
+  await tween(0.22, (k) => { scalePan.position.y = py - 0.004 * Math.sin(k * Math.PI * 0.5); piece.position.y = top.y - 0.004 * k; }, (x) => x);
+  await tween(0.18, (k) => { scalePan.position.y = py - 0.004 + 0.0015 * k; piece.position.y = top.y - 0.004 + 0.0015 * k; });
+  await tween(1.0, (k) => { const wob = (1 - k) * Math.sin(k * 40) * final * 0.06; scaleOverride = Math.max(0, final * Math.min(1, k * 1.25) + wob).toFixed(dec) + unit; drawScale(); }, (x) => x);
+  scaleOverride = final.toFixed(dec) + unit; drawScale(); animPhase = 'scale-done'; toast('Scale: ' + f, isRed(f));
+  await pause(0.7);
+  scalePan.position.y = py; camTo(BASE, 0.7);
+  await goHome(piece, 0.7, 0.12);
+  piece.userData.anim = false; scaleOverride = null;
+}
+
+// ----- acid test / diamond tester -----
+const acidKit = acidG.children[0];
+const touch = named(acidKit, 'touchstone');
+const streakMat = new THREE.MeshStandardMaterial({ color: 0xe8b83e, metalness: 0.7, roughness: 0.45, transparent: true, opacity: 0 });
+const streak = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.007), streakMat); streak.position.set(0, 0.03, 0.0056); touch.add(streak);
+const dropMat = new THREE.MeshPhysicalMaterial({ color: 0xffc860, roughness: 0.05, transmission: 0.3, transparent: true, opacity: 0.9 });
+const drop = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 16, 12), dropMat); drop.visible = false; scene.add(drop);
+const fizzGeo = new THREE.BufferGeometry(); fizzGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(40 * 3), 3));
+const fizzMat = new THREE.PointsMaterial({ color: 0xd8ffd0, size: 0.011, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, map: null });
+const fizz = new THREE.Points(fizzGeo, fizzMat); fizz.frustumCulled = false; scene.add(fizz);
+// a pen-style diamond tester for loose stones
+const tester = new THREE.Group(); scene.add(tester); tester.visible = false;
+{
+  const body = cyl(0.009, 0.009, 0.13, new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.4 }), 20); body.position.y = 0.075; tester.add(body);
+  const tip = cyl(0.0012, 0.003, 0.02, M.steel, 12); tip.position.y = 0.0; tester.add(tip);
+  const cap = cyl(0.0095, 0.0095, 0.012, new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 0.9, roughness: 0.3 }), 20); cap.position.y = 0.146; tester.add(cap);
+  tester.userData.led = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 16, 12), new THREE.MeshBasicMaterial({ color: 0x222222 })); tester.userData.led.position.set(0, 0.11, 0.009); tester.add(tester.userData.led);
+}
+const BOTTLE_FOR = (m) => (m === 'silver925' ? 0 : m.startsWith('gold14') ? 1 : m === 'platinum' ? 3 : 2);
+async function animAcid(o, f) {
+  if (o.kind === 'stone') return animTester(o, f);
+  homeOf(piece); piece.userData.anim = true;
+  camTo(POSE.acid, 0.7);
+  // pull the touchstone out of the rack and lay it in front of the kit
+  const t0 = touch.position.clone(), r0 = touch.quaternion.clone(), tq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.15, 0, 0));
+  await tween(0.5, (k) => { touch.position.lerpVectors(t0, V(0, 0.004, 0.15), k); touch.position.y += Math.sin(k * Math.PI) * 0.06; touch.quaternion.slerpQuaternions(r0, tq, k); touch.scale.setScalar(1 + 0.5 * k); });
+  acidKit.updateMatrixWorld(true);
+  const q = touch.getWorldQuaternion(new THREE.Quaternion()), face = touch.localToWorld(V(0, 0.026, 0.03));
+  await moveObj(piece, face, null, 0.65, 0.1, 0.35);
+  const metal = o.real.metal, claim = o.claim.metal;
+  streakMat.color.set(metalColor(claim)); streakMat.opacity = 0; streak.scale.x = 0.05;
+  const base = piece.position.clone(), side = V(1, 0, 0).applyQuaternion(q);
+  animPhase = 'acid-rub';
+  await tween(0.9, (k) => { piece.position.copy(base).addScaledVector(side, Math.sin(k * Math.PI * 6) * 0.014); streak.scale.x = Math.min(1, k * 1.3); streakMat.opacity = Math.min(0.95, k * 2); }, (x) => x);
+  goHome(piece, 0.6, 0.08).then(() => { piece.userData.anim = false; });
+  // the dropper of the right bottle
+  const b = BOTTLE_FOR(claim), parts = ['cap_' + b, 'bulb_' + b].map((n) => named(acidKit, n));
+  const lift = 0.07, p0 = parts.map((p) => p.position.clone());
+  await tween(0.4, (k) => parts.forEach((p, i) => { p.position.y = p0[i].y + lift * k; }));
+  const hit = touch.localToWorld(V(0, 0.03, 0.006)), loc = acidKit.worldToLocal(hit.clone()), dx = loc.x - p0[0].x, dz = loc.z - p0[0].z;
+  await tween(0.4, (k) => parts.forEach((p, i) => { p.position.x = p0[i].x + dx * k; p.position.z = p0[i].z + dz * k; }));
+  const dip = 0.085;
+  await tween(0.3, (k) => parts.forEach((p, i) => { p.position.y = p0[i].y + lift - dip * k; }));
+  const tipW = acidKit.localToWorld(V(loc.x, p0[0].y + lift - dip + 0.084, loc.z));
+  drop.visible = true; drop.position.copy(tipW); animPhase = 'acid-drop';
+  await tween(0.35, (k) => drop.position.lerpVectors(tipW, hit, k), (x) => x * x);
+  drop.visible = false;
+  const fake = metal === 'brass', pos = fizzGeo.attributes.position, seeds = Array.from({ length: 40 }, () => [Math.random() - 0.5, Math.random(), Math.random() - 0.5]);
+  fizzMat.color.set(fake ? 0xb8ffb0 : 0xfff2c0); animPhase = 'acid-fizz';
+  await tween(1.1, (k) => {
+    seeds.forEach(([x, y, z], i) => pos.setXYZ(i, hit.x + x * 0.025, hit.y + 0.004 + ((y + k * (fake ? 2.5 : 0.6)) % 1) * 0.035, hit.z + z * 0.015));
+    pos.needsUpdate = true; fizzMat.opacity = Math.min(1, Math.sin(k * Math.PI) * 2) * (fake ? 1 : 0.45);
+    if (fake) { streakMat.color.lerpColors(new THREE.Color(metalColor(claim)), new THREE.Color(0x3e5a3a), k); streakMat.opacity = 0.95 - 0.7 * k; }
+  }, (x) => x);
+  fizzMat.opacity = 0; toast('Acid: ' + f, isRed(f));
+  await pause(0.6);
+  await tween(0.25, (k) => parts.forEach((p, i) => { p.position.y = p0[i].y + lift - dip * (1 - k); }));
+  await tween(0.4, (k) => parts.forEach((p, i) => { p.position.x = p0[i].x + dx * (1 - k); p.position.z = p0[i].z + dz * (1 - k); }));
+  await tween(0.3, (k) => parts.forEach((p, i) => { p.position.y = p0[i].y + lift * (1 - k); }));
+  parts.forEach((p, i) => p.position.copy(p0[i]));
+  camTo(BASE, 0.6);
+  await tween(0.5, (k) => { streakMat.opacity *= 1 - k; touch.position.lerpVectors(V(0, 0.004, 0.15), t0, k); touch.position.y += Math.sin(k * Math.PI) * 0.06; touch.quaternion.slerpQuaternions(tq, r0, k); touch.scale.setScalar(1.5 - 0.5 * k); });
+  touch.position.copy(t0); touch.quaternion.copy(r0); touch.scale.setScalar(1); streakMat.opacity = 0;
+  piece.userData.anim = false;
+}
+async function animTester(o, f) {
+  camTo(POSE.mat, 0.7);
+  piece.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(piece), c = box.getCenter(new THREE.Vector3()), topY = box.max.y;
+  const led = tester.userData.led.material;
+  led.color.set(0x222222);
+  tester.visible = true; tester.position.set(c.x + 0.35, topY + 0.25, c.z + 0.1); tester.rotation.set(0, 0, 0.5);
+  await tween(0.7, (k) => { tester.position.set(lerp(c.x + 0.35, c.x + 0.015, k), lerp(topY + 0.25, topY + 0.002, k), lerp(c.z + 0.1, c.z, k)); tester.rotation.z = lerp(0.5, 0.35, k); });
+  animPhase = 'tester-touch';
+  const real = o.real.kind, beep = real === 'diamond' || real === 'moissanite', colour = !isClear(real);
+  await tween(1.0, (k) => { const on = Math.floor(k * 10) % 2 === 0; led.color.set(on ? 0xffb020 : 0x332200); }, (x) => x);
+  led.color.set(colour ? 0x666666 : beep ? 0x30ff60 : 0xff3020);
+  toast(f.replace(/^Tester/, 'Tester'), isRed(f));
+  await pause(0.8);
+  await tween(0.5, (k) => { tester.position.y = lerp(topY + 0.002, topY + 0.3, k); tester.position.x = lerp(c.x + 0.015, c.x + 0.4, k); });
+  tester.visible = false; camTo(BASE, 0.6); await pause(0.3);
+}
+
+// ----- hot sheet -----
+const HOT_LIST = ['Rolex Datejust, two-tone', 'Pearl strand, 7 mm, gold clasp', 'Class ring 1998, 10k', 'Emerald ring, platinum', 'Gold rope chain 24 in.', 'Sapphire studs, white gold', 'Cameo brooch, shell', 'Diamond hoops, 1 ct tw'];
+let hotState = { lines: HOT_LIST, match: -1, pen: -1, circle: 0 };
+function hotLines(o) {
+  const lines = HOT_LIST.slice();
+  if (o?.hot) { lines.splice(3, 0, o.kind === 'stone' ? 'Loose diamond ' + o.real.carat.toFixed(2) + ' ct ' + o.real.color : o.name + ', 14k white, 40 dia'); return { lines: lines.slice(0, 8), match: 3 }; }
+  return { lines, match: -1 };
+}
+function drawHot() {
+  const { lines, match, pen, circle } = hotState;
+  redraw(hotTex, (g, w, h) => {
+    g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#8e2a1a'; g.font = '900 60px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('HOT SHEET', w / 2, 86);
+    g.font = '30px Nunito, sans-serif'; g.fillText('reported stolen · this week', w / 2, 126); g.textAlign = 'left';
+    lines.forEach((t, i) => { const y = 190 + i * 56; g.fillStyle = '#22181a'; fitFont(g, t, w - 70, 34); g.fillText((i + 1) + '. ' + t, 30, y); g.fillStyle = 'rgba(34,24,26,.15)'; g.fillRect(30, y + 14, w - 60, 2); });
+    if (pen >= 0) { g.fillStyle = 'rgba(232,184,62,.35)'; g.fillRect(24, 190 + pen * 56 - 36, w - 48, 48); }
+    if (match >= 0 && circle > 0) {
+      g.strokeStyle = '#d0201a'; g.lineWidth = 7; g.beginPath(); const y = 190 + match * 56 - 12;
+      g.ellipse(w / 2, y, w / 2 - 14, 34, -0.02, -Math.PI * 0.9, -Math.PI * 0.9 + Math.PI * 2.15 * circle); g.stroke();
+    }
+  });
+}
+const hotPencil = cyl(0.004, 0.004, 0.12, new THREE.MeshStandardMaterial({ color: 0xe8b83e, roughness: 0.6 }), 6); hotPencil.visible = false; hotG.add(hotPencil);
+async function animHot(o, f) {
+  hotState = { ...hotLines(o), pen: -1, circle: 0 }; drawHot();
+  homeOf(hotG);
+  const at = inFront(BASE, 0.5, 0, -0.03);
+  await moveObj(hotG, at, facing(BASE, at), 0.8, 0.05);
+  hotPencil.visible = true; hotPencil.rotation.set(0, 0, -0.9);
+  const rows = hotState.lines.length, stop = hotState.match >= 0 ? hotState.match : rows - 1;
+  const rowY = (r) => 0.117 - ((190 + r * 56 - 12) / 640) * 0.27;
+  await tween(0.25 + 0.16 * stop, (k) => { const r = k * stop; hotState.pen = Math.round(r); hotPencil.position.set(0.125, rowY(r) + 0.035, 0.02); drawHot(); }, (x) => x);
+  if (hotState.match >= 0) { react('nervous'); await tween(0.6, (k) => { hotState.circle = k; drawHot(); }); }
+  animPhase = 'hot-done';
+  toast('Hot sheet: ' + f, isRed(f));
+  await pause(0.8);
+  hotPencil.visible = false; hotState.pen = -1;
+  await goHome(hotG, 0.7, 0.05); drawHot();
+}
+
+// ----- ask for ID -----
+const idTex = canvasTex(512, 320, () => {});
+const idCard = new THREE.Mesh(new RoundedBoxGeometry(0.086 * 1.5, 0.054 * 1.5, 0.002, 2, 0.004), [M.paper, M.paper, M.paper, M.paper, new THREE.MeshStandardMaterial({ map: idTex, roughness: 0.5 }), M.paper]);
+idCard.visible = false; scene.add(idCard);
+async function drawID(v, o) {
+  const t = o.idText || '', kind = /School/.test(t) ? ['SCHOOL ID', '#d9822b'] : /Dealer/.test(t) ? ['DEALER LICENSE', '#2f6b4f'] : /Pawn/.test(t) ? ['PAWNBROKER LICENSE', '#6a3e88'] : ['DRIVER LICENSE', '#2f5a9a'];
+  const mismatch = /MISMATCH/.test(t), name = mismatch ? 'JOHN SMITH' : CHARS[v.who].name.toUpperCase().replace(/^(MR|MRS|MME)\. /, '');
+  const img = await artImage((mismatch ? 'okafor' : v.who) + '_neutral.webp');
+  redraw(idTex, (g, w, h) => {
+    g.fillStyle = '#f2ede2'; g.fillRect(0, 0, w, h); g.fillStyle = kind[1]; g.fillRect(0, 0, w, 64);
+    g.fillStyle = '#fff'; g.font = '900 34px Nunito, sans-serif'; g.fillText(kind[0], 20, 44); g.font = '700 20px Nunito, sans-serif'; g.textAlign = 'right'; g.fillText('NEW YORK', w - 20, 40); g.textAlign = 'left';
+    g.fillStyle = '#d8d0c0'; g.fillRect(24, 84, 150, 190);
+    if (img) { g.save(); g.beginPath(); g.rect(24, 84, 150, 190); g.clip(); g.drawImage(img, 130, 40, 260, 330, 24 - (mismatch ? 0 : 0), 84, 150, 190); if (mismatch) { g.fillStyle = 'rgba(80,60,40,.25)'; g.fillRect(24, 84, 150, 190); } g.restore(); }
+    g.fillStyle = '#22181a'; g.font = '900 34px Nunito, sans-serif'; g.fillText(name, 196, 120);
+    g.font = '24px Nunito, sans-serif'; g.fillStyle = '#5a4a40';
+    ['DOB  ' + (mismatch ? '03/11/1961' : '0' + (2 + (name.length % 7)) + '/1' + (name.length % 9) + '/19' + (60 + name.length * 3)), 'NO.  ' + (928410 + name.length * 7331), 'EXP  2029'].forEach((s, i) => g.fillText(s, 196, 166 + i * 36));
+    g.strokeStyle = '#22181a'; g.lineWidth = 2; g.beginPath(); g.moveTo(196, 280); g.bezierCurveTo(240, 250, 270, 300, 320, 270); g.stroke();
+  });
+}
+async function animID(v, o, f) {
+  await drawID(v, o);
+  const mismatch = /MISMATCH/.test(o.idText || '');
+  react(mismatch ? 'nervous' : 'happy');
+  const start = V(0.12, 1.0, -1.25), sill = V(0.1, 1.0, -1.02);
+  idCard.visible = true; idCard.position.copy(start); idCard.rotation.set(-Math.PI / 2, 0, 0.15); idCard.scale.setScalar(1);
+  await tween(0.6, (k) => idCard.position.lerpVectors(start, sill, k));
+  const at = inFront(BASE, 0.27, 0.0, -0.01);
+  await moveObj(idCard, at, facing(BASE, at), 0.7, 0.04);
+  toast('ID: ' + f, isRed(f)); animPhase = 'id-shown';
+  await pause(1.1);
+  await moveObj(idCard, sill, new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0.15)), 0.6, 0.03);
+  await tween(0.4, (k) => idCard.position.lerpVectors(sill, start, k));
+  idCard.visible = false;
+}
+
+// ----- loupe: lift to the eye, then a round magnified lens view rendered by a second camera -----
+const lensRT = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, samples: 4 });
+const closeCam = new THREE.PerspectiveCamera(26, 1, 0.005, 6); closeCam.layers.enable(1);
+const lensMat = new THREE.ShaderMaterial({
+  uniforms: { tLens: { value: lensRT.texture }, uAspect: { value: 16 / 9 }, uOpen: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+  fragmentShader: `uniform sampler2D tLens; uniform float uAspect; uniform float uOpen; varying vec2 vUv;
+    void main() {
+      vec2 p = ( vUv - 0.5 ) * vec2( uAspect, 1.0 );
+      float R = 0.43 * ( 0.75 + 0.25 * uOpen ), r = length( p );
+      vec2 q = p / R; float k = dot( q, q );
+      vec2 uv = 0.5 + q * 0.5 * ( 1.0 - 0.1 * k );
+      vec3 col = vec3( texture2D( tLens, 0.5 + ( uv - 0.5 ) * ( 1.0 + 0.02 * k ) ).r, texture2D( tLens, uv ).g, texture2D( tLens, 0.5 + ( uv - 0.5 ) * ( 1.0 - 0.02 * k ) ).b );
+      col *= 1.0 - 0.55 * smoothstep( 0.45, 1.0, k );
+      col += vec3( 0.9, 0.85, 0.7 ) * 0.10 * smoothstep( 0.08, 0.0, abs( q.x + q.y - 0.9 ) ) * step( k, 1.0 ); // glass glint
+      float inside = 1.0 - smoothstep( R - 0.003, R, r );
+      float rim = smoothstep( R - 0.003, R, r ) * ( 1.0 - smoothstep( R + 0.022, R + 0.026, r ) );
+      vec3 rimCol = vec3( 0.42, 0.3, 0.12 ) * ( 0.55 + 0.45 * sin( atan( p.y, p.x ) + 2.2 ) ) + 0.15 * smoothstep( R + 0.004, R + 0.01, r ) * ( 1.0 - smoothstep( R + 0.012, R + 0.018, r ) );
+      vec4 c = vec4( col, 1.0 ) * inside + vec4( rimCol, 1.0 ) * rim + vec4( 0.0, 0.0, 0.0, 0.9 ) * ( 1.0 - inside - rim );
+      gl_FragColor = vec4( c.rgb, c.a * uOpen );
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthTest: false, depthWrite: false, toneMapped: true,
+});
+const lensScene = new THREE.Scene(), lensOrtho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+lensScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lensMat));
+const lens = { on: false, open: 0, target: new THREE.Vector3(), dist: 0.2, yaw: 0, pitch: 0.55 };
+// tiny details only the loupe sees (layer 1): inclusions, bubbles, silk, doubling, extra fire
+const dotTex = canvasTex(32, 32, (g) => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 15); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.6, 'rgba(255,255,255,.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
+fizzMat.map = dotTex; fizzMat.needsUpdate = true;
+const ringTex = canvasTex(32, 32, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(16, 16, 11, 0, Math.PI * 2); g.stroke(); });
+function lensDetails(mesh, kind, real, claim) {
+  mesh.geometry.computeBoundingBox(); const bb = mesh.geometry.boundingBox, sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+  const pts = (n, spread, tex, color, size, opacity = 1, blend = THREE.NormalBlending) => {
+    const P = []; for (let i = 0; i < n; i++) P.push(c.x + (Math.random() - 0.5) * sz.x * spread, c.y + (Math.random() - 0.2) * sz.y * 0.5, c.z + (Math.random() - 0.5) * sz.z * spread);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ map: tex, color, size, transparent: true, opacity, depthWrite: false, depthTest: false, blending: blend }));
+    p.layers.set(1); p.renderOrder = 9; p.raycast = () => {}; mesh.add(p); return p;
+  };
+  if (kind === 'diamond') {
+    const bad = claim && claim.kind === 'diamond' && (real.clarity !== claim.clarity);
+    const n = { IF: 0, VVS1: 1, VVS2: 1, VS1: 2, VS2: 3, SI1: 6, SI2: 9, I1: 14 }[real.clarity] ?? 3;
+    pts(n, 0.6, dotTex, 0x100c0a, bad ? 0.006 : 0.004, 0.9);
+    if (bad) { const fe = new THREE.Mesh(new THREE.PlaneGeometry(sz.x * 0.35, sz.y * 0.12), new THREE.MeshBasicMaterial({ color: 0xe8e8f0, transparent: true, opacity: 0.55, depthTest: false })); fe.position.copy(c); fe.rotation.set(0.4, 0.7, 0.2); fe.layers.set(1); fe.renderOrder = 9; mesh.add(fe); }
+  } else if (kind === 'cz') {
+    const before = mesh.children.length; addGlints(mesh, 30, 1.0, 99); mesh.children.slice(before).forEach((o) => o.layers.set(1));
+  } else if (kind === 'moissanite') {
+    const ghost = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, wireframe: true, depthTest: false }));
+    ghost.position.set(sz.x * 0.025, 0, sz.z * 0.02); ghost.layers.set(1); ghost.renderOrder = 9; mesh.add(ghost);
+    const g2 = ghost.clone(); g2.position.set(-sz.x * 0.02, 0, -sz.z * 0.025); mesh.add(g2);
+  } else if (kind === 'glassRuby') {
+    pts(16, 0.7, ringTex, 0xffe8e8, 0.007, 0.85); pts(5, 0.5, dotTex, 0x6aa8ff, 0.012, 0.45, THREE.AdditiveBlending);
+  } else if (GEMS[kind] && kind !== 'pearl') {
+    pts(10, 0.6, dotTex, 0xffffff, 0.003, 0.5, THREE.AdditiveBlending); // natural silk
+  }
+}
+function addLensDetails(root, o) {
+  root.traverse((m) => {
+    if (!m.isMesh || !m.material?.userData?.gem || m.userData.lensDone) return;
+    m.userData.lensDone = true;
+    const real = o?.kind === 'stone' ? o.real : o?.real?.stone, claim = o?.kind === 'stone' ? o.claim : o?.claim?.stone;
+    if (real) lensDetails(m, real.kind, real, claim);
+  });
+}
+function lensNoteFor(o, f) {
+  if (o.kind === 'metal') return { title: 'Hallmark: “' + (f.match(/“(.+?)”/)?.[1] || '?') + '”', body: 'Stamp is crisp. Can’t tell plating by eye: try the acid.' };
+  const real = o.kind === 'stone' ? o.real : o.real.stone;
+  if (!real) return { title: 'Hallmark: “' + (f.match(/“(.+?)”/)?.[1] || '?') + '”', body: 'Clean stamp. No stone to look at.' };
+  const k = real.kind;
+  if (k === 'cz') return { title: 'Too perfect!', body: 'Flawless, rainbow fire everywhere, soft rounded facet edges. That’s CZ.', red: 1 };
+  if (k === 'moissanite') return { title: 'Doubled edges!', body: 'Every back facet shows twice. Diamonds don’t do that. Moissanite.', red: 1 };
+  if (k === 'glassRuby') return { title: 'Bubbles!', body: 'Gas bubbles and a blue flash in the cracks. Lead-glass filled.', red: 1 };
+  if (k === 'diamond') return isRed(f) ? { title: 'Feather + black crystals', body: f.replace('! MISGRADED', '.') + ' Not what he said.', red: 1 } : { title: real.clarity + ', ' + real.color, body: 'A couple of tiny pinpoints. Matches the grade.' };
+  if (k === 'pearl') return { title: 'Nacre, not paint', body: 'Fine growth lines in the lustre. Real pearl.' };
+  return { title: 'Natural ' + GEMS[k].name.toLowerCase(), body: 'Silk needles and growth lines inside. ' + real.grade + ' colour.' };
+}
+let lensClose = null;
+async function animLoupe(v, o, f) {
+  homeOf(loupeG); piece.userData.anim = true;
+  camTo(POSE.loupe, 0.8);
+  const at = inFront(POSE.loupe, 0.13, 0, -0.005);
+  await moveObj(loupeG, at, facing(POSE.loupe, at, V(0, 1, 0)), 0.8, 0.08);
+  addLensDetails(piece, o);
+  piece.updateMatrixWorld(true);
+  let focus = null; piece.traverse((m) => { if (!focus && m.isMesh && m.visible && m.material?.userData?.gem) focus = m; });
+  const box = new THREE.Box3(); (focus ? [focus] : piece.children).forEach((o) => box.expandByObject(o, true));
+  box.getCenter(lens.target); const size = box.getSize(new THREE.Vector3());
+  lens.dist = THREE.MathUtils.clamp(Math.max(size.x, size.y, size.z) * (focus ? 1.5 : 0.8) / Math.tan(THREE.MathUtils.degToRad(13)) / 2, 0.06, 0.5);
+  lens.yaw = 0; lens.pitch = 0.6; lens.on = true; lensMode = true; document.body.classList.add('lensing');
+  const n = lensNoteFor(o, f); $('lensnote').innerHTML = `<b>${n.title}</b><span>${n.body}</span><i>drag to turn · click to lower</i>`; $('lensnote').classList.toggle('red', !!n.red);
+  await tween(0.35, (k) => { lens.open = k; });
+  $('lensnote').classList.add('on'); animPhase = 'lens';
+  skipAnim = false;
+  await new Promise((res) => { lensClose = res; });
+  $('lensnote').classList.remove('on');
+  await tween(0.25, (k) => { lens.open = 1 - k; });
+  lens.on = false; lensMode = false; document.body.classList.remove('lensing');
+  piece.rotation.set(0, 0, 0);
+  camTo(BASE, 0.7); await goHome(loupeG, 0.7, 0.06);
+  piece.userData.anim = false;
+}
+function renderLens() {
+  if (!lens.on) return;
+  const d = lens.dist, cp = Math.cos(lens.pitch);
+  closeCam.position.set(lens.target.x + Math.sin(lens.yaw) * cp * d, lens.target.y + Math.sin(lens.pitch) * d, lens.target.z + Math.cos(lens.yaw) * cp * d);
+  closeCam.lookAt(lens.target);
+  loupeG.visible = false; renderer.setRenderTarget(lensRT); renderer.render(scene, closeCam); renderer.setRenderTarget(null); loupeG.visible = true;
+  lensMat.uniforms.uOpen.value = lens.open; lensMat.uniforms.uAspect.value = innerWidth / innerHeight;
+}
+// drag to turn the piece under the loupe; a click without a drag lowers it
+let drag = null;
+addEventListener('pointerdown', (e) => {
+  if (lensMode) { drag = { x: e.clientX, y: e.clientY, moved: 0 }; return; }
+  if (animating && !e.target.closest?.('#ddm-veil, .ddm-btn')) skipAnim = true;
+}, true);
+addEventListener('pointermove', (e) => {
+  if (!lensMode || !drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+  piece.rotation.y += dx * 0.012; lens.pitch = THREE.MathUtils.clamp(lens.pitch - dy * 0.006, 0.12, 1.35);
+}, true);
+addEventListener('pointerup', () => { if (lensMode && drag && drag.moved < 6) lensClose?.(); drag = null; }, true);
+
+const TOOL_ANIM = { loupe: animLoupe, scale: (v, o, f) => animScale(o, f), acid: (v, o, f) => animAcid(o, f), hot: (v, o, f) => animHot(o, f), id: animID };
+async function animate(fn) {
+  busy = true; animating = true; skipAnim = false; sync();
+  try { await fn(); } catch (e) { console.error(e); }
+  tweens.forEach((tw) => { tw.fn(1); tw.res(); }); tweens.clear();
+  animating = false; skipAnim = false; busy = false; animPhase = '';
+}
+
+// ---------- UI ----------
+const LABEL = { loupe: 'Loupe', scale: 'Scale', acid: 'Acid / tester', hot: 'Hot sheet', crt: 'Supplier terminal', case: 'Display case', book: 'Design book', door: 'Workshop' };
+const APPRAISE = new Set(['loupe', 'scale', 'acid', 'hot']);
+const tagEls = {};
+Object.keys(tools).forEach((k) => { const el = document.createElement('div'); el.className = 'tag' + (APPRAISE.has(k) ? '' : ' nav'); el.textContent = LABEL[k]; $('tags').appendChild(el); tagEls[k] = el; });
+let busy = false, termOpen = false;
+const save_ = () => save(G);
+const late = () => !C || C.t + 10 > (PHASE_END[C.phase] ?? 0);
+function usable(k) {
+  if (termOpen || busy || !C) return false;
+  if (APPRAISE.has(k)) { const v = cur(); return !!(v && v.offer && !C.used[k] && !late()); }
+  if (k === 'crt') return C.phase === 'morning' || C.phase === 'midday';
+  return C.phase !== 'evening' || k !== 'case';
+}
+const fmt = (s, v) => s.replace('{ask}', money(C.offer)).replace('{budget}', money(v?.budget || 0)).replace('{spot}', v?.offer?.kind === 'metal' ? '$' + (G.prices[v.offer.claim.metal] ?? 0).toFixed(2) : '');
+
+// ---------- pieces ----------
+function pieceInfo(p) {
+  const d = (G.designs || []).find((x) => x.id === p.designId) || {};
+  const type = p.type || d.type || (['ring', 'pendant', 'earrings', 'bracelet', 'necklace'].find((t) => new RegExp(t.replace(/s$/, ''), 'i').test(p.name || '')) ?? 'ring');
+  const metal = p.metal || d.metal || 'gold14y';
+  const kinds = [], melee = [];
+  const add = (s) => { if (!s) return; if (typeof s === 'string') { const r = G.stones.find((x) => x.id === s) || (p.stonesUsed || []).find((x) => x.id === s); if (r) (r.melee ? melee : kinds).push(r.kind); else if (GEMS[s]) kinds.push(s); } else if (s.kind) (s.melee ? melee : kinds).push(s.kind); };
+  add(p.stoneKind);
+  if (Array.isArray(p.stones)) p.stones.forEach(add); else if (p.stones) Object.values(p.stones).flat().forEach(add);
+  if (!kinds.length && d.stones) ['center', 'side', 'accent', ...Object.keys(d.stones)].forEach((g) => (d.stones[g] || []).forEach(add));
+  if (!kinds.length && d.stoneKinds) kinds.push(...d.stoneKinds); // remembered by rememberDesignStones() before the bench used the stones
+  kinds.push(...melee);
+  const fam = metal.startsWith('gold') ? (metal.endsWith('w') ? 'white' : metal.endsWith('r') ? 'rose' : 'gold') : metal === 'platinum' ? 'platinum' : 'silver';
+  const tags = new Set([...(p.tags || []), ...(d.tags || []), type, fam, ...kinds.map((k) => GEMS[k]?.fakeOf || k)]);
+  if (fam === 'white' || fam === 'platinum') tags.add('white');
+  if (kinds.length >= 3 || kinds.includes('diamond')) tags.add('flashy');
+  if (!kinds.length) tags.add('minimal');
+  if (fam === 'gold' && type !== 'ring') tags.add('bold');
+  return { type, metal, stone: kinds[0] || null, kinds, tags: [...tags], value: p.value || 0, grade: p.grade || 'Standard', name: p.name || type };
+}
+// The bench removes a design's stones from stock when it makes the piece, so note each design's stone kinds while we can.
+function rememberDesignStones() {
+  (G.designs || []).forEach((d) => {
+    const ks = Object.values(d.stones || {}).flat().map((id) => G.stones.find((x) => x.id === id)).filter(Boolean).sort((a, b) => !!a.melee - !!b.melee).map((x) => x.kind);
+    if (ks.length) d.stoneKinds = [...new Set(ks)];
+  });
+}
+function bestPieceFor(v) {
+  let best = null, bs = 0;
+  casePieces().forEach((p) => { const s = pieceScore(v, pieceInfo(p)); if (s > bs) { bs = s; best = p; } });
+  return best;
+}
+function commissionMatch(c) {
+  return G.pieces.find((p) => p.status !== 'sold' && p.commissionId === c.id) || G.pieces.find((p) => {
+    if (p.status !== 'case' && p.status !== 'commission') return false;
+    if (p.commissionId && p.commissionId !== c.id) return false;
+    const i = pieceInfo(p);
+    return i.type === c.type && (!c.stone || i.kinds.includes(c.stone)) && (!c.metal || i.metal === c.metal);
+  });
+}
+function pickupPay(c, p) { return p.value >= c.budget * 0.7 ? c.budget : round5(Math.max(p.value * 1.1, c.deposit)); }
+const openCommissions = () => G.commissions.filter((c) => !c.status || c.status === 'open');
+
+// ---------- day flow ----------
+function startDay() {
+  C = G.counter = {
+    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning'), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
+    catalogue: catalogueFor(G.day), termMsg: '', today: { cashStart: G.cash, repStart: G.rep, sales: [], supplies: [], walkins: [], risky: [] }, evening: null, snapshot: null,
+  };
+  C.snapshot = JSON.stringify({ ...G, counter: null });
+  enterVisitor('Morning. Dealers come to the window first. Check what they sell with the bench tools; the old computer orders certified stock.');
+}
+function enterVisitor(log) {
+  const v = cur();
+  C.used = {}; C.haggles = 0; C.sub = null; C.pickId = null; C.quote = 0; C.counterPrice = 0; C.log = log || '';
+  if (!v) { C.line = ''; return; }
+  if (v.offer) {
+    C.offer = v.type === 'dealer' ? round5(v.askF * offerValue(v.offer, 'claim', G.prices)) : v.ask;
+    C.line = fmt(v.say, v);
+    if (!log) C.log = 'Click a tool on the bench to check it. Each check takes 10 minutes.';
+  } else if (v.type === 'buyer') {
+    const p = bestPieceFor(v);
+    if (p) { C.pickId = p.id; C.sub = 'pick'; C.line = v.say + ' …Ooh. Can I see the ' + p.name.toLowerCase() + '?'; }
+    else if (v.fallback) { Object.assign(v, { type: 'commission', ...v.fallback }); C.line = v.say + ' Nothing in the case I can afford… Could you make something? Silver, small. ' + money(v.budget) + '?'; }
+    else { C.line = v.say + (casePieces().length ? ' Hmm. Nothing here is quite me.' : ' Oh, the case is empty?'); C.sub = 'none'; }
+  } else if (v.type === 'commission') C.line = fmt(v.say, v);
+  else if (v.type === 'pickup') {
+    const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId);
+    const bal = pickupPay(c, p) - c.deposit;
+    C.line = v.who === 'mei' ? 'Pickup for ' + c.client + '. The ' + c.type + '? Sign here. They sent ' + money(bal) + '.' : 'I heard it’s ready! Can I see my ' + c.type + '?';
+  }
+}
+async function next(log, delay = 0) {
+  busy = true; sync();
+  if (delay) await new Promise((r) => setTimeout(r, delay));
+  C.qi += 1; C.t += 15;
+  const end = PHASE_END[C.phase];
+  const done = C.qi >= C.queue.length || C.t >= end, cut = C.qi < C.queue.length;
+  fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
+  if (done && C.phase === 'morning') {
+    C.phase = 'midday'; C.t = Math.min(C.t, end);
+    C.log = log + (cut ? ' It’s noon; the other dealers will try tomorrow.' : ' That was the last dealer.') + ' Design and craft now, then open the shop.';
+    C.line = '';
+  } else if (done) { C.phase = 'evening'; C.t = H(18); C.log = log + (cut ? ' It’s 6:00. The rest of the line goes home.' : ' That’s everyone today.'); closeDay(); }
+  else enterVisitor(log);
+  const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; busy = false; sync();
+}
+async function openShop() {
+  if (C.phase !== 'midday' && C.phase !== 'morning') return;
+  if (termOpen) closeTerminal();
+  const pickups = openCommissions().map((c) => { const p = commissionMatch(c); return p && { type: 'pickup', who: c.courier ? 'mei' : c.clientId, commissionId: c.id, pieceId: p.id }; }).filter(Boolean);
+  fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
+  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon')], qi: 0 });
+  enterVisitor('The shop is open. Buyers browse the case, some want something made.');
+  const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
+}
+
+// ---------- buying (dealers in the morning, walk-in sellers in the afternoon) ----------
+const CONFESS = {
+  misgrade: 'Huh. My lab must need glasses. {ask} then, final.', cz: 'CZ? Must’ve mixed up my parcels… {ask} and we forget it.', moissanite: 'Moissanite, eh? Still pretty. {ask}.',
+  glassRuby: 'Filled? Well… {ask}, as is.', carat: 'Scales vary, neighbour. {ask} then.', plated: 'Plated?! Somebody stiffed me too. {ask}, for the brass.', short: 'Huh. My scale’s off, I guess. {ask} for what’s there.',
+};
+async function useTool(k) {
+  const v = cur(); if (!v?.offer || C.used[k] || late() || busy || termOpen) return;
+  const o = v.offer, f = fact(o, k);
+  await animate(() => TOOL_ANIM[k](v, o, f));
+  if (cur() !== v) return;
+  C.used = { ...C.used, [k]: true }; C.t += 10;
+  C.log = (k === 'id' ? 'ID' : LABEL[k]) + ': ' + f + '.';
+  if (o.lie && !v.exposed && CATCH[o.lie].includes(k)) {
+    v.exposed = true; C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55));
+    C.line = fmt(CONFESS[o.lie], v); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
+  } else if (k === 'hot' && o.hot) { C.line = 'Whatever, man. ' + money(C.offer) + '. Last chance.'; react('nervous'); }
+  else if (k === 'id' && o.hot) { C.line = 'It’s… my cousin’s. Look, do you want it or not?'; react('annoyed'); }
+  else react(CHARS[v.who].expr);
   sync();
 }
-async function next(log) {
-  S.i += 1; S.t += 15;
-  const late = S.t >= CLOSE && S.i < CUSTOMERS.length;
-  if (S.t >= CLOSE) { S.i = CUSTOMERS.length; S.t = CLOSE; }
-  const c = CUSTOMERS[S.i];
-  S.offer = c ? c.ask : 0; S.haggles = 0; S.used = {}; S.line = c ? c.say : '';
-  S.log = c ? log : log + (late ? ' It’s 6:00. The rest of the line goes home.' : ' That’s everyone today.');
-  fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
-  await paintCustomer(c); buildPiece(c); fadeTo = 1; sync();
+function addToStock(v, paid) {
+  const o = v.offer, known = !!v.exposed, checked = Object.fromEntries(Object.keys(C.used).map((k) => [k, fact(o, k)]));
+  const label = known ? offerLabel(o, 'real') : offerLabel(o, 'claim');
+  const ref = {};
+  if (o.kind === 'stone') {
+    const st = { ...o.real, id: uid('s'), claimed: (known ? o.real : o.claim).kind, claimedText: offerLabel(o, known ? 'real' : 'claim'), checked, cost: paid, src: v.who, day: G.day, revealed: known || !o.lie };
+    G.stones.push(st); ref.stoneId = st.id;
+  } else if (o.kind === 'metal') {
+    const k = o.real.metal === 'brass' ? o.claim.metal : o.real.metal; // plated scrap sits in the safe as "gold" until the refiner says otherwise
+    if (!(o.real.metal === 'brass' && known)) { G.metals[k] = Math.round(((G.metals[k] || 0) + o.real.grams) * 10) / 10; ref.metal = k; ref.grams = o.real.grams; }
+  } else {
+    const p = { id: uid('p'), designId: null, name: o.name, type: o.type, metal: o.real.metal === 'brass' ? o.claim.metal : o.real.metal, stoneKind: (known ? o.real : o.claim).stone?.kind || null,
+      grade: 'Standard', chipped: false, value: resaleValue(known ? o : { ...o, real: o.claim }, G.prices), status: 'case', src: 'walk-in', model: o.model, tags: o.tags || [] };
+    G.pieces.push(p); ref.pieceId = p.id;
+  }
+  (v.type === 'dealer' ? C.today.supplies : C.today.walkins).push({ label, cost: paid, who: v.who });
+  if (o.lie || o.hot) C.today.risky.push({ label: offerLabel(o, 'claim'), realLabel: offerLabel(o, 'real'), paid, who: v.who, lie: o.lie, hot: o.hot, knew: known || (o.hot && !!C.used.hot), real: offerValue(o, 'real', G.prices), ref });
 }
+function buy() {
+  const v = cur(); if (!v?.offer || busy) return;
+  if (G.cash < C.offer) { C.log = 'Not enough cash for that.'; return sync(); }
+  G.cash -= C.offer; addToStock(v, C.offer); react('happy');
+  const where = v.offer.kind === 'piece' ? 'Into the display case.' : v.offer.kind === 'stone' ? 'Into the stone box.' : 'Into the safe.';
+  return next('Bought ' + shortLabel(v.offer) + ' for ' + money(C.offer) + '. ' + where, 500);
+}
+function haggle() {
+  const v = cur(); if (!v?.offer || busy) return;
+  const left = (v.patience ?? (v.who === 'hood' || v.who === 'jayden' ? 1 : 2)) - C.haggles;
+  if (left <= 0) { G.rep -= 1; react('annoyed'); return next('They had enough and walked out. Rep −1.', 600); }
+  const o = round5(C.offer * 0.85); C.offer = o; C.haggles += 1; react(left === 1 ? 'annoyed' : 'nervous');
+  C.line = left === 1 ? 'Fine. ' + money(o) + '. Last offer.' : 'Hmm… OK. ' + money(o) + '.'; C.log = 'You talked them down to ' + money(o) + '.'; sync();
+}
+function pass() {
+  const v = cur(); if (!v || busy) return;
+  if (v.offer?.hot && C.used.hot) { G.rep += 2; react('annoyed'); return next('You turned it down and called it in. The detective owes you one. Rep +2.', 500); }
+  if (v.type === 'commission') { react('annoyed'); return next('You declined ' + CHARS[v.who].name + '’s commission.', 500); }
+  if (v.type === 'pickup') return next(CHARS[v.who].name + ' will come back when it’s ready.', 300);
+  if (v.type === 'buyer') { react(C.sub === 'none' ? 'neutral' : 'annoyed'); return next(CHARS[v.who].name + ' leaves' + (C.sub === 'none' ? '.' : ' without buying.'), 500); }
+  return next('You passed on the ' + shortLabel(v.offer) + '.', 300);
+}
+
+// ---------- selling ----------
+const quotes = (p) => QUOTES.map((f) => round5(p.value * f));
+function sellPiece(p, price, v, note) {
+  p.status = 'sold'; p.soldFor = price; p.soldDay = G.day; G.cash += price;
+  C.today.sales.push({ label: p.name + ' to ' + CHARS[v.who].name, amount: price });
+  return next(note, 1100);
+}
+function quote(i) {
+  const v = cur(); const p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || v?.type !== 'buyer' || C.sub !== 'pick') return;
+  const q = quotes(p)[i], info = pieceInfo(p), mp = maxPay(v, info, G.rep), r = respond(q, mp);
+  C.quote = q;
+  if (r.r === 'delighted') { C.line = 'Deal! Wrap it up, please!'; react('happy'); G.rep += 1; return sellPiece(p, q, v, 'Sold for ' + money(q) + '. They looked thrilled; you might have asked more. Rep +1.'); }
+  if (r.r === 'accept') { C.line = 'Alright. Deal.'; react('happy'); return sellPiece(p, q, v, 'Sold the ' + p.name.toLowerCase() + ' for ' + money(q) + '.'); }
+  if (r.r === 'counter') { C.sub = 'counter'; C.counterPrice = r.price; C.line = 'Hmm. ' + money(q) + '? Would you do ' + money(r.price) + '?'; react('nervous'); C.log = 'They want to haggle.'; return sync(); }
+  C.line = money(q) + '?! That’s way too much.'; react('annoyed'); return next(CHARS[v.who].name + ' walked out at ' + money(q) + '.', 1100);
+}
+function acceptCounter() { const v = cur(), p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || C.sub !== 'counter') return; C.line = 'Thank you!'; react('happy'); return sellPiece(p, C.counterPrice, v, 'Sold for ' + money(C.counterPrice) + ' after a haggle.'); }
+function holdFirm() {
+  const v = cur(), p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || C.sub !== 'counter') return;
+  if (C.quote <= maxPay(v, pieceInfo(p), G.rep) * 1.1) { C.line = 'Ugh. Fine, ' + money(C.quote) + '.'; react('annoyed'); return sellPiece(p, C.quote, v, 'They caved: sold for ' + money(C.quote) + '.'); }
+  C.line = 'Then no. Good day.'; react('annoyed'); return next(CHARS[v.who].name + ' wouldn’t go that high and left.', 1100);
+}
+function acceptCommission() {
+  const v = cur(); if (v?.type !== 'commission' || busy) return;
+  const deposit = round5(v.budget * 0.2);
+  const c = { id: uid('c'), client: CHARS[v.who].name, clientId: v.who, brief: fmt(v.say, v), budget: v.budget, likes: v.likes || [], due: G.day + v.dueIn, type: v.ctype, stone: v.stone || null, metal: v.metal || null, deposit, status: 'open', taken: G.day, courier: !!v.courier };
+  G.commissions.push(c); G.cash += deposit; G.rep += 1;
+  C.today.sales.push({ label: 'Deposit: ' + c.client + '’s ' + c.type, amount: deposit });
+  C.line = 'Wonderful! Here’s a deposit.'; react('happy');
+  return next('Commission taken: ' + c.type + (c.stone ? ' with ' + c.stone : '') + ' for ' + c.client + ', due ' + dayName(c.due) + '. Deposit ' + money(deposit) + '.', 1000);
+}
+function handOver() {
+  const v = cur(); if (v?.type !== 'pickup' || busy) return;
+  const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId), pay = pickupPay(c, p), bal = pay - c.deposit;
+  p.status = 'sold'; p.soldFor = pay; p.soldDay = G.day; p.commissionId = c.id; c.status = 'delivered'; c.pieceId = p.id; c.deliveredDay = G.day;
+  G.cash += bal; const happy = pay === c.budget; G.rep += happy ? 3 : 0;
+  C.today.sales.push({ label: c.client + '’s ' + c.type + ' (balance)', amount: bal });
+  C.line = happy ? 'It’s perfect. Thank you!' : 'Hm. It’s… smaller than I pictured.'; react(happy ? 'happy' : 'annoyed');
+  return next('Delivered ' + c.client + '’s ' + c.type + '. Collected ' + money(bal) + (happy ? '. Rep +3.' : '. They paid less: the piece fell short of the brief.'), 1100);
+}
+
+// ---------- evening ----------
+function closeDay() {
+  const T = C.today, losses = [], notes = [];
+  for (const r of T.risky) {
+    if (r.hot) {
+      if (r.ref.stoneId) G.stones = G.stones.filter((s) => s.id !== r.ref.stoneId);
+      if (r.ref.pieceId) G.pieces = G.pieces.filter((p) => p.id !== r.ref.pieceId || p.status === 'sold');
+      const pen = r.knew ? 8 : 4; G.rep -= pen;
+      losses.push({ label: r.label, amount: r.paid, note: 'A detective came by: stolen goods. Seized, no refund. Rep −' + pen + (r.knew ? ' (the hot sheet had it).' : '.') });
+    } else if (r.lie && !r.knew) {
+      const loss = Math.max(0, r.paid - r.real);
+      if (r.ref.stoneId) { const s = G.stones.find((x) => x.id === r.ref.stoneId); if (s) { s.revealed = true; s.checked = { ...s.checked, lab: LIE_NAME[r.lie] }; } }
+      if (r.ref.metal && r.lie === 'plated') G.metals[r.ref.metal] = Math.max(0, Math.round(((G.metals[r.ref.metal] || 0) - r.ref.grams) * 10) / 10);
+      if (r.ref.pieceId) { const p = G.pieces.find((x) => x.id === r.ref.pieceId); if (p && p.status !== 'sold') { if (r.lie === 'plated') G.pieces = G.pieces.filter((x) => x !== p); else { p.value = round5(r.real * 1.5 + 60); p.stoneKind = 'cz'; p.name += ' (CZ)'; } } }
+      losses.push({ label: r.label, amount: loss, note: 'Lab report: ' + LIE_NAME[r.lie] + '. Really ' + r.realLabel + ', worth ' + money(r.real) + '.' });
+    }
+  }
+  for (const c of openCommissions()) if (c.due <= G.day) { c.status = 'expired'; G.rep -= 3; notes.push(c.client + '’s ' + c.type + ' was due today and isn’t ready. They cancelled. Rep −3.'); }
+  G.cash -= RENT;
+  const sales = T.sales.reduce((a, s) => a + s.amount, 0), lost = losses.reduce((a, l) => a + l.amount, 0);
+  C.evening = { losses, notes, rent: RENT, sales, lost, spent: [...T.supplies, ...T.walkins].reduce((a, s) => a + s.cost, 0), profit: sales - RENT - lost, cashEnd: G.cash, rep: G.rep - T.repStart };
+}
+function ledgerHTML() {
+  const E = C.evening, T = C.today, sec = (t) => `<div class="sec">${t}</div>`;
+  const row = (l, a, col, note = '') => `<div class="row"><div><div>${l}</div>${note ? `<div class="note" style="color:${col}">${note}</div>` : ''}</div><div style="color:${col};font-size:20px">${a}</div></div>`;
+  const none = (t) => `<div class="note">${t}</div>`;
+  return `<h2>${dayName(G.day)} ledger · day ${G.day}</h2>`
+    + sec('Sales') + (T.sales.map((s) => row(s.label, '+' + money(s.amount), '#1e5a3e')).join('') || none('No sales today.'))
+    + sec('Supplies bought (into stock)') + (T.supplies.map((s) => row(s.label + ' · ' + (s.who === 'terminal' ? 'terminal' : CHARS[s.who].name), '−' + money(s.cost), '#5a4a40')).join('') || none('Nothing bought.'))
+    + (T.walkins.length ? sec('Bought from walk-ins') + T.walkins.map((s) => row(s.label + ' · ' + CHARS[s.who].name, '−' + money(s.cost), '#5a4a40')).join('') : '')
+    + sec('Losses') + (E.losses.map((l) => row(l.label, '−' + money(l.amount), '#8e2a1a', l.note)).join('') || none('No losses. Every buy checked out.'))
+    + E.notes.map((n) => none('<span style="color:#8e2a1a">' + n + '</span>')).join('')
+    + row('Rent & bills', '−' + money(E.rent), '#8e2a1a')
+    + `<div class="total"><span>Profit (sales − rent − losses)</span><b style="color:${E.profit >= 0 ? '#1e5a3e' : '#8e2a1a'}">${E.profit >= 0 ? '+' : ''}${money(E.profit)}</b></div>`
+    + `<div class="note">Cash ${money(T.cashStart)} → ${money(E.cashEnd)} · spent ${money(E.spent)} on stock · rep ${E.rep >= 0 ? '+' : ''}${E.rep}</div>`
+    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day →</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="design">Design studio</button><button type="button" data-act="menu">Main menu</button></div>`;
+}
+async function nextDay() {
+  if (C.phase !== 'evening') return;
+  G.day += 1; driftPrices(G); startDay();
+  const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
+}
+/** Menu "End the day": the rest of today's visitors go home and the ledger opens; on the ledger it starts the next day. */
+async function endDayOrNext() {
+  if (busy) return;
+  if (termOpen) await closeTerminal();
+  if (C.phase === 'evening') return nextDay();
+  fadeTo = 0; await new Promise((r) => setTimeout(r, 300));
+  C.phase = 'evening'; C.t = Math.max(C.t, H(18)); C.log = 'You closed up early.'; closeDay();
+  await paintCustomer(null); buildPiece(null); refreshCase(); fadeTo = 1; sync();
+}
+async function restartDay() {
+  if (termOpen) closeTerminal();
+  if (C?.snapshot) { G = JSON.parse(C.snapshot); }
+  startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
+}
+async function newGame() { if (termOpen) closeTerminal(); G = reset(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync(); }
+
+// ---------- supplier terminal ----------
+let termTab = 'bullion', camMoving = false;
+let crtView = null;
+function computeCrtView() {
+  crt.updateMatrixWorld(true);
+  const c = new THREE.Vector3(), q = new THREE.Quaternion(); crtScreen.getWorldPosition(c); crtScreen.getWorldQuaternion(q);
+  const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+  return { look: c.clone(), pos: c.clone().addScaledVector(n, 0.36) };
+}
+async function openTerminal() {
+  if (!usable('crt')) return;
+  termOpen = true; camMoving = true; C.termMsg = 'READY. PRICES ARE TODAY’S SPOT. ALL STOCK CERTIFIED.'; sync();
+  crtView ??= computeCrtView(); await camTo(crtView, 0.9); camMoving = false; sync();
+}
+async function closeTerminal() { if (!termOpen) return; termOpen = false; camMoving = true; $('term').classList.remove('on'); sync(); await camTo(BASE, 0.8); camMoving = false; sync(); }
+const fmtP = (p) => '$' + (p < 10 ? p.toFixed(2) : p.toFixed(2));
+function termHTML() {
+  const pad = (s, n) => String(s).padEnd(n).slice(0, n), padL = (s, n) => String(s).padStart(n).slice(-n);
+  let body = '';
+  if (termTab === 'bullion') {
+    body = `<div class="th">${pad('METAL', 18)}${padL('$/G', 8)}${padL('CHG', 7)}${padL('STOCK', 8)}</div>` + Object.entries(METALS).map(([k, m]) => {
+      const p = G.prices[k], q = G.prevPrices?.[k] ?? p, ch = q ? ((p - q) / q) * 100 : 0;
+      const btns = [5, 10, 25].map((g) => `<button data-act="metal" data-k="${k}" data-g="${g}" title="${money(Math.round(g * p))}">+${g}g</button>`).join('');
+      return `<div class="tr"><span>${pad(m.name.toUpperCase(), 18)}${padL(fmtP(p), 8)}<i class="${ch >= 0 ? 'up' : 'dn'}">${padL((ch >= 0 ? '▲' : '▼') + Math.abs(ch).toFixed(1) + '%', 7)}</i>${padL((G.metals[k] || 0).toFixed(1) + 'g', 8)}</span><span class="b">${btns}</span></div>`;
+    }).join('');
+  } else {
+    body = `<div class="th">${pad('#', 3)}${pad('CERTIFIED LOOSE STONE', 34)}${pad('CERT', 10)}${padL('PRICE', 8)}</div>` + C.catalogue.map((s, i) =>
+      `<div class="tr"><span>${pad(i + 1, 3)}${pad(describeStone(s).toUpperCase(), 34)}${pad(s.cert, 10)}${padL(money(s.price), 8)}</span><span class="b">${s.sold ? '<em>SOLD</em>' : `<button data-act="stone" data-i="${i}">BUY</button>`}</span></div>`).join('');
+  }
+  return `<div class="hd"><span>DIAMOND DISTRICT SUPPLY NET v2.1</span><span>${dayName(G.day).slice(0, 3).toUpperCase()} DAY ${G.day} · ${clockText(C.t)} · CASH ${money(G.cash)}</span></div>
+    <div class="tabs"><button data-act="tab" data-t="bullion" class="${termTab === 'bullion' ? 'on' : ''}">[1] BULLION</button><button data-act="tab" data-t="stones" class="${termTab === 'stones' ? 'on' : ''}">[2] CERTIFIED STONES</button><button data-act="exit">[ESC] LOG OFF</button></div>
+    <div class="bd">${body}</div><div class="msg">&gt; ${C.termMsg}<span class="cur">█</span></div>`;
+}
+function orderTime() { if (C.phase === 'morning') C.t = Math.min(C.t + 5, PHASE_END.morning - 5); }
+function buyMetal(k, g) {
+  const cost = Math.round(g * G.prices[k]);
+  if (G.cash < cost) { C.termMsg = 'ORDER REJECTED: INSUFFICIENT FUNDS.'; return sync(); }
+  G.cash -= cost; G.metals[k] = Math.round(((G.metals[k] || 0) + g) * 10) / 10; orderTime();
+  C.today.supplies.push({ label: g + ' g ' + METALS[k].name.toLowerCase(), cost, who: 'terminal' });
+  C.termMsg = `ORDER OK: ${g} G ${METALS[k].name.toUpperCase()} · ${money(cost)} · COURIER DELIVERED.`; C.log = 'Ordered ' + g + ' g of ' + METALS[k].name.toLowerCase() + ' for ' + money(cost) + '.'; sync();
+}
+function buyStone(i) {
+  const s = C.catalogue[i]; if (!s || s.sold) return;
+  if (G.cash < s.price) { C.termMsg = 'ORDER REJECTED: INSUFFICIENT FUNDS.'; return sync(); }
+  G.cash -= s.price; s.sold = true; orderTime();
+  const { cert, price, sold, ...st } = s;
+  G.stones.push({ ...st, id: uid(st.melee ? 'm' : 's'), claimed: st.kind, claimedText: describeStone(st), checked: { cert }, cost: price, src: 'terminal', day: G.day, revealed: true });
+  C.today.supplies.push({ label: describeStone(st), cost: price, who: 'terminal' });
+  C.termMsg = `ORDER OK: ${describeStone(st).toUpperCase()} · CERT ${cert} · ${money(price)}.`; C.log = 'Ordered a certified ' + describeStone(st) + ' for ' + money(price) + '.'; sync();
+}
+function placeTerminal() { // lay the HTML terminal exactly over the CRT glass once the camera has arrived
+  const el = $('term');
+  if (!termOpen || camMoving) { el.classList.remove('on'); return; }
+  const pts = [[-0.15, -0.1125], [0.15, -0.1125], [-0.15, 0.1125], [0.15, 0.1125]].map(([x, y]) => crtScreen.localToWorld(new THREE.Vector3(x, y, 0.006)).project(camera));
+  const xs = pts.map((p) => (p.x + 1) / 2 * innerWidth), ys = pts.map((p) => (1 - p.y) / 2 * innerHeight);
+  Object.assign(el.style, { left: Math.min(...xs) + 'px', top: Math.min(...ys) + 'px', width: Math.max(...xs) - Math.min(...xs) + 'px', height: Math.max(...ys) - Math.min(...ys) + 'px' });
+  el.style.fontSize = (Math.max(...xs) - Math.min(...xs)) / 31 + 'px';
+  if (!el.classList.contains('on')) { el.classList.add('on'); el.innerHTML = termHTML(); }
+}
+
+// ---------- sync ----------
 function sync() {
-  const c = CUSTOMERS[S.i], has = !!c, left = has ? c.patience - S.haggles : 0;
-  $('hud').innerHTML = `Corner Counter · Day 3 <span>Cash <b>$${S.cash}</b></span><span>Rep ${S.rep}</span><span>Customer ${Math.min(S.i + 1, CUSTOMERS.length)}/${CUSTOMERS.length}</span>`;
-  $('bubble').style.opacity = has ? 1 : 0;
-  $('who').textContent = has ? c.name + ' · patience ' + (left > 0 ? '●'.repeat(left) : 'gone') : '';
-  $('line').textContent = S.line;
-  $('log').textContent = S.log;
-  $('actions').style.display = has ? 'flex' : 'none';
-  $('buy').textContent = 'Buy for $' + S.offer;
-  $('haggle').textContent = 'Haggle to $' + (has ? round5(S.offer * 0.85) : 0);
-  $('askid').disabled = !has || !!S.used.id || S.t + 10 > CLOSE;
-  Object.entries(tagEls).forEach(([k, el]) => { const done = has && S.used[k]; el.textContent = TOOLS.find((x) => x[0] === k)[1] + (done ? ' ✓' : ''); el.className = 'tag' + (done ? ' done' : '') + (!has || S.t + 10 > CLOSE ? ' off' : ''); });
-  drawClock(); drawScale(); drawNote();
+  const v = cur(), has = !!v, mt = metalTotals(G), ph = C.phase;
+  const PHN = { morning: 'Morning · buy supplies', midday: 'Midday · design & craft', afternoon: 'Afternoon · sell', evening: 'Evening · ledger' };
+  $('hud').innerHTML = `<span class="shop">${esc(G.shopName || 'Corner Counter')}</span><span>${dayName(G.day)} · Day ${G.day}</span><span class="ph">${PHN[ph]}</span><span>Cash <b>${money(G.cash)}</b></span><span>Rep ${G.rep}</span>`
+    + `<span title="metal in stock">Gold ${mt.gold.toFixed(1)}g · Silver ${mt.silver.toFixed(0)}g${mt.platinum ? ' · Pt ' + mt.platinum.toFixed(1) + 'g' : ''}</span><span>Stones ${G.stones.filter((s) => !s.melee).length}${G.stones.some((s) => s.melee) ? ' + melee' : ''}</span><span>Case ${casePieces().length}</span><span>Orders ${openCommissions().length}</span>`;
+  const show = has && !termOpen;
+  $('bubble').style.opacity = show ? 1 : 0;
+  if (has) {
+    const left = (v.patience ?? (v.who === 'hood' || v.who === 'jayden' ? 1 : 2)) - C.haggles;
+    $('who').textContent = CHARS[v.who].name + (v.offer ? ' · ' + (v.type === 'dealer' ? 'dealer' : 'selling') + ' · patience ' + (left > 0 ? '●'.repeat(left) : 'gone') : v.type === 'commission' ? ' · commission' : v.type === 'pickup' ? ' · pickup' : ' · buying');
+    $('line').textContent = C.line;
+  }
+  $('log').textContent = termOpen ? '' : C.log;
+  const A = [];
+  if (!termOpen && !lensMode) {
+    if (ph === 'midday') A.push(['Open the shop →', 'open', 'buy'], ['Design studio', 'design'], ['Workbench', 'bench']);
+    else if (v?.offer) A.push(['Buy for ' + money(C.offer), 'buy', 'buy'], ['Haggle to ' + money(round5(C.offer * 0.85)), 'haggle'], ['Ask for ID', 'askid', '', !!C.used.id || late()], ['Pass', 'pass', 'pass']);
+    else if (v?.type === 'buyer') {
+      const p = G.pieces.find((x) => x.id === C.pickId);
+      if (C.sub === 'pick' && p) A.push(...quotes(p).map((q, i) => ['Quote ' + money(q), 'q' + i, i === 1 ? 'buy' : '']), ['Not for sale', 'pass', 'pass']);
+      else if (C.sub === 'counter') A.push(['Accept ' + money(C.counterPrice), 'acc', 'buy'], ['Hold at ' + money(C.quote), 'hold'], ['No deal', 'pass', 'pass']);
+      else A.push(['Goodbye', 'pass', 'pass']);
+    } else if (v?.type === 'commission') A.push(['Accept commission', 'cacc', 'buy'], ['Decline', 'pass', 'pass']);
+    else if (v?.type === 'pickup') { const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId); A.push(['Hand over · collect ' + money(pickupPay(c, p) - c.deposit), 'hand', 'buy'], ['Not ready yet', 'pass', 'pass']); }
+  }
+  $('actions').innerHTML = A.map(([l, a, cls = '', dis]) => `<button type="button" data-act="${a}" class="${cls}" ${dis || busy ? 'disabled' : ''}>${l}</button>`).join('');
+  $('actions').style.display = A.length ? 'flex' : 'none';
+  Object.entries(tagEls).forEach(([k, el]) => {
+    const done = APPRAISE.has(k) && has && C.used[k];
+    el.textContent = LABEL[k] + (done ? ' ✓' : '');
+    el.className = 'tag' + (APPRAISE.has(k) ? '' : ' nav') + (done ? ' done' : '') + (usable(k) || done ? '' : ' off');
+    el.style.display = termOpen || animating ? 'none' : '';
+  });
+  drawClock(); drawScale(); drawNote(); drawCrt();
+  if ($('term').classList.contains('on')) $('term').innerHTML = termHTML();
   const lg = $('ledger');
-  if (has) { lg.style.display = 'none'; return; }
-  let total = 0;
-  const rows = S.bought.map((b) => {
-    const k = CUSTOMERS[b.ci]; let note, col, delta, v;
-    if (k.risk === 'stolen') { v = -b.paid; note = 'A detective came by. Stolen: seized, no refund. Rep −4.'; col = '#8e2a1a'; }
-    else { v = k.worth - b.paid; note = k.risk === 'fake' ? k.facts[k.key === 'acid' ? 'Metal' : 'Stone'] + ' Worth about $' + k.worth + '.' : 'Genuine. Worth about $' + k.worth + ' before crafting.'; col = v >= 0 && k.risk !== 'fake' ? '#1e5a3e' : '#8e2a1a'; }
-    total += v; delta = (v >= 0 ? '+$' : '−$') + Math.abs(v);
-    return `<div class="row"><div><div>${k.item}</div><div class="note" style="color:${col}">${note}</div></div><div style="color:${col};font-size:22px">${delta}</div></div>`;
-  }).join('');
-  lg.innerHTML = `<h2>End of day ledger</h2>${rows || '<div style="font-size:18px">You bought nothing today. Safe, but the case is empty.</div>'}<div style="font-size:22px">Net on today’s buys: ${(total >= 0 ? '+$' : '−$') + Math.abs(total)}</div>`;
-  lg.style.display = 'flex';
+  if (ph === 'evening' && C.evening) { lg.innerHTML = ledgerHTML(); lg.style.display = 'flex'; } else lg.style.display = 'none';
+  save_();
 }
-$('buy').onclick = () => { const c = CUSTOMERS[S.i]; if (!c) return; if (S.cash < S.offer) { S.log = 'Not enough cash for that.'; return sync(); } S.cash -= S.offer; S.inv += 1; S.bought.push({ ci: S.i, paid: S.offer }); next('Bought the ' + c.item.toLowerCase() + ' for $' + S.offer + '. Into the back room.'); };
-$('haggle').onclick = () => { const c = CUSTOMERS[S.i]; if (!c) return; const left = c.patience - S.haggles; if (left <= 0) { S.rep -= 1; return next('They had enough and walked out. Rep −1.'); } const o = round5(S.offer * 0.85); S.offer = o; S.haggles += 1; react(left === 1 ? 'annoyed' : 'nervous'); S.line = left === 1 ? 'Fine. $' + o + '. Last offer.' : 'Hmm… OK. $' + o + '.'; S.log = 'You talked them down to $' + o + '.'; sync(); };
-$('askid').onclick = () => useTool('id');
-$('pass').onclick = () => { const c = CUSTOMERS[S.i]; if (c) next('You passed on the ' + c.item.toLowerCase() + '.'); };
-$('restart').onclick = async () => { S = START(); await paintCustomer(CUSTOMERS[0]); buildPiece(CUSTOMERS[0]); fadeTo = 1; sync(); };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const ACT = {
+  buy, haggle, pass, askid: () => useTool('id'), open: openShop, design: () => go('design.html'), bench: () => go('bench.html'), menu: () => go('menu.html'),
+  q0: () => quote(0), q1: () => quote(1), q2: () => quote(2), q3: () => quote(3), acc: acceptCounter, hold: holdFirm, cacc: acceptCommission, hand: handOver, nextday: nextDay,
+};
+function go(url) { save_(); location.href = url; }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'metal') return buyMetal(b.dataset.k, +b.dataset.g);
+  if (a === 'stone') return buyStone(+b.dataset.i);
+  if (a === 'tab') { termTab = b.dataset.t; return sync(); }
+  if (a === 'exit') return closeTerminal();
+  ACT[a]?.();
+});
+addEventListener('keydown', (e) => {
+  if (lensMode && e.key === 'Escape') { e.stopImmediatePropagation(); lensClose?.(); return; }
+  if (animating && e.key === 'Escape') { e.stopImmediatePropagation(); skipAnim = true; return; }
+  if (!termOpen) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); closeTerminal(); } if (e.key === '1') { termTab = 'bullion'; sync(); } if (e.key === '2') { termTab = 'stones'; sync(); } }, true);
+installMenu({ scene: 'counter', onRestartDay: () => restartDay(), onNextDay: () => endDayOrNext(), beforeLeave: () => save(G) });
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
 // ---------- picking + hover ----------
-const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), parallax = new THREE.Vector2();
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 let hovered = null;
 function pick(e) {
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(mouse, camera);
   const hit = ray.intersectObjects(Object.values(tools).map((t) => t.group), true)[0];
-  return hit ? hit.object.userData.tool : null;
+  let o = hit?.object; while (o && !o.userData.tool) o = o.parent; return o ? o.userData.tool : null;
 }
 renderer.domElement.addEventListener('pointermove', (e) => {
-  parallax.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
-  const k = pick(e); hovered = k; renderer.domElement.style.cursor = k ? 'pointer' : 'default';
+  const k = termOpen || animating ? null : pick(e); hovered = k; renderer.domElement.style.cursor = k && usable(k) ? 'pointer' : 'default';
 });
-renderer.domElement.addEventListener('click', (e) => { const k = pick(e); if (k) useTool(k); });
+function clickThing(k) {
+  if (!k || !usable(k)) return;
+  if (APPRAISE.has(k)) return useTool(k);
+  if (k === 'crt') return openTerminal();
+  if (k === 'book') return go('design.html');
+  if (k === 'door') return go('bench.html');
+  if (k === 'case') { const ps = casePieces(); C.log = ps.length ? 'In the case: ' + ps.map((p) => p.name + ' ' + money(p.value)).join(' · ') : 'The case is empty. Design and craft something, or buy a walk-in’s piece.'; sync(); }
+}
+renderer.domElement.addEventListener('click', (e) => { if (termOpen || animating || lensMode) return; clickThing(pick(e)); });
 
 // ---------- loop ----------
 let fadeTo = 1, fade = 1;
 const clk = new THREE.Clock(), tmp = new THREE.Vector3();
+let frames = 0, timeScale = 1; // timeScale: test hook for slow motion
 function frame() {
-  const dt = Math.min(clk.getDelta(), 0.05), t = clk.elapsedTime;
+  const raw = clk.getDelta(), dt = Math.min(raw, 0.05), t = clk.elapsedTime;
+  frames++;
   fade += (fadeTo - fade) * Math.min(1, dt * 8);
   customer.material.opacity = fade; customer.position.y = 1.42 - (1 - fade) * 0.15 + Math.sin(t * 1.6) * 0.004;
-  piece.rotation.y = Math.sin(t * 0.5) * 0.9; piece.visible = fade > 0.05;
-  camera.position.set(CAM_BASE.x + parallax.x * 0.06, CAM_BASE.y - parallax.y * 0.03, CAM_BASE.z);
-  camera.lookAt(LOOK);
+  if (!piece.userData.anim) piece.rotation.y = piece.userData.still ? 0 : Math.sin(t * 0.5) * 0.9;
+  piece.visible = fade > 0.05;
+  caseSlots.children.forEach((s, i) => { s.userData.j.rotation.y = (i % 2 ? -0.5 : 0.5) + Math.sin(t * 0.4 + i) * 0.35; s.userData.j.position.y = s.userData.pid === C?.pickId ? 0.006 + Math.sin(t * 3) * 0.003 : 0; });
+  runTweens(Math.min(raw, 0.7) * timeScale); // tweens follow real time even when frames are slow
+  camera.position.copy(camCur.pos); camera.lookAt(camCur.look);
   Object.entries(tools).forEach(([k, tl]) => {
-    const lift = hovered === k && !S.used[k] ? 0.012 : 0;
+    const lift = hovered === k && APPRAISE.has(k) && usable(k) ? 0.012 : 0;
     tl.group.userData.base ??= tl.group.position.y;
-    tl.group.position.y += (tl.group.userData.base + lift - tl.group.position.y) * Math.min(1, dt * 12);
+    if (!animating) tl.group.position.y += (tl.group.userData.base + lift - tl.group.position.y) * Math.min(1, dt * 12);
     tl.group.getWorldPosition(tmp); tmp.y += tl.tagY; tmp.project(camera);
     const el = tagEls[k]; if (el) { el.style.left = ((tmp.x + 1) / 2) * innerWidth + 'px'; el.style.top = ((1 - tmp.y) / 2) * innerHeight + 'px'; }
   });
+  placeTerminal();
   pendant.intensity = 3.2 + Math.sin(t * 7) * 0.04;
   glintMat.uniforms.uTime.value = t; glintMat.uniforms.uViewH.value = renderer.domElement.height;
   if (lensObj) { lensObj.getWorldPosition(tmp); tmp.y += 0.009; tmp.project(camera); lensU.uLensC.value.set((tmp.x + 1) / 2, (tmp.y + 1) / 2); }
+  renderLens();
   renderer.render(scene, camera);
+  if (lens.on && lens.open > 0.001) { renderer.autoClear = false; renderer.render(lensScene, lensOrtho); renderer.autoClear = true; }
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
+// ---------- test hook: drive the day deterministically ----------
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const settle = async () => { while (busy) await wait(30); await wait(60); };
+window.__game = {
+  info: () => { const v = cur(); return { day: G.day, phase: C.phase, t: clockText(C.t), cash: G.cash, rep: G.rep, visitor: v && { type: v.type, who: v.who, exposed: !!v.exposed }, offer: C.offer, sub: C.sub, pickId: C.pickId, used: { ...C.used }, metals: { ...G.metals }, stones: G.stones.length, case: casePieces().length, commissions: G.commissions.map((c) => ({ client: c.client, type: c.type, status: c.status, due: c.due })), log: C.log, line: C.line, termOpen, evening: C.evening && { profit: C.evening.profit, losses: C.evening.losses.length } }; },
+  slowmo: (f) => { timeScale = f; },
+  waitPhase: async (ph, freeze = 0.02) => { for (let i = 0; i < 2000 && animPhase !== ph; i++) await wait(20); timeScale = freeze; await wait(1600); return animPhase; },
+  lensDebug: () => ({ target: lens.target.toArray(), dist: lens.dist, cam: closeCam.position.toArray() }),
+  state: () => G, fps: async () => { const f0 = frames; await wait(2000); return (frames - f0) / 2; },
+  tool: async (k) => { const p = useTool(k); for (;;) { await wait(40); if (!animating) break; skipAnim = true; if (lensMode) lensClose?.(); } await p; await settle(); }, click: async (k) => { clickThing(k); await settle(); },
+  buy: async () => { await buy(); await settle(); }, haggle: async () => { haggle(); await settle(); }, pass: async () => { await pass(); await settle(); },
+  quote: async (i) => { await quote(i); await settle(); }, accept: async () => { await acceptCounter(); await settle(); }, hold: async () => { await holdFirm(); await settle(); },
+  acceptCommission: async () => { await acceptCommission(); await settle(); }, handOver: async () => { await handOver(); await settle(); },
+  openTerminal: async () => { await openTerminal(); await wait(150); }, closeTerminal: async () => { await closeTerminal(); },
+  toolStart: (k) => { useTool(k); }, skip: () => { skipAnim = true; }, lowerLoupe: () => lensClose?.(), lensTurn: (dy, dp) => { piece.rotation.y += dy; lens.pitch += dp; }, endDay: async () => { await endDayOrNext(); await settle(); },
+  termTab: (t) => { termTab = t; sync(); }, buyMetal: (k, g) => buyMetal(k, g), buyStone: (i) => buyStone(i),
+  openShop: async () => { await openShop(); await settle(); },
+  skipPhase: async () => { while (cur()) await pass(); await settle(); },
+  nextDay: async () => { await nextDay(); await settle(); }, restartDay: async () => { await restartDay(); await settle(); }, newGame: async () => { await newGame(); await settle(); },
+  seedPiece: (p) => { const x = { id: uid('p'), designId: null, grade: 'Standard', chipped: false, status: 'case', ...p }; G.pieces.push(x); refreshCase(); sync(); return x.id; },
+};
+
 (async () => {
-  try { await Promise.all([document.fonts.load('30px "Patrick Hand"'), document.fonts.load('900 30px Nunito')]); } catch (e) { /* fonts optional */ }
-  redraw(streetTex, streetTex.userData.draw); redraw(matTex, matTex.userData.draw);
-  await paintCustomer(CUSTOMERS[0]); buildPiece(CUSTOMERS[0]); sync();
+  try { await Promise.all([document.fonts.load('30px "Patrick Hand"'), document.fonts.load('900 30px Nunito'), document.fonts.load('20px VT323')]); } catch (e) { /* fonts optional */ }
+  drawHot();
+  redraw(streetTex, streetTex.userData.draw); redraw(matTex, matTex.userData.draw); redraw(coverTex, coverTex.userData.draw); redraw(signTex, signTex.userData.draw);
+  if (!G.counter || G.counter.day !== G.day) startDay(); else C = G.counter;
+  if (!G.prevPrices) G.prevPrices = { ...G.prices };
+  rememberDesignStones();
+  const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); sync();
   $('loading').remove();
   window.__ready = true;
   frame();

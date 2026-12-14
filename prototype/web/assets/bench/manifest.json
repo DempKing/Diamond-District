@@ -1,0 +1,280 @@
+{
+ "generator": "dd3d/blender/build_bench.py",
+ "units": "meters, +Y up, origin at base center unless noted",
+ "props": [
+  {
+   "name": "bench",
+   "file": "bench.gltf.json",
+   "size_m": [
+    1.3,
+    0.2263,
+    0.812
+   ],
+   "tris": 4180,
+   "bytes": 399680,
+   "nodes": [
+    "top",
+    "pin",
+    "leather",
+    "back_rail"
+   ],
+   "notes": "Bench top surface at z=0 (three.js y=0), front edge at y=-0.30 (three.js z=+0.30) with a 17 cm half-moon cut-out; bench pin (top at +4 mm) sticks out of the cut-out toward the viewer, V-notch tip at three.js z~0.35; leather catch skin hangs 15 cm below.",
+   "preview": "preview/bench.png"
+  },
+  {
+   "name": "anvil_block",
+   "file": "anvil_block.gltf.json",
+   "size_m": [
+    0.122,
+    0.0326,
+    0.122
+   ],
+   "tris": 308,
+   "bytes": 9080,
+   "nodes": [
+    "block"
+   ],
+   "notes": "10 cm steel bench block on a leather pad, top at 32 mm.",
+   "preview": "preview/anvil_block.png"
+  },
+  {
+   "name": "hammer",
+   "file": "hammer.gltf.json",
+   "size_m": [
+    0.029,
+    0.0931,
+    0.2485
+   ],
+   "tris": 1296,
+   "bytes": 83608,
+   "nodes": [
+    "head",
+    "handle",
+    "face"
+   ],
+   "notes": "Origin = grip end (swing pivot); handle along three.js -Z, head 23.5 cm away, flat face down (y=-4.5 cm).",
+   "preview": "preview/hammer.png"
+  },
+  {
+   "name": "torch",
+   "file": "torch.gltf.json",
+   "size_m": [
+    0.088,
+    0.159,
+    0.1276
+   ],
+   "tris": 1928,
+   "bytes": 55400,
+   "nodes": [
+    "nozzle",
+    "flame_origin"
+   ],
+   "notes": "Mini butane torch on its foot; empty 'flame_origin' at the nozzle mouth, flame dir = forward (+Z three.js) tilted 25 deg down.",
+   "preview": "preview/torch.png"
+  },
+  {
+   "name": "pusher",
+   "file": "pusher.gltf.json",
+   "size_m": [
+    0.037,
+    0.1123,
+    0.037
+   ],
+   "tris": 612,
+   "bytes": 70828,
+   "nodes": [
+    "tip",
+    "handle"
+   ],
+   "notes": "Prong pusher, origin = working tip, tool stands up +Y.",
+   "preview": "preview/pusher.png"
+  },
+  {
+   "name": "mandrel",
+   "file": "mandrel.gltf.json",
+   "size_m": [
+    0.394,
+    0.036,
+    0.036
+   ],
+   "tris": 5056,
+   "bytes": 153356,
+   "nodes": [
+    "taper",
+    "handle"
+   ],
+   "notes": "Ring mandrel along +X, origin = centre of the 7.5 mm tip, taper to 13.5 mm at x=0.28, handle beyond.",
+   "preview": "preview/mandrel.png"
+  },
+  {
+   "name": "polisher",
+   "file": "polisher.gltf.json",
+   "size_m": [
+    0.374,
+    0.1546,
+    0.1878
+   ],
+   "tris": 9196,
+   "bytes": 195724,
+   "nodes": [
+    "wheel",
+    "motor"
+   ],
+   "notes": "Polishing motor; 'wheel' node centred on the X axis at (0.135, 0.095, 0): rotate .x to spin; buff radius 5.8 cm.",
+   "preview": "preview/polisher.png"
+  },
+  {
+   "name": "tweezers",
+   "file": "tweezers.gltf.json",
+   "size_m": [
+    0.1603,
+    0.0052,
+    0.0193
+   ],
+   "tris": 836,
+   "bytes": 16740,
+   "nodes": [],
+   "notes": "Cross-lock tweezers lying flat, tips toward -X.",
+   "preview": "preview/tweezers.png"
+  },
+  {
+   "name": "solder_pick",
+   "file": "solder_pick.gltf.json",
+   "size_m": [
+    0.1677,
+    0.0156,
+    0.0156
+   ],
+   "tris": 272,
+   "bytes": 48124,
+   "nodes": [
+    "wire"
+   ],
+   "notes": "Titanium pick, wire tip toward -X.",
+   "preview": "preview/solder_pick.png"
+  },
+  {
+   "name": "pickle_pot",
+   "file": "pickle_pot.gltf.json",
+   "size_m": [
+    0.2833,
+    0.14,
+    0.169
+   ],
+   "tris": 3404,
+   "bytes": 86460,
+   "nodes": [
+    "lid"
+   ],
+   "notes": "Mini slow-cooker pickle pot with copper tongs.",
+   "preview": "preview/pickle_pot.png"
+  },
+  {
+   "name": "solder_block",
+   "file": "solder_block.gltf.json",
+   "size_m": [
+    0.11,
+    0.014,
+    0.075
+   ],
+   "tris": 108,
+   "bytes": 42000,
+   "nodes": [
+    "block"
+   ],
+   "notes": "Honeycomb ceramic block 11 x 7.5 x 1.4 cm.",
+   "preview": "preview/solder_block.png"
+  },
+  {
+   "name": "task_lamp",
+   "file": "task_lamp.gltf.json",
+   "size_m": [
+    0.154,
+    0.3815,
+    0.491
+   ],
+   "tris": 4656,
+   "bytes": 97632,
+   "nodes": [
+    "bulb",
+    "shade"
+   ],
+   "notes": "Articulated lamp; shade at three.js (0, 0.36, 0.30) from the base, aimed forward-down.",
+   "preview": "preview/task_lamp.png"
+  },
+  {
+   "name": "files",
+   "file": "files.gltf.json",
+   "size_m": [
+    0.1756,
+    0.0096,
+    0.0812
+   ],
+   "tris": 400,
+   "bytes": 15268,
+   "nodes": [],
+   "notes": "Three needle files fanned, blades toward -X.",
+   "preview": "preview/files.png"
+  },
+  {
+   "name": "pliers",
+   "file": "pliers.gltf.json",
+   "size_m": [
+    0.1711,
+    0.013,
+    0.0688
+   ],
+   "tris": 1246,
+   "bytes": 28488,
+   "nodes": [],
+   "notes": "Chain-nose pliers lying flat, jaws toward -X.",
+   "preview": "preview/pliers.png"
+  },
+  {
+   "name": "bur_jar",
+   "file": "bur_jar.gltf.json",
+   "size_m": [
+    0.056,
+    0.0703,
+    0.056
+   ],
+   "tris": 1694,
+   "bytes": 59432,
+   "nodes": [
+    "jar"
+   ],
+   "notes": "Glass jar of burs.",
+   "preview": "preview/bur_jar.png"
+  },
+  {
+   "name": "ring_sizer",
+   "file": "ring_sizer.gltf.json",
+   "size_m": [
+    0.0626,
+    0.0125,
+    0.0869
+   ],
+   "tris": 5092,
+   "bytes": 100192,
+   "nodes": [],
+   "notes": "Ring gauge set fanned flat.",
+   "preview": "preview/ring_sizer.png"
+  },
+  {
+   "name": "sketch_pad",
+   "file": "sketch_pad.gltf.json",
+   "size_m": [
+    0.1821,
+    0.0104,
+    0.2485
+   ],
+   "tris": 1834,
+   "bytes": 50836,
+   "nodes": [
+    "paper"
+   ],
+   "notes": "Spiral pad lying flat; 'paper' plane 0.154 x 0.194 (UV 0..1, image top toward three.js -Z).",
+   "preview": "preview/sketch_pad.png"
+  }
+ ]
+}

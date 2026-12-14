@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diamond District: the workbench</title>
+<meta name="claude:search" content="The crafting minigame of a cozy 3D jewelry-shop game: a lamp-lit jeweler's bench seen close up, looking down at the bench pin. Pick one of your own ring, pendant or jewelry designs from the sketch-pad cards, then shape the band with a chasing hammer, solder the seam with a mini torch, press the prongs over the stone and buff it to a mirror shine on a polishing motor. Each step is a timing strike on a paper gauge; your craftsmanship grade (Masterwork, Fine, Standard, Rough) multiplies the value of stones, metal and design, and a botched setting chips the stone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #120c09; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #22181a; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; }
+  .hud { position: fixed; top: 0; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; padding: 7px 16px; background: rgba(18,12,9,.82); color: #f4ecd8; border-radius: 0 0 12px 12px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+  .hud b { color: #ffd27a; }
+  .hud .gem { display: inline-block; width: 10px; height: 10px; transform: rotate(45deg); border: 1.5px solid #160f0c; margin: 0 4px 0 6px; vertical-align: 0; }
+  .corner { position: fixed; top: 0; padding: 7px 12px; border: 0; border-radius: 0 0 10px 10px; background: rgba(18,12,9,.82); color: #c9b49a; font: 800 12px Nunito, sans-serif; cursor: pointer; text-decoration: none; }
+  .corner.l { left: 14px; } .corner.r { right: 14px; }
+  .corner:hover { color: #ffd27a; }
+  .log { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); width: min(720px, 94vw); text-align: center; color: #f4ecd8; font-size: 15px; font-weight: 800; text-shadow: 0 2px 0 #160f0c, 0 0 8px #160f0c; pointer-events: none; }
+  .actions { position: fixed; right: 3%; bottom: 4%; display: flex; gap: 10px; }
+  .actions button, .card button { height: 46px; padding: 0 18px; border-radius: 10px; border: 3px solid #160f0c; font: 900 16px Nunito, sans-serif; cursor: pointer; box-shadow: 0 4px 0 #160f0c; color: #160f0c; background: #fbf5e6; white-space: nowrap; }
+  .actions button:active, .card button:active { transform: translateY(2px); box-shadow: 0 2px 0 #160f0c; }
+  .actions button:disabled { opacity: .45; cursor: default; }
+  .actions .go, .card .go { background: #e8b83e; }
+  .card .back { background: #4e2e1a; color: #f4ecd8; }
+  kbd { font: 800 12px Nunito, sans-serif; background: rgba(0,0,0,.12); border: 1.5px solid rgba(22,15,12,.5); border-radius: 4px; padding: 0 4px; margin-left: 6px; }
+  .tag { position: fixed; transform: translate(-50%, 0); font-family: 'Patrick Hand', cursive; font-size: 17px; background: #f4ecd8; border: 2px solid #160f0c; border-radius: 3px; padding: 0 8px; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+  .verdict { position: fixed; transform: translate(-50%, -50%) rotate(-4deg) scale(.6); font-family: 'Patrick Hand', cursive; font-size: 38px; line-height: 1; padding: 4px 16px 2px; background: #fbf5e6; border: 3px solid #160f0c; box-shadow: 0 5px 0 rgba(0,0,0,.4); pointer-events: none; opacity: 0; transition: opacity .15s, transform .25s cubic-bezier(.3,1.8,.5,1); white-space: nowrap; }
+  .verdict.on { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1); }
+  .verdict small { display: block; font: 900 12px Nunito, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #7a2e1e; margin-bottom: 2px; }
+  .card { position: fixed; right: 4%; top: 50%; transform: translateY(-50%) rotate(1.2deg); width: 400px; background: #fbf5e6; border: 3px solid #160f0c; box-shadow: 6px 8px 0 rgba(0,0,0,.45); padding: 18px 22px 20px; box-sizing: border-box; font-family: 'Patrick Hand', cursive; display: none; flex-direction: column; gap: 6px; }
+  .card h2 { margin: 0; font-weight: 400; font-size: 30px; line-height: 1.05; }
+  .card .sub { font-size: 17px; color: #5a4a40; margin-top: -2px; }
+  .card .row { display: flex; justify-content: space-between; gap: 14px; border-bottom: 2px dashed #b8a88a; padding-bottom: 3px; font-size: 19px; }
+  .card .math { font-size: 19px; line-height: 1.3; background: #f2e8cf; border: 2px solid #d8c6a0; padding: 6px 10px; margin-top: 4px; }
+  .card .math b { font-weight: 400; color: #1e5a3e; font-size: 30px; }
+  .card .btns { display: flex; gap: 10px; margin-top: 8px; }
+  .stamp { position: absolute; right: 16px; top: 64px; transform: rotate(-11deg); font: 900 25px Nunito, sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 3px 12px; border: 4px double currentColor; border-radius: 6px; opacity: .88; mix-blend-mode: multiply; transition: transform .3s cubic-bezier(.3,1.9,.5,1), opacity .2s; }
+  .stamp.pre { transform: rotate(-11deg) scale(2.2); opacity: 0; }
+  .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f4ecd8; font-weight: 800; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 80% at 50% 45%,rgba(0,0,0,0) 55%,rgba(8,4,2,.55) 100%)"></div>
+<div class="loading" id="loading">Clearing the bench…</div>
+<div class="hud" id="hud"></div>
+<a class="corner r" href="index.html">Back to the counter</a>
+<div class="log" id="log"></div>
+<div id="tags"></div>
+<div class="verdict" id="verdict"></div>
+<div class="actions" id="actions">
+  <button class="go" id="act" type="button"></button>
+</div>
+<div class="card" id="card"></div>
+<script type="module" src="./bench.js"></script>
+</body>
+</html>

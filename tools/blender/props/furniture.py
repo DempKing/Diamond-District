@@ -267,8 +267,8 @@ def radio():
     # simpler: one leaning rod made of three segments sharing a pivot
     for ob in [o for o in top.children if o.name.startswith("antenna_") and o.name != "antenna_base"]:
         k = int(ob.name.split("_")[1][0])
-        ob.location = (0.13 + math.sin(R(28)) * 0.08 * k, 0.04, H + math.cos(R(28)) * 0.08 * k)
-        ob.rotation_euler = (0, R(28), 0)
+        ob.location = (0.13 + math.sin(R(45)) * 0.08 * k, 0.04, H + math.cos(R(45)) * 0.08 * k)
+        ob.rotation_euler = (0, R(45), 0)  # leans clear of the shelf above it in the shop
     return top
 
 
