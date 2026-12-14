@@ -17,6 +17,8 @@
   .corner { position: fixed; top: 0; padding: 7px 12px; border: 0; border-radius: 0 0 10px 10px; background: rgba(18,12,9,.82); color: #c9b49a; font: 800 12px Nunito, sans-serif; cursor: pointer; text-decoration: none; }
   .corner.l { left: 14px; } .corner.r { right: 14px; }
   .corner:hover { color: #ffd27a; }
+  .backbtn { position: fixed; top: 10px; right: 12px; z-index: 60; font: 800 15px Nunito, system-ui, sans-serif; color: #160f0c; background: #e8b83e; border: 2px solid #160f0c; border-radius: 10px; padding: 7px 14px; box-shadow: 0 3px 0 #160f0c; text-decoration: none; }
+  .backbtn:hover { background: #f4cd62; transform: translateY(-1px); }
   .log { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); width: min(720px, 94vw); text-align: center; color: #f4ecd8; font-size: 15px; font-weight: 800; text-shadow: 0 2px 0 #160f0c, 0 0 8px #160f0c; pointer-events: none; }
   .actions { position: fixed; right: 3%; bottom: 4%; display: flex; gap: 10px; }
   .actions button, .card button { height: 46px; padding: 0 18px; border-radius: 10px; border: 3px solid #160f0c; font: 900 16px Nunito, sans-serif; cursor: pointer; box-shadow: 0 4px 0 #160f0c; color: #160f0c; background: #fbf5e6; white-space: nowrap; }
@@ -49,7 +51,7 @@
 <div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 80% at 50% 45%,rgba(0,0,0,0) 55%,rgba(8,4,2,.55) 100%)"></div>
 <div class="loading" id="loading">Clearing the bench…</div>
 <div class="hud" id="hud"></div>
-<a class="corner r" href="index.html">Back to the counter</a>
+<a class="backbtn" href="index.html">← Back to the counter</a>
 <div class="log" id="log"></div>
 <div id="tags"></div>
 <div class="verdict" id="verdict"></div>

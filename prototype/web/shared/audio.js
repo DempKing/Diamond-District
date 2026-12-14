@@ -11,7 +11,7 @@ const POS = 'diamond-district-music-pos';
 const TRIM = { click: 0.35, key: 0.25, order: 0.4, page: 0.45, open: 0.4, close: 0.4, coins: 0.6, door: 0.55, cash: 0.7, buy: 0.6, stamp: 0.7, haggle: 0.6, counter: 0.6, walk: 0.6, caught: 0.75, deal: 0.8, good: 0.75, masterwork: 0.9, botch: 0.65, dayend: 0.8, newday: 0.75, commission: 0.75 };
 const MUSIC_LEVEL = 0.55; // the tracks are mastered loud; this keeps them under dialogue and effects
 
-const prefs = Object.assign({ music: 0.7, sfx: 0.8, muted: false }, (() => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch { return {}; } })());
+const prefs = Object.assign({ music: 0.5, sfx: 0.8, muted: false }, (() => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch { return {}; } })());
 let ctx = null, musicBus = null, sfxBus = null, manifest = null;
 const buffers = new Map(); // name -> Promise<AudioBuffer>
 let current = null; // { name, gain, sources:[], loop, t0, next, timer }

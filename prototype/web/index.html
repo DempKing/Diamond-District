@@ -13,8 +13,9 @@
   canvas { display: block; }
   .hud { position: fixed; top: 0; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; padding: 7px 16px; background: rgba(18,12,9,.82); color: #f4ecd8; border-radius: 0 0 12px 12px; font-size: 14px; font-weight: 800; white-space: nowrap; }
   .hud b { color: #ffd27a; }
-  .bubble { position: fixed; left: 50%; top: 5.5%; transform: translateX(-50%); width: min(460px, 70vw); background: #fffdf6; border: 3px solid #160f0c; padding: 10px 16px; font-family: 'Patrick Hand', cursive; font-size: clamp(16px, 1.6vw, 21px); line-height: 1.25; box-shadow: 0 5px 0 rgba(0,0,0,.35); transition: opacity .25s; }
-  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -15px; margin-left: -12px; border: 12px solid transparent; border-top-color: #160f0c; border-bottom: 0; }
+  .bubble { position: fixed; left: calc(50% + 12vh); top: 14%; width: min(340px, 30vw); background: #fffdf6; border: 3px solid #160f0c; border-radius: 28px; padding: 12px 20px 14px; font-family: 'Patrick Hand', cursive; font-size: clamp(16px, 1.6vw, 21px); line-height: 1.25; box-shadow: 0 5px 0 rgba(0,0,0,.35); transition: opacity .25s; }
+  .bubble::before { content: ""; position: absolute; left: -22px; top: 34px; border: 12px solid transparent; border-right: 22px solid #160f0c; border-left: 0; }
+  .bubble::after { content: ""; position: absolute; left: -16px; top: 37px; border: 9px solid transparent; border-right: 17px solid #fffdf6; border-left: 0; }
   .bubble .who { font-family: Nunito, sans-serif; font-size: 12px; font-weight: 900; letter-spacing: .08em; color: #7a2e1e; text-transform: uppercase; }
   .actions { position: fixed; left: 50%; bottom: 3.5%; transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: min(720px, 94vw); }
   .actions button, .ledger a { height: 46px; padding: 0 18px; border-radius: 10px; border: 3px solid #160f0c; font: 900 16px Nunito, sans-serif; cursor: pointer; box-shadow: 0 4px 0 #160f0c; color: #160f0c; background: #fbf5e6; }
@@ -36,6 +37,7 @@
   .hud span { white-space: nowrap; }
   .tag.nav { background: #2f6b4f; color: #f4ecd8; font-family: Nunito, sans-serif; font-weight: 900; font-size: 13px; padding: 1px 8px; border-radius: 10px; }
   .tag.nav.off { opacity: .35; }
+  .tag.nav { display: none !important; } /* places (terminal, case, book, door) need no labels; the cursor shows they're clickable */
   .actions .buy:disabled, .actions button:disabled { opacity: .45; }
   .ledger .sec { font-family: Nunito, sans-serif; font-weight: 900; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #7a2e1e; margin-top: 6px; }
   .ledger .total { display: flex; justify-content: space-between; font-size: 24px; border-top: 3px solid #160f0c; padding-top: 6px; margin-top: 4px; }

@@ -437,7 +437,7 @@ const tools = {};
 function tool(key, group, tagOffsetY = 0.12) { group.userData.tool = key; group.traverse((o) => { if (o.isMesh) o.userData.tool = key; }); tools[key] = { group, tagY: tagOffsetY }; if (!group.parent) scene.add(group); return group; }
 // scale
 // the tools stand in a row along the back of the bench, in front of the window, well apart
-const scaleG = new THREE.Group(); scaleG.position.set(-0.86, 0.9, -0.4); scaleG.rotation.y = 0.2;
+const scaleG = new THREE.Group(); scaleG.position.set(-0.7, 0.9, -0.36); scaleG.rotation.y = 0.2;
 const scaleModel = prop('scale', 0, 0, 0, scaleG);
 const scaleTex = canvasTex(200, 64, () => {});
 const scaleScreen = screenOn(scaleModel, 'screen', scaleTex);
@@ -452,7 +452,7 @@ function drawScale() {
 
 tool('scale', scaleG, 0.16);
 // acid kit
-const acidG = new THREE.Group(); acidG.position.set(-0.3, 0.9, -0.48); acidG.rotation.y = 0.08;
+const acidG = new THREE.Group(); acidG.position.set(-0.2, 0.9, -0.48); acidG.rotation.y = 0.08;
 prop('acid_kit', 0, 0, 0, acidG);
 tool('acid', acidG, 0.25);
 // loupe (hand magnifier, lying on the mat: model base sits on the mat surface y 0.908)
@@ -1482,7 +1482,8 @@ let hovered = null;
 function pick(e) {
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(mouse, camera);
-  const hit = ray.intersectObjects(Object.values(tools).map((t) => t.group), true)[0];
+  // the details clipboard is solid: clicks on it must not fall through to the workshop door behind it
+  const hit = ray.intersectObjects([...Object.values(tools).map((t) => t.group), noteG], true)[0];
   let o = hit?.object; while (o && !o.userData.tool) o = o.parent; return o ? o.userData.tool : null;
 }
 renderer.domElement.addEventListener('pointermove', (e) => {
