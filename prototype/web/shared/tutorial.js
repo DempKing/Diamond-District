@@ -77,7 +77,7 @@ function read() {
 }
 function write(t) { try { localStorage.setItem(tutorialKey(slotNow()), JSON.stringify(t)); } catch {} }
 
-let els = null, current = null, queue = [], spots = [{ left: 14, top: 96 }], spotI = 0, raf = 0, toastT = 0;
+let els = null, current = null, queue = [], spots = [{ left: 14, top: 140 }], spotI = 0, raf = 0, toastT = 0;
 function mount() {
   if (els) return els;
   if (!document.getElementById('ddt-style')) { const st = document.createElement('style'); st.id = 'ddt-style'; st.textContent = CSS; document.head.appendChild(st); }

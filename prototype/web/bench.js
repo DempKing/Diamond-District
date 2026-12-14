@@ -1039,7 +1039,7 @@ const tutV = new THREE.Vector3();
 function bookOnScreen() { bookG.getWorldPosition(tutV); tutV.y += BOOK.h; tutV.project(camera); return tutV.z > 1 || book3d.away ? null : { x: (tutV.x + 1) / 2 * innerWidth, y: (1 - tutV.y) / 2 * innerHeight }; }
 function teach() {
   const T = tutorial, crafting = () => mode === 'intro' || mode === 'live' || mode === 'result';
-  T.placeAt(bookOpen() ? [{ left: 14, bottom: 18 }, { right: 14, top: 96 }] : [{ left: 14, bottom: 18 }, { left: 14, top: 96 }]); // open book: bottom-left, clear of the Craft button
+  T.placeAt(bookOpen() ? [{ left: 14, bottom: 18 }, { right: 14, top: 96 }] : [{ left: 14, bottom: 18 }, { left: 14, top: 140 }]); // open book: bottom-left, clear of the Craft button
   if (mode === 'pick' && !bookOpen()) {
     if (!game.designs().length) T.tip('benchEmpty', { at: '#ddm-open', stale: () => mode !== 'pick' || bookOpen() });
     else T.tip('bench', { at: () => ['#act', bookOnScreen()], stale: () => mode !== 'pick' || bookOpen() });
