@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load, save, uid, METALS, GEMS, SETTINGS, PIECE_TYPES } from './shared/state.js';
 import { installMenu } from './shared/menu.js';
+import { tutorial } from './shared/tutorial.js';
 import { settable } from './shared/lapidary.js';
 import { daysLeftText } from './shared/orders.js';
 import { music, sfx, preload } from './shared/audio.js';
@@ -1104,7 +1105,17 @@ function renderTicket() {
   tb.classList.toggle('off', !design.id);
   tb.title = design.id ? '' : 'Save the design first';
   $('save').textContent = design.id && JSON.stringify(design) === savedSnapshot ? 'Saved ✓' : design.id ? 'Save changes' : 'Save design';
+  teach(forOrder);
 }
+// tutorial tips for the studio, in the order a new player needs them
+tutorial.placeAt([{ center: true, bottom: 44 }]);
+function teach(forOrder) {
+  tutorial.tip('studio', { at: '.pad' });
+  if (forOrder) tutorial.tip('studioOrder', { at: '#hud' });
+  tutorial.tip('studioTicket', { at: '#ticket' });
+  tutorial.tip('studioSave', { at: '.actions .btns' });
+}
+addEventListener('tutorial:on', () => renderTicket());
 let rebuildQueued = false;
 function update(full = true) {
   design = normalize(design);

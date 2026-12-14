@@ -99,6 +99,8 @@ export function newGame() {
 export const SLOTS = 3;
 const ACTIVE = 'diamond-district-active-slot';
 const slotKey = (n) => KEY + '-slot' + n;
+/** Tutorial progress (which tips were seen) is kept per slot beside the save; see shared/tutorial.js. */
+export const tutorialKey = (n) => 'diamond-district-tutorial-slot' + n;
 export function activeSlot() { const n = +localStorage.getItem(ACTIVE); return n >= 1 && n <= SLOTS ? n : 0; }
 export function setActiveSlot(n) { localStorage.setItem(ACTIVE, String(n)); }
 function migrateLegacy() { // saves from before slots existed become slot 1
@@ -118,9 +120,9 @@ export function slotInfo(n) {
   return { slot: n, shop: s.shopName || 'Corner Counter', day: s.day, cash: s.cash, rep: s.rep, savedAt: s.savedAt || 0,
     pieces: (s.pieces || []).filter((p) => p.status === 'case').length, designs: (s.designs || []).length };
 }
-export function deleteSlot(n) { localStorage.removeItem(slotKey(n)); if (activeSlot() === n) localStorage.removeItem(ACTIVE); }
+export function deleteSlot(n) { localStorage.removeItem(slotKey(n)); localStorage.removeItem(tutorialKey(n)); if (activeSlot() === n) localStorage.removeItem(ACTIVE); }
 /** Start a fresh game in slot n and make it active. */
-export function startNewGame(n, shopName) { const s = newGame(); if (shopName) s.shopName = shopName; setActiveSlot(n); save(s); return s; }
+export function startNewGame(n, shopName) { localStorage.removeItem(tutorialKey(n)); const s = newGame(); if (shopName) s.shopName = shopName; setActiveSlot(n); save(s); return s; }
 /** Most recently saved slot, for "Continue". */
 export function latestSlot() {
   let best = 0, t = -1;
@@ -139,7 +141,7 @@ export function save(s) {
   localStorage.setItem(slotKey(n), JSON.stringify(s));
 }
 /** Restart the active slot from scratch (keeps the shop name). */
-export function reset() { const s = newGame(); const cur = peekSlot(activeSlot()); if (cur?.shopName) s.shopName = cur.shopName; save(s); return s; }
+export function reset() { localStorage.removeItem(tutorialKey(activeSlot() || 1)); const s = newGame(); const cur = peekSlot(activeSlot()); if (cur?.shopName) s.shopName = cur.shopName; save(s); return s; }
 export const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 
 // ---------- day helpers (added for the counter's day phases; additive only) ----------
