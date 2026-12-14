@@ -6,6 +6,7 @@
 import { load, save, reset, slotInfo, activeSlot, dayName } from './state.js';
 import { sfx, soundControls, SOUND_CSS } from './audio.js';
 import { installOrders } from './orders.js';
+import { tutorial } from './tutorial.js';
 
 const SCENES = {
   counter: { label: 'Shop counter', href: 'index.html', icon: '🛎️' },
@@ -35,6 +36,7 @@ const CSS = `
 .ddm-list button.primary{background:#e8b83e}
 .ddm-list button.danger{color:#8e2a1a;border-color:#8e2a1a;box-shadow:0 3px 0 #8e2a1a}
 .ddm-list button[disabled]{opacity:.45;cursor:default;transform:none}
+.ddm-row{display:flex;gap:7px}.ddm-row button{flex:1}
 .ddm-sep{height:1px;background:rgba(22,15,12,.18);margin:4px 0}
 .ddm-foot{margin:12px 0 0 34px;font:400 16px 'Patrick Hand',cursive;color:#6a5a4e}
 .ddm-confirm{margin-left:34px}
@@ -83,6 +85,14 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
     if (onRestartDay) list.append(item('↺', 'Restart today', () => confirmView('Start today over? Anything you did today is lost.', 'Restart today', () => { close(); onRestartDay(); })));
     for (const x of extra) list.append(item(x.icon || '•', x.label, () => { close(); x.onClick(); }));
     list.append(el('div', 'ddm-sep'));
+    const tips = el('div', 'ddm-row'); // tutorial tips: on/off and replay, side by side
+    tips.append(tutorial.off
+      ? item('💡', 'Tips: off', () => { close(); tutorial.setOff(false); tutorial.flash('Tips are on. They show as things come up.'); })
+      : item('💡', 'Tips: on', () => { tutorial.setOff(true); mainView(); }),
+    item('↻', 'Replay tips', () => { close(); tutorial.replay(); tutorial.flash('Tips reset. They show again as things come up.'); }));
+    tips.firstChild.title = tutorial.off ? 'Turn tutorial tips back on' : 'Turn tutorial tips off';
+    list.append(tips);
+    list.append(el('div', 'ddm-sep'));
     list.append(item('✦', 'New game', () => leave('menu.html?new=1')));
     list.append(item('🏠', 'Save & quit to main menu', () => { try { beforeLeave?.(); } catch {} save(load()); location.href = 'menu.html'; }));
     body.append(list);
@@ -100,7 +110,7 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
   for (const t of ['pointerdown', 'pointerup', 'click', 'pointermove', 'wheel']) veil.addEventListener(t, (e) => e.stopPropagation());
   // the Orders button (commission tracker) sits under the menu button in every scene
   const orders = installOrders({ scene, getState, onDeliver });
-  const api = { open, close, orders, get isOpen() { return veil.classList.contains('on') || orders.isOpen; } };
+  const api = { open, close, orders, tutorial, get isOpen() { return veil.classList.contains('on') || orders.isOpen; } };
   window.__menu = api;
   return api;
 }

@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { installMenu } from './shared/menu.js';
+import { tutorial } from './shared/tutorial.js';
 import { deliverOrder } from './shared/orders.js';
 import { music, sfx, preload } from './shared/audio.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone } from './shared/state.js';
@@ -1424,6 +1425,48 @@ function placeTerminal() { // lay the HTML terminal exactly over the CRT glass o
   if (!el.classList.contains('on')) { el.classList.add('on'); el.innerHTML = termHTML(); }
 }
 
+// ---------- tutorial: tips as each part of the day comes up for the first time ----------
+const tutV = new THREE.Vector3(), tutBox = new THREE.Box3(), tutCentre = {};
+/** Screen point at the middle of a clickable prop (crt, case, book, door), for the tip's pointer ring. */
+function screenOf(k) {
+  const t = tools[k]; if (!t) return null;
+  tutCentre[k] ??= tutBox.setFromObject(t.group).getCenter(new THREE.Vector3());
+  tutV.copy(tutCentre[k]).project(camera);
+  return tutV.z > 1 ? null : { x: (tutV.x + 1) / 2 * innerWidth, y: (1 - tutV.y) / 2 * innerHeight };
+}
+function teach() {
+  if (!C || busy || animating || lensMode || camMoving) return;
+  const T = tutorial, v = cur(), ph = C.phase, left = (p) => () => C.phase !== p, gone = () => cur() !== v;
+  T.placeAt(ph === 'evening' ? [{ left: 14, bottom: 18 }] : [{ left: 14, top: 96 }, { left: 14, bottom: 20 }, { right: 14, top: 250 }]);
+  if (termOpen) { T.tip('terminalOpen', { at: '#term .tabs', stale: () => !termOpen }); return; }
+  T.tip('welcome', { at: '#hud .ph' });
+  if (v?.offer) {
+    if (v.type === 'dealer') T.tip('dealer', { at: () => [...APPRAISE].map((k) => tagEls[k]), stale: gone });
+    else T.tip('walkin', { at: '#actions [data-act="askid"]', stale: gone });
+    if (v.exposed) T.tip('caught', { at: '#bubble', stale: gone });
+    if (Object.keys(C.used).length) T.tip('decide', { at: '#actions', stale: gone });
+  }
+  if (ph === 'morning' && (C.qi >= 1 || G.day > 1)) T.tip('terminal', { at: () => screenOf('crt'), stale: () => C.phase === 'evening' || termOpen });
+  if (ph === 'midday') {
+    T.tip('midday', { at: () => screenOf('book'), stale: left('midday') });
+    T.tip('middayDoor', { at: () => screenOf('door'), stale: left('midday') });
+    T.tip('openShop', { at: '#actions [data-act="open"]', stale: left('midday') });
+  }
+  if (ph === 'afternoon') {
+    T.tip('afternoon', { at: () => screenOf('case'), stale: left('afternoon') });
+    if (v?.type === 'buyer') {
+      if (C.sub === 'pick') T.tip('quote', { at: '#actions', stale: () => gone() || C.sub !== 'pick' });
+      else if (C.sub === 'counter') T.tip('counter', { at: '#actions', stale: () => gone() || C.sub !== 'counter' });
+      else if (C.sub === 'none') T.tip('noMatch', { at: () => screenOf('case'), stale: gone });
+    }
+    if (v?.type === 'commission') T.tip('commission', { at: '#actions [data-act="cacc"]', stale: gone });
+    if (v?.type === 'pickup') T.tip('pickup', { at: '#actions [data-act="hand"]', stale: gone });
+  }
+  if (openCommissions().length) T.tip('orders', { at: '#ddo-open' });
+  if (ph === 'evening' && C.evening) T.tip('ledger', { at: '#ledger', stale: left('evening') });
+}
+addEventListener('tutorial:on', () => { if (window.__ready) sync(); });
+
 // ---------- sync ----------
 const PHASE_MUSIC = { morning: 'morning', midday: 'morning', afternoon: 'afternoon', evening: 'night' };
 function sync() {
@@ -1465,6 +1508,7 @@ function sync() {
   const lg = $('ledger');
   if (ph === 'evening' && C.evening) { lg.innerHTML = ledgerHTML(); lg.style.display = 'flex'; } else lg.style.display = 'none';
   save_();
+  teach();
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ACT = {

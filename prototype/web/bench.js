@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BenchGame, PTS, appraise, CHIP_MULT, BENCH_HOURS, GROUPS, designStones } from './bench-logic.js';
 import { load, save, reset as resetSave, METALS, GEMS, SETTINGS, stoneValue } from './shared/state.js';
 import { installMenu } from './shared/menu.js';
+import { tutorial } from './shared/tutorial.js';
 import { openOrders, orderStatus, fitsOrder, orderPay, deliverOrder } from './shared/orders.js';
 import { music, sfx as play, preload, getPrefs } from './shared/audio.js';
 music('workshop'); preload(['masterwork', 'good', 'botch', 'stamp', 'buy', 'click']);
@@ -1031,7 +1032,25 @@ function syncUI() {
   } else if (mode === 'intro' || mode === 'live') { const st = game.stage(); log = st.how + (st.f > 1.05 ? ` (difficulty ×${st.f})` : ''); }
   $('log').textContent = log;
   if (bookOpen()) renderBook(); drawTicket();
+  teach();
 }
+// ---------- tutorial tips ----------
+const tutV = new THREE.Vector3();
+function bookOnScreen() { bookG.getWorldPosition(tutV); tutV.y += BOOK.h; tutV.project(camera); return tutV.z > 1 || book3d.away ? null : { x: (tutV.x + 1) / 2 * innerWidth, y: (1 - tutV.y) / 2 * innerHeight }; }
+function teach() {
+  const T = tutorial, crafting = () => mode === 'intro' || mode === 'live' || mode === 'result';
+  T.placeAt(bookOpen() ? [{ left: 14, bottom: 18 }, { right: 14, top: 96 }] : [{ left: 14, bottom: 18 }, { left: 14, top: 96 }]); // open book: bottom-left, clear of the Craft button
+  if (mode === 'pick' && !bookOpen()) {
+    if (!game.designs().length) T.tip('benchEmpty', { at: '#ddm-open', stale: () => mode !== 'pick' || bookOpen() });
+    else T.tip('bench', { at: () => ['#act', bookOnScreen()], stale: () => mode !== 'pick' || bookOpen() });
+  }
+  if (mode === 'pick' && bookOpen()) T.tip('benchBook', { at: () => [bookEl.querySelector('.pat .chip'), bookEl.querySelector('.tabs')], stale: () => !bookOpen() });
+  if (mode === 'intro' || mode === 'live') T.tip('benchStage', { at: '#act', stale: () => !crafting() });
+  if (mode === 'done') T.tip('benchDone', { at: '#card', stale: () => mode !== 'done' });
+}
+// the timing game waits while a tip about it is on screen
+const tipPause = () => tutorial.current === 'benchStage' && (mode === 'intro' || mode === 'live');
+addEventListener('tutorial:on', () => { if (window.__ready) syncUI(); });
 let verdictT = 0;
 function showVerdict(res) {
   const v = $('verdict'), col = ['#a8221a', '#a8621a', '#1e5a3e', '#1e5a3e'][res.p];
@@ -1060,7 +1079,7 @@ $('act').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAud
 // ---------- input ----------
 // shared in-game menu (top-left button + Esc); the camera never follows the mouse
 const menu = installMenu({ scene: 'bench', beforeLeave: () => save(game.s), getState: () => game.s });
-const menuOpen = () => (menu && menu.isOpen) || bookOpen();
+const menuOpen = () => (menu && menu.isOpen) || bookOpen() || tipPause();
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function bookAt(e) { mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); return !!ray.intersectObjects(bookParts, false)[0]; }
 renderer.domElement.addEventListener('pointermove', (e) => { if (mode !== 'pick') { book3d.hover = false; renderer.domElement.style.cursor = mode === 'live' ? 'crosshair' : 'default'; return; } book3d.hover = bookAt(e); renderer.domElement.style.cursor = book3d.hover ? 'pointer' : 'default'; });
@@ -1072,6 +1091,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 addEventListener('keydown', (e) => {
   if (e.code !== 'Space' && e.code !== 'Enter') return;
+  if (tipPause() && !(menu && menu.isOpen)) { e.preventDefault(); tutorial.dismiss(); return; } // Space closes the tip, then the next Space strikes
   if (menuOpen() || (e.target && e.target.closest && e.target.closest('button, a'))) return;
   e.preventDefault(); initAudio();
   if (mode === 'live') onStrike(game.strike());
