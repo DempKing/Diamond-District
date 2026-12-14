@@ -4,6 +4,7 @@
 //   installMenu({ scene: 'counter', onRestartDay: () => ..., beforeLeave: () => save(G) });
 // Opens with the ☰ button (top-left) or Esc. Scenes can also call menu.open() / menu.close().
 import { load, save, reset, slotInfo, activeSlot, dayName } from './state.js';
+import { sfx, soundControls, SOUND_CSS } from './audio.js';
 
 const SCENES = {
   counter: { label: 'Shop counter', href: 'index.html', icon: '🛎️' },
@@ -37,7 +38,8 @@ const CSS = `
 .ddm-foot{margin:12px 0 0 34px;font:400 16px 'Patrick Hand',cursive;color:#6a5a4e}
 .ddm-confirm{margin-left:34px}
 .ddm-confirm p{font:400 20px 'Patrick Hand',cursive;margin:0 0 12px}
-`;
+.ddm-card .dd-sound{margin:10px 0 0 34px}
+` + SOUND_CSS;
 
 export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay = null, beforeLeave = null, extra = [] } = {}) {
   if (!document.getElementById('ddm-style')) {
@@ -56,7 +58,7 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
 
   const leave = (href) => { try { beforeLeave?.(); } catch (e) { console.warn(e); } location.href = href; };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const item = (icon, label, fn, cls = '') => { const b = el('button', cls); b.append(el('span', '', icon), el('span', '', label)); b.onclick = fn; return b; };
+  const item = (icon, label, fn, cls = '') => { const b = el('button', cls); b.append(el('span', '', icon), el('span', '', label)); b.onclick = () => { sfx('click'); fn(); }; return b; };
 
   function confirmView(text, yesLabel, yes) {
     body.replaceChildren();
@@ -83,12 +85,13 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
     list.append(item('✦', 'New game', () => leave('menu.html?new=1')));
     list.append(item('🏠', 'Save & quit to main menu', () => { try { beforeLeave?.(); } catch {} save(load()); location.href = 'menu.html'; }));
     body.append(list);
+    body.append(soundControls());
     body.append(el('div', 'ddm-foot', info ? `Saved automatically · slot ${info.slot}` : 'Saved automatically'));
     setTimeout(() => list.querySelector('button')?.focus(), 0);
   }
 
-  function open() { mainView(); veil.classList.add('on'); }
-  function close() { veil.classList.remove('on'); btn.focus?.(); }
+  function open() { mainView(); veil.classList.add('on'); sfx('open'); }
+  function close() { if (veil.classList.contains('on')) sfx('close'); veil.classList.remove('on'); btn.focus?.(); }
   btn.onclick = open;
   veil.addEventListener('pointerdown', (e) => { if (e.target === veil) close(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); veil.classList.contains('on') ? close() : open(); } });

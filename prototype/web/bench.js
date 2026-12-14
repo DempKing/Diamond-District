@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BenchGame, PTS, appraise, CHIP_MULT, BENCH_HOURS, GROUPS, designStones } from './bench-logic.js';
 import { load, save, reset as resetSave, METALS, GEMS, SETTINGS, stoneValue } from './shared/state.js';
 import { installMenu } from './shared/menu.js';
+import { music, sfx as play, preload, getPrefs } from './shared/audio.js';
+music('workshop'); preload(['masterwork', 'good', 'botch', 'stamp', 'buy', 'click']);
 
 // Diamond District: the workbench. Close-up on the bench pin; each crafting stage brings its tool in.
 // Rules live in bench-logic.js; this file is rendering, animation and input only.
@@ -500,9 +502,10 @@ function noise(dur, f, q, gain) {
   if (!audio) return; const n = audio.sampleRate * dur, b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
   const s = audio.createBufferSource(); s.buffer = b; const bp = audio.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-  const gn = audio.createGain(); gn.gain.value = gain; s.connect(bp).connect(gn).connect(audio.destination); s.start();
+  const gn = audio.createGain(); gn.gain.value = gain * fxVol(); s.connect(bp).connect(gn).connect(audio.destination); s.start();
 }
-function tone(f, dur, gain) { if (!audio) return; const o = audio.createOscillator(), gn = audio.createGain(); o.frequency.value = f; gn.gain.setValueAtTime(gain, audio.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + dur); o.connect(gn).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur); }
+function fxVol() { const p = getPrefs(); return p.muted ? 0 : p.sfx; }
+function tone(f, dur, gain) { if (!audio) return; gain *= fxVol(); if (!gain) return; const o = audio.createOscillator(), gn = audio.createGain(); o.frequency.value = f; gn.gain.setValueAtTime(gain, audio.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + dur); o.connect(gn).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur); }
 const sfx = { ping: () => { tone(2600, 0.35, 0.12); tone(3900, 0.2, 0.05); noise(0.05, 3000, 1, 0.3); }, crack: () => { noise(0.18, 2200, 0.8, 0.9); tone(180, 0.12, 0.2); }, click: () => noise(0.03, 4000, 2, 0.25), hiss: () => noise(0.5, 1200, 0.6, 0.15) };
 
 // ---------- the timing gauge: a paper strip in a brass frame, propped at the front of the bench ----------
@@ -916,6 +919,8 @@ function showEnd() {
   mode = 'done'; modeT = 0; gauge.visible = false; frameCam('done');
   poseTo(isPlate() ? Q(0.35, 0, 0) : Q(0.25, 0, 0), isPlate() ? outerR() + 0.02 : outerR() + 0.02);
   syncUI(); renderCard();
+  const f = R().final;
+  play(f.grade === 'Masterwork' ? 'masterwork' : f.grade === 'Rough' || f.chipped ? 'botch' : 'good', { duck: f.grade === 'Masterwork' });
 }
 function nextPiece() {
   game.next(); mode = 'pick'; buildPiece(null); work.visible = false; $('card').style.display = 'none';
@@ -959,9 +964,9 @@ function renderCard() {
     <div class="math">${math}</div>
     <div class="btns"><button class="go" id="caseBtn" type="button">Put in display case</button><button class="back" id="backBtn" type="button">Back to counter</button></div>`;
   card.style.display = 'flex';
-  $('caseBtn').onclick = (e) => { e.stopPropagation(); nextPiece(); };
-  $('backBtn').onclick = (e) => { e.stopPropagation(); location.href = 'index.html'; };
-  setTimeout(() => $('stamp') && $('stamp').classList.remove('pre'), 250);
+  $('caseBtn').onclick = (e) => { e.stopPropagation(); play('buy'); nextPiece(); };
+  $('backBtn').onclick = (e) => { e.stopPropagation(); play('click'); setTimeout(() => { location.href = 'index.html'; }, 120); };
+  setTimeout(() => { if ($('stamp')) { $('stamp').classList.remove('pre'); play('stamp'); } }, 250);
 }
 $('act').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAudio(); if (mode === 'live') onStrike(game.strike()); else if (mode === 'pick' && picked) startPiece(picked); };
 

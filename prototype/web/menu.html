@@ -70,10 +70,15 @@
 </main>
 <script type="module">
 import { SLOTS, slotInfo, activeSlot, setActiveSlot, latestSlot, startNewGame, deleteSlot, dayName } from './shared/state.js';
+import { music, sfx, preload, soundControls, SOUND_CSS, TRACK_NAMES } from './shared/audio.js';
+document.head.append(Object.assign(document.createElement('style'), { textContent: SOUND_CSS + `
+.jb{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.jb button{padding:6px 9px!important;font-size:13px!important}
+.jb-h{font:400 20px 'Patrick Hand',cursive;margin:14px 0 2px}.dd-sound{margin:4px 0 6px}` }));
+music('night'); preload();
 
 const view = document.getElementById('view');
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter((k) => k != null)); return e; };
-const btn = (icon, label, fn, cls = '', hint) => h('button', { class: cls, onclick: fn }, h('span', {}, icon), h('span', {}, label), hint ? h('span', { class: 'hint' }, hint) : null);
+const btn = (icon, label, fn, cls = '', hint) => h('button', { class: cls, onclick: () => { sfx('click'); fn(); } }, h('span', {}, icon), h('span', {}, label), hint ? h('span', { class: 'hint' }, hint) : null);
 const money = (n) => '$' + Math.round(n).toLocaleString();
 const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 const play = (n) => { setActiveSlot(n); location.href = 'index.html'; };
@@ -89,6 +94,7 @@ function home() {
       btn('✦', 'New game', () => newGame(), info ? '' : 'primary'),
       any ? btn('📂', 'Saved games', () => slots()) : null,
       btn('📖', 'How to play', () => how()),
+      btn('🎵', 'Sound & music', () => sound()),
     ),
   );
   view.querySelector('button')?.focus();
@@ -141,6 +147,16 @@ function how() {
       h('p', {}, h('b', {}, 'AFTERNOON: '), 'Sell from the display case and take commissions. Pay the rent. Grow the shop.'),
       h('p', {}, h('b', {}, 'ESC '), 'opens the menu anywhere.')),
     h('div', { class: 'list' }, btn('↩', 'Back', home)));
+}
+
+function sound() {
+  const tracks = h('div', { class: 'jb' }); for (const [k, label] of Object.entries(TRACK_NAMES)) tracks.append(btn('♪', label.replace(/ \(.*/, ''), () => music(k, { fade: 0.8 }), 'small', label.match(/\((.*)\)/)?.[1]));
+  const fx = h('div', { class: 'jb' });
+  for (const [k, label] of Object.entries({ deal: 'Deal chime', cash: 'Cash register', door: 'Shop bell', caught: 'Caught a lie', haggle: 'Haggle', walk: 'They walked', coins: 'Coins', masterwork: 'Masterwork', good: 'Good piece', botch: 'Botched', commission: 'Commission', dayend: 'Closing time', newday: 'New morning', stamp: 'Stamp' }))
+    fx.append(h('button', { class: 'small', onclick: () => sfx(k, { duck: k === 'dayend' || k === 'newday' || k === 'masterwork' }) }, h('span', {}, '🔔'), h('span', {}, label)));
+  view.replaceChildren(h('h2', {}, 'Sound & music'), h('div', { class: 'sub' }, 'Volumes apply to every save.'), soundControls(),
+    h('div', { class: 'jb-h' }, 'Jukebox'), tracks, h('div', { class: 'jb-h' }, 'Effects'), fx,
+    h('div', { class: 'list', style: 'margin-top:12px' }, btn('↩', 'Back', () => { music('night'); home(); })));
 }
 
 if (new URLSearchParams(location.search).has('new')) newGame(); else home();

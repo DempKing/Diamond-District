@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { installMenu } from './shared/menu.js';
+import { music, sfx, preload } from './shared/audio.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone } from './shared/state.js';
 import { CHARS, CATCH, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
   pieceScore, maxPay, respond, visitorsFor, catalogueFor } from './counter-data.js';
@@ -411,7 +412,7 @@ function drawCrt() {
   redraw(crtTex, (g, w, h) => {
     g.fillStyle = '#0b2418'; g.fillRect(0, 0, w, h);
     g.shadowColor = '#7cf0a8'; g.shadowBlur = 6; g.fillStyle = '#7cf0a8'; g.font = 'bold 21px "Courier New", monospace';
-    const open = C && (C.phase === 'morning' || C.phase === 'midday');
+    const open = C && C.phase !== 'evening';
     const pr = (k) => { const p = G.prices[k], q = G.prevPrices?.[k]; return '$' + p.toFixed(2) + (q ? (p > q ? ' +' : p < q ? ' -' : '') : ''); };
     ['SUPPLY NET  ' + dayName(G.day).slice(0, 3).toUpperCase(), '14K  ' + pr('gold14y') + '/g', '18K  ' + pr('gold18y') + '/g', '925  ' + pr('silver925') + '/g', open ? '> CLICK TO ORDER_' : '> CLOSED TILL 9AM']
       .forEach((t, k) => g.fillText(t, 14, 34 + k * 44));
@@ -435,7 +436,8 @@ rent.rotation.y = Math.PI / 2; rent.rotation.z = 0.06;
 const tools = {};
 function tool(key, group, tagOffsetY = 0.12) { group.userData.tool = key; group.traverse((o) => { if (o.isMesh) o.userData.tool = key; }); tools[key] = { group, tagY: tagOffsetY }; if (!group.parent) scene.add(group); return group; }
 // scale
-const scaleG = new THREE.Group(); scaleG.position.set(-1.0, 0.9, 0.1); scaleG.rotation.y = 0.25;
+// the tools stand in a row along the back of the bench, in front of the window, well apart
+const scaleG = new THREE.Group(); scaleG.position.set(-0.86, 0.9, -0.4); scaleG.rotation.y = 0.2;
 const scaleModel = prop('scale', 0, 0, 0, scaleG);
 const scaleTex = canvasTex(200, 64, () => {});
 const scaleScreen = screenOn(scaleModel, 'screen', scaleTex);
@@ -450,11 +452,11 @@ function drawScale() {
 
 tool('scale', scaleG, 0.16);
 // acid kit
-const acidG = new THREE.Group(); acidG.position.set(-0.78, 0.9, -0.28); acidG.rotation.y = 0.15;
+const acidG = new THREE.Group(); acidG.position.set(-0.3, 0.9, -0.48); acidG.rotation.y = 0.08;
 prop('acid_kit', 0, 0, 0, acidG);
 tool('acid', acidG, 0.25);
 // loupe (hand magnifier, lying on the mat: model base sits on the mat surface y 0.908)
-const loupeG = new THREE.Group(); loupeG.position.set(-0.55, 0.915, 0.32); loupeG.rotation.set(0, 0.6, 0);
+const loupeG = new THREE.Group(); loupeG.position.set(0.44, 0.915, -0.4); loupeG.rotation.set(0, -0.5, 0);
 const lensObj = named(prop('loupe', 0, -0.007, 0, loupeG), 'lens');
 tool('loupe', loupeG, 0.1);
 // hot sheet clipboard on the back wall (group origin = board centre; model origin = its bottom edge)
@@ -466,7 +468,7 @@ tool('hot', hotG, 0.24);
 
 // ---------- appraisal notepad on a stand ----------
 const noteTex = canvasTex(512, 640, () => {});
-const noteG = new THREE.Group(); put(noteG, 0.97, 0.9, 0.27); noteG.rotation.set(0, -0.3, 0); noteG.scale.setScalar(0.88);
+const noteG = new THREE.Group(); put(noteG, 0.74, 0.9, 0.62); noteG.rotation.set(0, -0.58, 0); noteG.scale.setScalar(0.9);
 const note = screenOn(prop('notepad', 0, 0, 0, noteG), 'paper', noteTex, true);
 const PH = '"Patrick Hand", cursive';
 function fitFont(g, text, maxW, size) { let s = size; g.font = s + 'px ' + PH; while (s > 20 && g.measureText(text).width > maxW) { s -= 2; g.font = s + 'px ' + PH; } }
@@ -637,7 +639,7 @@ function buildPiece(v) {
 }
 
 // ---------- display case on the counter (state.pieces with status 'case') ----------
-const caseG = new THREE.Group(); put(caseG, 0, 0.9, -0.47);
+const caseG = new THREE.Group(); put(caseG, 0, WIN.y0 + 0.015, WALL_Z + 0.12); caseG.scale.setScalar(1.35); // on the window sill, between you and the customer
 put(box(1.14, 0.035, 0.23, M.trim, 0.008), 0, 0.0175, 0, caseG);
 put(box(1.08, 0.006, 0.2, new THREE.MeshStandardMaterial({ color: 0x23304e, roughness: 1 }), 0.002), 0, 0.038, 0, caseG);
 const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.1, envMapIntensity: 2.2, depthWrite: false, clearcoat: 1 });
@@ -685,7 +687,7 @@ put(cyl(0.022, 0.022, 0.03, M.brass, 20), -0.21, 1.02, 0.055, doorG).rotation.x 
 const signTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#160f0c'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#7a2e1e'; g.font = '900 40px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('WORKSHOP', w / 2, 62); g.fillStyle = '#22181a'; g.font = '30px ' + PH; g.fillText('the bench →', w / 2, 102); });
 put(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 })), 0, 1.62, 0.045, doorG);
 
-tool('crt', crt, 0.56); tool('case', caseG, 0.2); tool('book', bookG, 0.07); tool('door', doorG, 1.9);
+tool('crt', crt, 0.56); tool('case', caseG, -0.005); tool('book', bookG, 0.07); tool('door', doorG, 1.9);
 
 // ---------- lights ----------
 scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2a1a10, 0.45));
@@ -705,7 +707,9 @@ const tweens = new Set();
 let skipAnim = false, animating = false, lensMode = false, animPhase = ''; // animPhase: for tests and debugging
 const easeIO = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const lerp = (a, b, k) => a + (b - a) * k;
+const ANIM_SPEED = 0.5; // tool animations run at half their authored length so checks feel snappy
 function tween(dur, fn, ease = easeIO) {
+  dur *= ANIM_SPEED;
   return new Promise((res) => { if (skipAnim) { fn(1); return res(); } tweens.add({ t: 0, dur, fn, ease, res }); });
 }
 const pause = (s) => tween(s, () => {});
@@ -724,8 +728,8 @@ function camTo(pose, dur = 0.7) {
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const POSE = {
-  scale: { pos: V(-0.5, 1.33, 0.82), look: V(-0.98, 0.93, 0.08) },
-  acid: { pos: V(-0.42, 1.3, 0.52), look: V(-0.78, 0.96, -0.3) },
+  scale: { pos: scaleG.position.clone().add(V(0.42, 0.43, 0.78)), look: scaleG.position.clone().add(V(0.02, 0.03, -0.02)) },
+  acid: { pos: acidG.position.clone().add(V(0.3, 0.4, 0.8)), look: acidG.position.clone().add(V(0, 0.06, -0.02)) },
   mat: { pos: V(0, 1.3, 0.62), look: V(0, 0.92, 0.0) },
   loupe: { pos: V(0, 1.24, 0.5), look: V(0, 0.93, 0.02) },
 };
@@ -1016,26 +1020,28 @@ function lensNoteFor(o, f) {
 let lensClose = null;
 async function animLoupe(v, o, f) {
   homeOf(loupeG); piece.userData.anim = true;
-  camTo(POSE.loupe, 0.8);
-  const at = inFront(POSE.loupe, 0.13, 0, -0.005);
-  await moveObj(loupeG, at, facing(POSE.loupe, at, V(0, 1, 0)), 0.8, 0.08);
   addLensDetails(piece, o);
   piece.updateMatrixWorld(true);
   let focus = null; piece.traverse((m) => { if (!focus && m.isMesh && m.visible && m.material?.userData?.gem) focus = m; });
   const box = new THREE.Box3(); (focus ? [focus] : piece.children).forEach((o) => box.expandByObject(o, true));
   box.getCenter(lens.target); const size = box.getSize(new THREE.Vector3());
-  lens.dist = THREE.MathUtils.clamp(Math.max(size.x, size.y, size.z) * (focus ? 1.5 : 0.8) / Math.tan(THREE.MathUtils.degToRad(13)) / 2, 0.06, 0.5);
-  lens.yaw = 0; lens.pitch = 0.6; lens.on = true; lensMode = true; document.body.classList.add('lensing');
+  const dist = THREE.MathUtils.clamp(Math.max(size.x, size.y, size.z) * (focus ? 1.5 : 0.8) / Math.tan(THREE.MathUtils.degToRad(13)) / 2, 0.06, 0.5);
+  // start the lens camera roughly where the player's eye is, so the item stays in view and the lens just zooms in on it
+  const eye = BASE.pos.clone().sub(lens.target), far = Math.min(eye.length(), dist * 6);
+  lens.yaw = Math.atan2(eye.x, eye.z); lens.pitch = THREE.MathUtils.clamp(Math.asin(eye.y / eye.length()), 0.12, 1.35); lens.dist = far;
+  const yaw0 = lens.yaw, pitch0 = lens.pitch;
+  lens.on = true; lensMode = true; lens.open = 0; loupeG.visible = false; document.body.classList.add('lensing');
   const n = lensNoteFor(o, f); $('lensnote').innerHTML = `<b>${n.title}</b><span>${n.body}</span><i>drag to turn · click to lower</i>`; $('lensnote').classList.toggle('red', !!n.red);
-  await tween(0.35, (k) => { lens.open = k; });
+  camTo(POSE.loupe, 0.7);
+  await tween(0.7, (k) => { lens.open = Math.min(1, k * 2.5); lens.dist = lerp(far, dist, k); lens.yaw = lerp(yaw0, 0, k); lens.pitch = lerp(pitch0, 0.6, k); });
   $('lensnote').classList.add('on'); animPhase = 'lens';
   skipAnim = false;
   await new Promise((res) => { lensClose = res; });
   $('lensnote').classList.remove('on');
-  await tween(0.25, (k) => { lens.open = 1 - k; });
+  camTo(BASE, 0.5);
+  await tween(0.4, (k) => { lens.open = 1 - k; });
   lens.on = false; lensMode = false; document.body.classList.remove('lensing');
-  piece.rotation.set(0, 0, 0);
-  camTo(BASE, 0.7); await goHome(loupeG, 0.7, 0.06);
+  piece.rotation.set(0, 0, 0); loupeG.visible = true;
   piece.userData.anim = false;
 }
 function renderLens() {
@@ -1043,7 +1049,7 @@ function renderLens() {
   const d = lens.dist, cp = Math.cos(lens.pitch);
   closeCam.position.set(lens.target.x + Math.sin(lens.yaw) * cp * d, lens.target.y + Math.sin(lens.pitch) * d, lens.target.z + Math.cos(lens.yaw) * cp * d);
   closeCam.lookAt(lens.target);
-  loupeG.visible = false; renderer.setRenderTarget(lensRT); renderer.render(scene, closeCam); renderer.setRenderTarget(null); loupeG.visible = true;
+  const lv = loupeG.visible; loupeG.visible = false; renderer.setRenderTarget(lensRT); renderer.render(scene, closeCam); renderer.setRenderTarget(null); loupeG.visible = lv;
   lensMat.uniforms.uOpen.value = lens.open; lensMat.uniforms.uAspect.value = innerWidth / innerHeight;
 }
 // drag to turn the piece under the loupe; a click without a drag lowers it
@@ -1078,7 +1084,7 @@ const late = () => !C || C.t + 10 > (PHASE_END[C.phase] ?? 0);
 function usable(k) {
   if (termOpen || busy || !C) return false;
   if (APPRAISE.has(k)) { const v = cur(); return !!(v && v.offer && !C.used[k] && !late()); }
-  if (k === 'crt') return C.phase === 'morning' || C.phase === 'midday';
+  if (k === 'crt') return C.phase !== 'evening';
   return C.phase !== 'evening' || k !== 'case';
 }
 const fmt = (s, v) => s.replace('{ask}', money(C.offer)).replace('{budget}', money(v?.budget || 0)).replace('{spot}', v?.offer?.kind === 'metal' ? '$' + (G.prices[v.offer.claim.metal] ?? 0).toFixed(2) : '');
@@ -1139,6 +1145,7 @@ function enterVisitor(log) {
   const v = cur();
   C.used = {}; C.haggles = 0; C.sub = null; C.pickId = null; C.quote = 0; C.counterPrice = 0; C.log = log || '';
   if (!v) { C.line = ''; return; }
+  sfx('door', { delay: 0.25 });
   if (v.offer) {
     C.offer = v.type === 'dealer' ? round5(v.askF * offerValue(v.offer, 'claim', G.prices)) : v.ask;
     C.line = fmt(v.say, v);
@@ -1166,7 +1173,7 @@ async function next(log, delay = 0) {
     C.phase = 'midday'; C.t = Math.min(C.t, end);
     C.log = log + (cut ? ' It’s noon; the other dealers will try tomorrow.' : ' That was the last dealer.') + ' Design and craft now, then open the shop.';
     C.line = '';
-  } else if (done) { C.phase = 'evening'; C.t = H(18); C.log = log + (cut ? ' It’s 6:00. The rest of the line goes home.' : ' That’s everyone today.'); closeDay(); }
+  } else if (done) { sfx('dayend', { duck: true }); C.phase = 'evening'; C.t = H(18); C.log = log + (cut ? ' It’s 6:00. The rest of the line goes home.' : ' That’s everyone today.'); closeDay(); }
   else enterVisitor(log);
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; busy = false; sync();
 }
@@ -1175,6 +1182,7 @@ async function openShop() {
   if (termOpen) closeTerminal();
   const pickups = openCommissions().map((c) => { const p = commissionMatch(c); return p && { type: 'pickup', who: c.courier ? 'mei' : c.clientId, commissionId: c.id, pieceId: p.id }; }).filter(Boolean);
   fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
+  sfx('door');
   Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon')], qi: 0 });
   enterVisitor('The shop is open. Buyers browse the case, some want something made.');
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
@@ -1188,14 +1196,15 @@ const CONFESS = {
 async function useTool(k) {
   const v = cur(); if (!v?.offer || C.used[k] || late() || busy || termOpen) return;
   const o = v.offer, f = fact(o, k);
+  sfx('click');
   await animate(() => TOOL_ANIM[k](v, o, f));
   if (cur() !== v) return;
   C.used = { ...C.used, [k]: true }; C.t += 10;
   C.log = (k === 'id' ? 'ID' : LABEL[k]) + ': ' + f + '.';
   if (o.lie && !v.exposed && CATCH[o.lie].includes(k)) {
-    v.exposed = true; C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55));
+    sfx('caught'); v.exposed = true; C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55));
     C.line = fmt(CONFESS[o.lie], v); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
-  } else if (k === 'hot' && o.hot) { C.line = 'Whatever, man. ' + money(C.offer) + '. Last chance.'; react('nervous'); }
+  } else if (k === 'hot' && o.hot) { sfx('caught'); C.line = 'Whatever, man. ' + money(C.offer) + '. Last chance.'; react('nervous'); }
   else if (k === 'id' && o.hot) { C.line = 'It’s… my cousin’s. Look, do you want it or not?'; react('annoyed'); }
   else react(CHARS[v.who].expr);
   sync();
@@ -1221,19 +1230,20 @@ function addToStock(v, paid) {
 function buy() {
   const v = cur(); if (!v?.offer || busy) return;
   if (G.cash < C.offer) { C.log = 'Not enough cash for that.'; return sync(); }
-  G.cash -= C.offer; addToStock(v, C.offer); react('happy');
+  G.cash -= C.offer; addToStock(v, C.offer); react('happy'); sfx('buy'); sfx('coins', { delay: 0.12 });
   const where = v.offer.kind === 'piece' ? 'Into the display case.' : v.offer.kind === 'stone' ? 'Into the stone box.' : 'Into the safe.';
   return next('Bought ' + shortLabel(v.offer) + ' for ' + money(C.offer) + '. ' + where, 500);
 }
 function haggle() {
   const v = cur(); if (!v?.offer || busy) return;
   const left = (v.patience ?? (v.who === 'hood' || v.who === 'jayden' ? 1 : 2)) - C.haggles;
-  if (left <= 0) { G.rep -= 1; react('annoyed'); return next('They had enough and walked out. Rep −1.', 600); }
-  const o = round5(C.offer * 0.85); C.offer = o; C.haggles += 1; react(left === 1 ? 'annoyed' : 'nervous');
+  if (left <= 0) { G.rep -= 1; react('annoyed'); sfx('walk'); return next('They had enough and walked out. Rep −1.', 600); }
+  const o = round5(C.offer * 0.85); C.offer = o; C.haggles += 1; sfx('haggle'); react(left === 1 ? 'annoyed' : 'nervous');
   C.line = left === 1 ? 'Fine. ' + money(o) + '. Last offer.' : 'Hmm… OK. ' + money(o) + '.'; C.log = 'You talked them down to ' + money(o) + '.'; sync();
 }
 function pass() {
   const v = cur(); if (!v || busy) return;
+  sfx('page');
   if (v.offer?.hot && C.used.hot) { G.rep += 2; react('annoyed'); return next('You turned it down and called it in. The detective owes you one. Rep +2.', 500); }
   if (v.type === 'commission') { react('annoyed'); return next('You declined ' + CHARS[v.who].name + '’s commission.', 500); }
   if (v.type === 'pickup') return next(CHARS[v.who].name + ' will come back when it’s ready.', 300);
@@ -1245,6 +1255,7 @@ function pass() {
 const quotes = (p) => QUOTES.map((f) => round5(p.value * f));
 function sellPiece(p, price, v, note) {
   p.status = 'sold'; p.soldFor = price; p.soldDay = G.day; G.cash += price;
+  sfx('deal'); sfx('cash', { delay: 0.35 });
   C.today.sales.push({ label: p.name + ' to ' + CHARS[v.who].name, amount: price });
   return next(note, 1100);
 }
@@ -1254,20 +1265,20 @@ function quote(i) {
   C.quote = q;
   if (r.r === 'delighted') { C.line = 'Deal! Wrap it up, please!'; react('happy'); G.rep += 1; return sellPiece(p, q, v, 'Sold for ' + money(q) + '. They looked thrilled; you might have asked more. Rep +1.'); }
   if (r.r === 'accept') { C.line = 'Alright. Deal.'; react('happy'); return sellPiece(p, q, v, 'Sold the ' + p.name.toLowerCase() + ' for ' + money(q) + '.'); }
-  if (r.r === 'counter') { C.sub = 'counter'; C.counterPrice = r.price; C.line = 'Hmm. ' + money(q) + '? Would you do ' + money(r.price) + '?'; react('nervous'); C.log = 'They want to haggle.'; return sync(); }
-  C.line = money(q) + '?! That’s way too much.'; react('annoyed'); return next(CHARS[v.who].name + ' walked out at ' + money(q) + '.', 1100);
+  if (r.r === 'counter') { sfx('counter'); C.sub = 'counter'; C.counterPrice = r.price; C.line = 'Hmm. ' + money(q) + '? Would you do ' + money(r.price) + '?'; react('nervous'); C.log = 'They want to haggle.'; return sync(); }
+  C.line = money(q) + '?! That’s way too much.'; react('annoyed'); sfx('walk'); return next(CHARS[v.who].name + ' walked out at ' + money(q) + '.', 1100);
 }
 function acceptCounter() { const v = cur(), p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || C.sub !== 'counter') return; C.line = 'Thank you!'; react('happy'); return sellPiece(p, C.counterPrice, v, 'Sold for ' + money(C.counterPrice) + ' after a haggle.'); }
 function holdFirm() {
   const v = cur(), p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || C.sub !== 'counter') return;
   if (C.quote <= maxPay(v, pieceInfo(p), G.rep) * 1.1) { C.line = 'Ugh. Fine, ' + money(C.quote) + '.'; react('annoyed'); return sellPiece(p, C.quote, v, 'They caved: sold for ' + money(C.quote) + '.'); }
-  C.line = 'Then no. Good day.'; react('annoyed'); return next(CHARS[v.who].name + ' wouldn’t go that high and left.', 1100);
+  C.line = 'Then no. Good day.'; react('annoyed'); sfx('walk'); return next(CHARS[v.who].name + ' wouldn’t go that high and left.', 1100);
 }
 function acceptCommission() {
   const v = cur(); if (v?.type !== 'commission' || busy) return;
   const deposit = round5(v.budget * 0.2);
   const c = { id: uid('c'), client: CHARS[v.who].name, clientId: v.who, brief: fmt(v.say, v), budget: v.budget, likes: v.likes || [], due: G.day + v.dueIn, type: v.ctype, stone: v.stone || null, metal: v.metal || null, deposit, status: 'open', taken: G.day, courier: !!v.courier };
-  G.commissions.push(c); G.cash += deposit; G.rep += 1;
+  G.commissions.push(c); G.cash += deposit; G.rep += 1; sfx('commission'); sfx('coins', { delay: 0.3 });
   C.today.sales.push({ label: 'Deposit: ' + c.client + '’s ' + c.type, amount: deposit });
   C.line = 'Wonderful! Here’s a deposit.'; react('happy');
   return next('Commission taken: ' + c.type + (c.stone ? ' with ' + c.stone : '') + ' for ' + c.client + ', due ' + dayName(c.due) + '. Deposit ' + money(deposit) + '.', 1000);
@@ -1276,7 +1287,7 @@ function handOver() {
   const v = cur(); if (v?.type !== 'pickup' || busy) return;
   const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId), pay = pickupPay(c, p), bal = pay - c.deposit;
   p.status = 'sold'; p.soldFor = pay; p.soldDay = G.day; p.commissionId = c.id; c.status = 'delivered'; c.pieceId = p.id; c.deliveredDay = G.day;
-  G.cash += bal; const happy = pay === c.budget; G.rep += happy ? 3 : 0;
+  G.cash += bal; const happy = pay === c.budget; G.rep += happy ? 3 : 0; sfx(happy ? 'deal' : 'buy'); sfx('cash', { delay: 0.35 });
   C.today.sales.push({ label: c.client + '’s ' + c.type + ' (balance)', amount: bal });
   C.line = happy ? 'It’s perfect. Thank you!' : 'Hm. It’s… smaller than I pictured.'; react(happy ? 'happy' : 'annoyed');
   return next('Delivered ' + c.client + '’s ' + c.type + '. Collected ' + money(bal) + (happy ? '. Rep +3.' : '. They paid less: the piece fell short of the brief.'), 1100);
@@ -1321,7 +1332,7 @@ function ledgerHTML() {
 }
 async function nextDay() {
   if (C.phase !== 'evening') return;
-  G.day += 1; driftPrices(G); startDay();
+  sfx('newday', { duck: true }); G.day += 1; driftPrices(G); startDay();
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }
 /** Menu "End the day": the rest of today's visitors go home and the ledger opens; on the ledger it starts the next day. */
@@ -1330,7 +1341,7 @@ async function endDayOrNext() {
   if (termOpen) await closeTerminal();
   if (C.phase === 'evening') return nextDay();
   fadeTo = 0; await new Promise((r) => setTimeout(r, 300));
-  C.phase = 'evening'; C.t = Math.max(C.t, H(18)); C.log = 'You closed up early.'; closeDay();
+  sfx('dayend', { duck: true }); C.phase = 'evening'; C.t = Math.max(C.t, H(18)); C.log = 'You closed up early.'; closeDay();
   await paintCustomer(null); buildPiece(null); refreshCase(); fadeTo = 1; sync();
 }
 async function restartDay() {
@@ -1351,10 +1362,10 @@ function computeCrtView() {
 }
 async function openTerminal() {
   if (!usable('crt')) return;
-  termOpen = true; camMoving = true; C.termMsg = 'READY. PRICES ARE TODAY’S SPOT. ALL STOCK CERTIFIED.'; sync();
+  sfx('key'); termOpen = true; camMoving = true; C.termMsg = 'READY. PRICES ARE TODAY’S SPOT. ALL STOCK CERTIFIED.'; sync();
   crtView ??= computeCrtView(); await camTo(crtView, 0.9); camMoving = false; sync();
 }
-async function closeTerminal() { if (!termOpen) return; termOpen = false; camMoving = true; $('term').classList.remove('on'); sync(); await camTo(BASE, 0.8); camMoving = false; sync(); }
+async function closeTerminal() { if (!termOpen) return; sfx('key'); termOpen = false; camMoving = true; $('term').classList.remove('on'); sync(); await camTo(BASE, 0.8); camMoving = false; sync(); }
 const fmtP = (p) => '$' + (p < 10 ? p.toFixed(2) : p.toFixed(2));
 function termHTML() {
   const pad = (s, n) => String(s).padEnd(n).slice(0, n), padL = (s, n) => String(s).padStart(n).slice(-n);
@@ -1377,14 +1388,14 @@ function orderTime() { if (C.phase === 'morning') C.t = Math.min(C.t + 5, PHASE_
 function buyMetal(k, g) {
   const cost = Math.round(g * G.prices[k]);
   if (G.cash < cost) { C.termMsg = 'ORDER REJECTED: INSUFFICIENT FUNDS.'; return sync(); }
-  G.cash -= cost; G.metals[k] = Math.round(((G.metals[k] || 0) + g) * 10) / 10; orderTime();
+  G.cash -= cost; G.metals[k] = Math.round(((G.metals[k] || 0) + g) * 10) / 10; orderTime(); sfx('order'); sfx('coins', { delay: 0.15, vol: 0.6 });
   C.today.supplies.push({ label: g + ' g ' + METALS[k].name.toLowerCase(), cost, who: 'terminal' });
   C.termMsg = `ORDER OK: ${g} G ${METALS[k].name.toUpperCase()} · ${money(cost)} · COURIER DELIVERED.`; C.log = 'Ordered ' + g + ' g of ' + METALS[k].name.toLowerCase() + ' for ' + money(cost) + '.'; sync();
 }
 function buyStone(i) {
   const s = C.catalogue[i]; if (!s || s.sold) return;
   if (G.cash < s.price) { C.termMsg = 'ORDER REJECTED: INSUFFICIENT FUNDS.'; return sync(); }
-  G.cash -= s.price; s.sold = true; orderTime();
+  G.cash -= s.price; s.sold = true; orderTime(); sfx('order'); sfx('coins', { delay: 0.15, vol: 0.6 });
   const { cert, price, sold, ...st } = s;
   G.stones.push({ ...st, id: uid(st.melee ? 'm' : 's'), claimed: st.kind, claimedText: describeStone(st), checked: { cert }, cost: price, src: 'terminal', day: G.day, revealed: true });
   C.today.supplies.push({ label: describeStone(st), cost: price, who: 'terminal' });
@@ -1401,7 +1412,9 @@ function placeTerminal() { // lay the HTML terminal exactly over the CRT glass o
 }
 
 // ---------- sync ----------
+const PHASE_MUSIC = { morning: 'morning', midday: 'morning', afternoon: 'afternoon', evening: 'night' };
 function sync() {
+  if (C) music(PHASE_MUSIC[C.phase]);
   const v = cur(), has = !!v, mt = metalTotals(G), ph = C.phase;
   const PHN = { morning: 'Morning · buy supplies', midday: 'Midday · design & craft', afternoon: 'Afternoon · sell', evening: 'Evening · ledger' };
   $('hud').innerHTML = `<span class="shop">${esc(G.shopName || 'Corner Counter')}</span><span>${dayName(G.day)} · Day ${G.day}</span><span class="ph">${PHN[ph]}</span><span>Cash <b>${money(G.cash)}</b></span><span>Rep ${G.rep}</span>`
@@ -1445,13 +1458,13 @@ const ACT = {
   buy, haggle, pass, askid: () => useTool('id'), open: openShop, design: () => go('design.html'), bench: () => go('bench.html'), menu: () => go('menu.html'),
   q0: () => quote(0), q1: () => quote(1), q2: () => quote(2), q3: () => quote(3), acc: acceptCounter, hold: holdFirm, cacc: acceptCommission, hand: handOver, nextday: nextDay,
 };
-function go(url) { save_(); location.href = url; }
+function go(url) { save_(); sfx('click'); setTimeout(() => { location.href = url; }, 120); }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'metal') return buyMetal(b.dataset.k, +b.dataset.g);
   if (a === 'stone') return buyStone(+b.dataset.i);
-  if (a === 'tab') { termTab = b.dataset.t; return sync(); }
+  if (a === 'tab') { sfx('key'); termTab = b.dataset.t; return sync(); }
   if (a === 'exit') return closeTerminal();
   ACT[a]?.();
 });
@@ -1459,6 +1472,7 @@ addEventListener('keydown', (e) => {
   if (lensMode && e.key === 'Escape') { e.stopImmediatePropagation(); lensClose?.(); return; }
   if (animating && e.key === 'Escape') { e.stopImmediatePropagation(); skipAnim = true; return; }
   if (!termOpen) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); closeTerminal(); } if (e.key === '1') { termTab = 'bullion'; sync(); } if (e.key === '2') { termTab = 'stones'; sync(); } }, true);
+preload();
 installMenu({ scene: 'counter', onRestartDay: () => restartDay(), onNextDay: () => endDayOrNext(), beforeLeave: () => save(G) });
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 

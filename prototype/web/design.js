@@ -8,6 +8,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load, save, uid, METALS, GEMS, SETTINGS, PIECE_TYPES } from './shared/state.js';
 import { installMenu } from './shared/menu.js';
+import { music, sfx, preload } from './shared/audio.js';
+music('studio'); preload(['click', 'good', 'page']);
 import { PROFILES, FINISHES, CUTS, CHAINS, LENGTHS, settingsFor, slotsFor, normalize, defaultDesign, layout, planDesign, stoneLabel, stoneById, verified, believedKind, BANGLE } from './design-logic.js';
 
 // The workbench's craft rules, when available (bench-logic.js exports planCraft). Otherwise design-logic estimates.
@@ -1118,8 +1120,9 @@ function setDesign(patch, full = true) {
 }
 $('pad').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'), ld = e.target.closest('[data-load]');
-  if (ld) { const x = state.designs.find((q) => q.id === ld.dataset.load); if (x) { design = normalize(x); savedSnapshot = JSON.stringify(design); history.replaceState(null, '', '?design=' + x.id); update(); setTimeout(() => frameCamera(true), 0); } return; }
+  if (ld) { sfx('page'); const x = state.designs.find((q) => q.id === ld.dataset.load); if (x) { design = normalize(x); savedSnapshot = JSON.stringify(design); history.replaceState(null, '', '?design=' + x.id); update(); setTimeout(() => frameCamera(true), 0); } return; }
   if (!b || b.disabled) return;
+  sfx('click');
   const v = b.dataset.val, act = b.dataset.act;
   setDesign({ [act]: act === 'length' ? +v : v });
 });
@@ -1152,11 +1155,12 @@ function saveDesign() {
   savedSnapshot = JSON.stringify(design);
   history.replaceState(null, '', '?design=' + design.id);
   renderPad(); renderTicket();
+  sfx(p.ok ? 'good' : 'click');
   toast(p.ok ? 'Saved. Take it to the bench when you’re ready.' : 'Saved, but some materials are missing.');
   return design.id;
 }
 $('save').onclick = saveDesign;
-$('newd').onclick = () => { design = normalize(defaultDesign()); savedSnapshot = ''; history.replaceState(null, '', location.pathname); update(); setTimeout(() => frameCamera(true), 0); };
+$('newd').onclick = () => { sfx('page'); design = normalize(defaultDesign()); savedSnapshot = ''; history.replaceState(null, '', location.pathname); update(); setTimeout(() => frameCamera(true), 0); };
 
 // ---------- loop ----------
 const clk = new THREE.Clock();

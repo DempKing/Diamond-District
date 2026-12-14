@@ -1,0 +1,92 @@
+{
+ "tracks": {
+  "night": {
+   "loop": 109.7143,
+   "duration": 113.714
+  },
+  "morning": {
+   "loop": 58.1818,
+   "duration": 62.182
+  },
+  "afternoon": {
+   "loop": 55.6522,
+   "duration": 59.652
+  },
+  "workshop": {
+   "loop": 91.4286,
+   "duration": 95.429
+  },
+  "studio": {
+   "loop": 72,
+   "duration": 76
+  }
+ },
+ "sfx": {
+  "deal": {
+   "duration": 2.5
+  },
+  "cash": {
+   "duration": 1.9
+  },
+  "coins": {
+   "duration": 1.1
+  },
+  "door": {
+   "duration": 2.1
+  },
+  "haggle": {
+   "duration": 1.2
+  },
+  "counter": {
+   "duration": 1.2
+  },
+  "walk": {
+   "duration": 1.7
+  },
+  "caught": {
+   "duration": 1.9
+  },
+  "buy": {
+   "duration": 1.3
+  },
+  "key": {
+   "duration": 0.42
+  },
+  "order": {
+   "duration": 0.65
+  },
+  "click": {
+   "duration": 0.42
+  },
+  "page": {
+   "duration": 0.7
+  },
+  "stamp": {
+   "duration": 0.8
+  },
+  "masterwork": {
+   "duration": 3.5
+  },
+  "good": {
+   "duration": 2.1
+  },
+  "botch": {
+   "duration": 2.1
+  },
+  "dayend": {
+   "duration": 4.1
+  },
+  "newday": {
+   "duration": 2.9
+  },
+  "commission": {
+   "duration": 1.9
+  },
+  "open": {
+   "duration": 0.75
+  },
+  "close": {
+   "duration": 0.75
+  }
+ }
+}
