@@ -79,6 +79,7 @@ export function newGame() {
     designs: [], // { id, name, type, metal, profile, width, setting, finish, stones: { center:[stoneId], ... }, engraving }
     pieces: [], // { id, designId, name, grade, chipped, value, status: 'case'|'commission'|'sold' }
     commissions: [], // { id, client, brief, budget, likes:[tags], due, designId?, pieceId? }
+    listings: [], // raw stock listed for sale on the terminal: { id, kind: 'metal'|'stone', metal?, grams?, stone?, ask, label, day }
     log: [],
     // counter scene (index.html) bookkeeping, owned by main.js: phase, today's visitor queue, day stats.
     counter: null, // { day, phase: 'morning'|'midday'|'afternoon'|'evening', t, queue, qi, today: {...}, ... }
