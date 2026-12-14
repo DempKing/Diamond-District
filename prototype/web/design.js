@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load, save, uid, METALS, GEMS, SETTINGS, PIECE_TYPES } from './shared/state.js';
 import { installMenu } from './shared/menu.js';
+import { settable } from './shared/lapidary.js';
 import { daysLeftText } from './shared/orders.js';
 import { music, sfx, preload } from './shared/audio.js';
 music('studio'); preload(['click', 'good', 'page']);
@@ -27,10 +28,10 @@ let design = normalize(defaultDesign());
   if (found) design = normalize(found);
   else if (order) {
     // sketching for a commission: start from the brief, and tag the design so the pattern book files it under that order
-    const st = order.stone && state.stones.find((s) => !s.melee && believedKind(s) === order.stone);
+    const st = order.stone && state.stones.find((s) => !s.melee && settable(s) && believedKind(s) === order.stone);
     design = normalize({ ...defaultDesign(), type: order.type, metal: order.metal || defaultDesign().metal, commissionId: order.id, setting: order.stone ? 'solitaire4' : 'none' });
     if (st) design.stones.center = [st.id];
-  } else if (state.stones.find((s) => s.kind === 'garnet')) design.stones.center = [state.stones.find((s) => s.kind === 'garnet' && !s.melee).id];
+  } else if (state.stones.find((s) => s.kind === 'garnet' && !s.melee && settable(s))) design.stones.center = [state.stones.find((s) => s.kind === 'garnet' && !s.melee && settable(s)).id];
 }
 let savedSnapshot = design.id ? JSON.stringify(design) : '';
 
@@ -1050,7 +1051,7 @@ function renderPad() {
     const rows = [];
     for (let i = 0; i < sl.count; i++) {
       const cur = (d.stones[sl.key] || [])[i] || '';
-      const opts = state.stones.filter((s) => (sl.melee ? s.melee : !s.melee) && (s.id === cur || !usedIds.includes(s.id)))
+      const opts = state.stones.filter((s) => (sl.melee ? s.melee : !s.melee) && settable(s) && (s.id === cur || !usedIds.includes(s.id)))
         .map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${esc(stoneLabel(s))}</option>`).join('');
       rows.push(`<select data-slot="${sl.key}" data-i="${i}"><option value="">${sl.melee ? '— no pack —' : '— empty —'}</option>${opts}</select>`);
     }
