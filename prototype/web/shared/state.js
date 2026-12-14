@@ -35,14 +35,21 @@ export const DIAMOND_COLOR = { D: 1.5, E: 1.35, F: 1.25, G: 1.1, H: 1.0, I: 0.85
 export const DIAMOND_CLARITY = { IF: 1.6, VVS1: 1.4, VVS2: 1.3, VS1: 1.15, VS2: 1.05, SI1: 0.9, SI2: 0.78, I1: 0.5 };
 export const CUT = { Excellent: 1.2, 'Very good': 1.05, Good: 0.92, Fair: 0.75 };
 export const GEM_GRADE = { AAA: 1.6, AA: 1.0, A: 0.6 };
+/** Lab-certified natural stones (`cert: { lab, no, day }`) are worth this much more. */
+export const CERT_BONUS = 1.25;
 
 /** True market value of a stone (what it is really worth, not what the dealer claims). */
 export function stoneValue(s) {
+  if (s.uncut) { // uncut rough from the mine: about a third of what a trade cutter would get out of it (see shared/lapidary.js)
+    const p = s.potential || {};
+    return Math.round(0.35 * stoneValue({ kind: s.kind, carat: Math.round(s.carat * 0.47 * 100) / 100, color: p.color || 'H', clarity: p.clarity || 'SI1', cut: 'Very good', grade: p.grade || 'AA' }));
+  }
   if (s.melee) return s.count > 0 ? s.count * stoneValue({ ...s, melee: false, carat: s.caratEach }) : 0; // a pack: priced per small stone
   const g = GEMS[s.kind];
   let v = g.base * Math.pow(s.carat, 1.8);
   if (s.kind === 'diamond') v *= (DIAMOND_COLOR[s.color] ?? 1) * (DIAMOND_CLARITY[s.clarity] ?? 1) * (CUT[s.cut] ?? 1);
   else if (!g.fakeOf) v *= GEM_GRADE[s.grade] ?? 1;
+  if (s.cert && !g.fakeOf) v *= CERT_BONUS; // a lab report (shared/lapidary.js) makes a natural stone worth more
   return Math.round(v);
 }
 
@@ -161,6 +168,7 @@ export function metalTotals(s) {
 /** Human description of a stone record ({kind, carat, color, clarity, cut, grade}). */
 export function describeStone(st) {
   const g = GEMS[st.kind]; const ct = (+st.carat).toFixed(2) + ' ct ';
+  if (st.uncut) return ct + 'rough ' + g.name.toLowerCase() + ' (uncut)';
   if (st.melee) return st.count + ' × ' + st.caratEach + ' ct ' + g.name.toLowerCase() + ' melee';
   if (st.kind === 'diamond') return ct + 'diamond, ' + st.color + ' ' + st.clarity + (st.cut ? ', ' + st.cut.toLowerCase() + ' cut' : '');
   return ct + g.name.toLowerCase() + (st.grade && !g.fakeOf ? ', ' + st.grade : '');

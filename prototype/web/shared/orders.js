@@ -51,6 +51,9 @@ export function designReady(s, d) {
   if (have < plan.metalGrams) return { ok: false, reason: `Need ${plan.metalGrams} g ${(METALS[d.metal]?.name || d.metal).toLowerCase()} (have ${round1(have)} g)`, plan };
   const missing = GROUPS.flatMap((g) => plan.stones[g]).filter((x) => !x).length;
   if (missing) return { ok: false, reason: missing === 1 ? 'A stone is no longer in stock' : missing + ' stones are no longer in stock', plan };
+  const all = GROUPS.flatMap((g) => plan.stones[g]);
+  if (all.some((x) => x.uncut)) return { ok: false, reason: 'A stone is still uncut', plan };
+  if (all.some((x) => x.away)) return { ok: false, reason: 'A stone is out at the cutter or the lab', plan };
   return { ok: true, reason: 'Ready', plan };
 }
 const round1 = (v) => Math.round(v * 10) / 10;
@@ -76,7 +79,7 @@ export function orderStatus(s, c) {
     note: piece ? 'Made.' : designs.length ? designs.map((d) => d.name).join(', ') : 'Sketch one in the design studio.' });
   // 2. the stone
   if (c.stone) {
-    const n = (s.stones || []).filter((x) => !x.melee && believedKind(x) === c.stone).length;
+    const n = (s.stones || []).filter((x) => !x.melee && !x.uncut && !x.away && believedKind(x) === c.stone).length;
     const gname = (GEMS[c.stone]?.name || c.stone).toLowerCase();
     needs.push({ key: 'stone', label: (/^[aeiou]/.test(gname) ? 'An ' : 'A ') + gname, done: !!piece || n > 0,
       note: piece ? 'Set in the piece.' : n ? n + ' in stock' : 'None in stock. Buy one at the counter (terminal or a dealer).' });

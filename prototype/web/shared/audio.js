@@ -116,3 +116,25 @@ export const SOUND_CSS = `.dd-sound{display:flex;flex-direction:column;gap:6px;f
 .dd-sound .mute{justify-content:flex-start;font-weight:700}`;
 
 window.__audio = { get state() { return ctx?.state || 'none'; }, get track() { return current?.name || null; }, get wanted() { return wanted; }, prefs };
+
+/** Short synthesised sounds with no audio file: 'pick' (pick on rock), 'clink' (pick on crystal), 'rubble' (falling stones).
+ *  Plays on the effects bus, so the sound settings apply. */
+export function synth(kind) {
+  if (!ensure() || ctx.state !== 'running') return;
+  const t = ctx.currentTime, out = ctx.createGain(); out.connect(sfxBus);
+  const noise = (dur, f, q, vol, at = 0) => {
+    const n = Math.floor(ctx.sampleRate * dur), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = b; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.value = vol;
+    src.connect(bp); bp.connect(g); g.connect(out); src.start(t + at);
+  };
+  const ping = (f, dur, vol, at = 0) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + dur);
+    o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + dur);
+  };
+  if (kind === 'pick') { noise(0.18, 900, 0.8, 0.9); noise(0.4, 220, 0.6, 0.6, 0.02); ping(1900, 0.12, 0.08); }
+  else if (kind === 'clink') { noise(0.12, 1600, 1.2, 0.6); ping(2600, 0.5, 0.18); ping(3900, 0.35, 0.1, 0.01); }
+  else if (kind === 'rubble') { for (let k = 0; k < 6; k++) noise(0.15 + Math.random() * 0.2, 300 + Math.random() * 900, 1, 0.35, 0.05 + k * 0.06 + Math.random() * 0.05); }
+}

@@ -871,7 +871,7 @@ const HOT_LIST = ['Rolex Datejust, two-tone', 'Pearl strand, 7 mm, gold clasp', 
 let hotState = { lines: HOT_LIST, match: -1, pen: -1, circle: 0 };
 function hotLines(o) {
   const lines = HOT_LIST.slice();
-  if (o?.hot) { lines.splice(3, 0, o.kind === 'stone' ? 'Loose diamond ' + o.real.carat.toFixed(2) + ' ct ' + o.real.color : o.name + ', 14k white, 40 dia'); return { lines: lines.slice(0, 8), match: 3 }; }
+  if (o?.hot) { lines.splice(3, 0, o.kind === 'stone' ? 'Loose diamond ' + o.real.carat.toFixed(2) + ' ct ' + o.real.color : o.hotText || o.name + ', 14k white, 40 dia'); return { lines: lines.slice(0, 8), match: 3 }; }
   return { lines, match: -1 };
 }
 function drawHot() {
@@ -1451,7 +1451,7 @@ function sellHTML(pad, padL) {
   }).join('') || '<div class="tr"><span>  NO METAL IN STOCK.</span></div>';
   out += `<div class="th">${pad('LOOSE STONE', 35)}${padL('ASK', 8)}</div>`;
   out += G.stones.map((st) => {
-    const ask = Math.round(believedStoneValue(st) * f), why = st.uncut ? 'UNCUT' : used.has(st.id) ? 'IN A DESIGN' : '';
+    const ask = Math.round(believedStoneValue(st) * f), why = st.uncut ? 'UNCUT' : st.away ? (st.away.type === 'cert' ? 'AT THE LAB' : 'AT THE CUTTER') : used.has(st.id) ? 'IN A DESIGN' : '';
     return `<div class="tr"><span>${pad((st.cert ? '★ ' : '') + stoneLine(st).toUpperCase(), 35)}${padL(money(ask), 8)}</span><span class="b">${why ? `<em>${why}</em>` : `<button data-act="list" data-s="${st.id}">LIST</button>`}</span></div>`;
   }).join('') || '<div class="tr"><span>  NO LOOSE STONES.</span></div>';
   const L = G.listings || [];
@@ -1473,6 +1473,7 @@ function listStock({ k, g, s }) {
     if (designStoneIds().has(s)) { C.termMsg = 'THAT STONE IS IN A DESIGN. TAKE IT OUT IN THE STUDIO FIRST.'; return sync(); }
     const i = G.stones.findIndex((x) => x.id === s); if (i < 0) return;
     if (G.stones[i].uncut) { C.termMsg = 'ROUGH STONES CAN’T BE LISTED. HAVE IT CUT FIRST.'; return sync(); }
+    if (G.stones[i].away) { C.termMsg = 'THAT STONE IS OUT AT THE CUTTER OR THE LAB.'; return sync(); }
     const [st] = G.stones.splice(i, 1);
     l = { id: uid('l'), kind: 'stone', stone: st, ask: Math.round(believedStoneValue(st) * f), label: stoneLine(st), day: G.day };
   }

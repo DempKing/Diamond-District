@@ -6,11 +6,13 @@
 import { load, save, reset, slotInfo, activeSlot, dayName } from './state.js';
 import { sfx, soundControls, SOUND_CSS } from './audio.js';
 import { installOrders } from './orders.js';
+import { installLapidary } from './lapidary.js';
 
 const SCENES = {
   counter: { label: 'Shop counter', href: 'index.html', icon: '🛎️' },
   design: { label: 'Design studio', href: 'design.html', icon: '✏️' },
   bench: { label: 'Workbench', href: 'bench.html', icon: '🔨' },
+  mine: { label: 'Mine', href: 'mine.html', icon: '⛏️' },
 };
 
 const CSS = `
@@ -100,7 +102,9 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
   for (const t of ['pointerdown', 'pointerup', 'click', 'pointermove', 'wheel']) veil.addEventListener(t, (e) => e.stopPropagation());
   // the Orders button (commission tracker) sits under the menu button in every scene
   const orders = installOrders({ scene, getState, onDeliver });
-  const api = { open, close, orders, get isOpen() { return veil.classList.contains('on') || orders.isOpen; } };
+  // the Gems button (rough stones, cutters, the grading lab) sits under Orders
+  const gems = installLapidary({ scene, getState });
+  const api = { open, close, orders, gems, get isOpen() { return veil.classList.contains('on') || orders.isOpen || gems.isOpen; } };
   window.__menu = api;
   return api;
 }
