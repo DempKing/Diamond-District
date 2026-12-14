@@ -8,9 +8,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load, save, uid, METALS, GEMS, SETTINGS, PIECE_TYPES } from './shared/state.js';
 import { installMenu } from './shared/menu.js';
+import { daysLeftText } from './shared/orders.js';
 import { music, sfx, preload } from './shared/audio.js';
 music('studio'); preload(['click', 'good', 'page']);
-import { PROFILES, FINISHES, CUTS, CHAINS, LENGTHS, settingsFor, slotsFor, normalize, defaultDesign, layout, planDesign, stoneLabel, stoneById, verified, believedKind, BANGLE } from './design-logic.js';
+import { PROFILES, FINISHES, CUTS, CHAINS, LENGTHS, settingsFor, slotsFor, normalize, defaultDesign, layout, planDesign, stoneLabel, stoneById, verified, believedKind, BANGLE, autoName } from './design-logic.js';
 
 // The workbench's craft rules, when available (bench-logic.js exports planCraft). Otherwise design-logic estimates.
 let planCraft = null;
@@ -22,8 +23,14 @@ const params = new URLSearchParams(location.search);
 let design = normalize(defaultDesign());
 {
   const id = params.get('design'), found = id && (state.designs || []).find((d) => d.id === id);
+  const order = !found && params.get('for') && (state.commissions || []).find((c) => c.id === params.get('for') && (!c.status || c.status === 'open'));
   if (found) design = normalize(found);
-  else if (state.stones.find((s) => s.kind === 'garnet')) design.stones.center = [state.stones.find((s) => s.kind === 'garnet' && !s.melee).id];
+  else if (order) {
+    // sketching for a commission: start from the brief, and tag the design so the pattern book files it under that order
+    const st = order.stone && state.stones.find((s) => !s.melee && believedKind(s) === order.stone);
+    design = normalize({ ...defaultDesign(), type: order.type, metal: order.metal || defaultDesign().metal, commissionId: order.id, setting: order.stone ? 'solitaire4' : 'none' });
+    if (st) design.stones.center = [st.id];
+  } else if (state.stones.find((s) => s.kind === 'garnet')) design.stones.center = [state.stones.find((s) => s.kind === 'garnet' && !s.melee).id];
 }
 let savedSnapshot = design.id ? JSON.stringify(design) : '';
 
@@ -1053,7 +1060,7 @@ function renderPad() {
   const saved = (state.designs || []).map((x) => `<button type="button" data-load="${x.id}" class="${x.id === d.id ? 'on' : ''}">${esc(x.name)} · ${TYPE_NAME[x.type] || x.type}</button>`).join('');
   $('pad').innerHTML = `
     <h1>Sketch pad</h1>
-    <input class="name" id="dname" maxlength="32" value="${esc(d.name)}" aria-label="Design name">
+    <input class="name" id="dname" maxlength="32" value="${esc(d.name)}" placeholder="${esc(d.name)}" title="Named from the metal and stones until you type your own. Clear it to go back." aria-label="Design name">
     <div class="sec"><div class="lab">Piece</div><div class="chips">${PIECE_TYPES.map((t) => chip('type', t, TYPE_NAME[t], d.type === t)).join('')}</div></div>
     ${d.type === 'earrings' ? `<div class="sec"><div class="chips">${chip('style', 'stud', 'Studs', d.style !== 'drop')}${chip('style', 'drop', 'Drops', d.style === 'drop')}</div></div>` : ''}
     ${d.type === 'bracelet' ? `<div class="sec"><div class="chips">${chip('bracelet', 'tennis', 'Tennis', d.bracelet === 'tennis')}${chip('bracelet', 'bangle', 'Bangle', d.bracelet === 'bangle')}</div></div>` : ''}
@@ -1088,7 +1095,9 @@ function renderTicket() {
     <div class="vals">${p.values.map((v) => `<div><span>${v.grade}</span><b>$${v.value}</b></div>`).join('')}</div>
     <div class="tags">${p.tags.map((t) => `<span>${t}</span>`).join('') || '<span style="background:#eee4cc">no clear style</span>'}</div>
     ${p.warnings.length ? `<ul class="warns">${p.warnings.map((w) => `<li class="${w.level === 'bad' ? 'bad' : 'warn'}">${esc(w.text)}</li>`).join('')}</ul>` : '<div class="ok" style="font-size:15px">Everything you need is in stock.</div>'}`;
-  $('hud').innerHTML = `Design Studio · Day ${state.day} <span>Cash <b>$${state.cash}</b></span><span>Stones ${state.stones.length}</span><span>Designs ${(state.designs || []).length}</span>`;
+  const forOrder = design.commissionId && (state.commissions || []).find((c) => c.id === design.commissionId);
+  $('hud').innerHTML = `Design Studio · Day ${state.day} <span>Cash <b>$${state.cash}</b></span><span>Stones ${state.stones.length}</span><span>Designs ${(state.designs || []).length}</span>`
+    + (forOrder ? `<span>For <b>${forOrder.client}</b>: ${forOrder.type}${forOrder.stone ? ' · ' + forOrder.stone : ''} · budget <b>$${forOrder.budget}</b> · ${daysLeftText(state, forOrder).toLowerCase()}</span>` : '');
   const tb = $('tobench');
   tb.href = design.id ? 'bench.html?design=' + design.id : 'bench.html';
   tb.classList.toggle('off', !design.id);
@@ -1098,6 +1107,7 @@ function renderTicket() {
 let rebuildQueued = false;
 function update(full = true) {
   design = normalize(design);
+  if (design.autoName) design.name = autoName(design, state) || 'Untitled piece';
   if (full) renderPad();
   renderTicket();
   if (!rebuildQueued) { rebuildQueued = true; requestAnimationFrame(() => { rebuildQueued = false; buildPiece(); }); }
@@ -1133,7 +1143,9 @@ $('pad').addEventListener('change', (e) => {
 });
 $('pad').addEventListener('input', (e) => {
   const t = e.target;
-  if (t.id === 'dname') { design.name = t.value || 'Untitled piece'; renderTicket(); drawPad3d(); }
+  if (t.id === 'dname') { // typing a name keeps it; clearing the box goes back to the automatic name
+    design.autoName = !t.value.trim(); design.name = design.autoName ? autoName(design, state) || 'Untitled piece' : t.value; t.placeholder = design.name; renderTicket(); drawPad3d();
+  }
   else if (t.id === 'engr') { design.engraving = t.value; renderTicket(); if (!rebuildQueued) { rebuildQueued = true; requestAnimationFrame(() => { rebuildQueued = false; buildPiece(); }); } }
   else if (t.id === 'width' || t.id === 'thick' || t.id === 'size') {
     const k = { width: 'width', thick: 'thickness', size: 'size' }[t.id];
@@ -1191,7 +1203,7 @@ window.__design = {
   try { await Promise.all([document.fonts.load('30px "Patrick Hand"'), document.fonts.load('900 30px Nunito')]); } catch (e) { /* fonts optional */ }
   redraw(benchMat.map, benchMat.map.userData.draw);
   update(); buildPiece(); frameCamera(true);
-  installMenu({ scene: 'design', beforeLeave: () => save(state) });
+  installMenu({ scene: 'design', beforeLeave: () => save(state), getState: () => state });
   $('loading').remove();
   frame();
   window.__ready = true;

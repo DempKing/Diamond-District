@@ -11,8 +11,8 @@ export const STAGE_BASE = {
     how: 'Strike when the marker crosses the gold. The bright centre is a perfect blow.' },
   solder: { label: 'Solder', title: 'Solder the joint', verb: 'Pull the torch', meter: 'Temperature', type: 'gauge', speed: 34, zone: [62, 80], perfect: [69, 74],
     how: 'The heat only rises. Pull the torch when the solder flows. Wait too long and the joint melts.' },
-  set: { label: 'Set stone', title: 'Set the stone', verb: 'Press the prongs', meter: 'Prong pressure', type: 'bar', speed: 140, zone: [42, 58], perfect: [48, 52],
-    how: 'Small window, fast hands. Miss badly and you chip the stone.' },
+  set: { label: 'Set stone', title: 'Set the stone', verb: 'Press the prongs', meter: 'Prong pressure', type: 'bar', speed: 85 /* same marker speed as shaping */, zone: [42, 58], perfect: [48, 52],
+    how: 'Small window: wait for the gold. Miss badly and you chip the stone.' },
   polish: { label: 'Polish', title: 'Polish', verb: 'Lift off the wheel', meter: 'Polishing wheel', type: 'bar', speed: 70, zone: [28, 72], perfect: [44, 56],
     how: 'Lift off at the right moment for the finish you designed.' }
 };
@@ -60,7 +60,8 @@ export function planCraft(design, state) {
   GROUPS.forEach((g) => {
     const n = stones[g].length;
     if (!n) return;
-    const st = scaleStage(STAGE_BASE.set, setting.difficulty * GROUP_DIFF[g] * (1 + (1 - w) * 0.5));
+    // harder settings narrow the window but don't speed the marker up: prong pressure moves at the same pace as the other stages
+    const st = { ...scaleStage(STAGE_BASE.set, setting.difficulty * GROUP_DIFF[g] * (1 + (1 - w) * 0.5)), speed: STAGE_BASE.set.speed };
     stages.push({ key: 'set', group: g, count: n, ...st, label: GROUP_LABEL[g] + (n > 1 ? ' ×' + n : ''), title: GROUP_LABEL[g] + (n > 1 ? ' (' + n + ' stones)' : '') });
   });
   stages.push({ key: 'polish', ...scaleStage(STAGE_BASE.polish, FINISH[design.finish] || 1) });
@@ -115,7 +116,7 @@ export class BenchGame {
     if (state.bench.day !== state.day) Object.assign(state.bench, { day: state.day, used: 0 });
     if (!state.bench.seeded && !state.designs.length) { state.designs.push(...SAMPLE_DESIGNS(state)); }
     if (!state.bench.seeded) { state.bench.seeded = true; this.persist(state); }
-    this.run = { phase: 'pick', designId: null, plan: null, stage: 0, pos: 0, dir: 1, results: [], pausing: false, last: null, final: null, log: 'Pick one of your designs from the sketch pad.' };
+    this.run = { phase: 'pick', designId: null, commissionId: null, plan: null, stage: 0, pos: 0, dir: 1, results: [], pausing: false, last: null, final: null, log: 'Open the pattern book and pick a pattern.' };
   }
 
   hoursLeft() { return BENCH_HOURS - this.s.bench.used; }
@@ -139,14 +140,17 @@ export class BenchGame {
     return { ok: true, reason: 'Ready', plan };
   }
 
-  /** Book the bench hours and start stage 0. Materials are consumed when the piece is finished. */
-  start(id) {
+  /** Book the bench hours and start stage 0. Materials are consumed when the piece is finished.
+   *  commissionId: make it for that open order (the piece is set aside for the client instead of going in the case). */
+  start(id, commissionId = null) {
     const r = this.run;
     if (r.phase === 'run') return false;
     const c = this.check(id);
     if (!c.ok) { r.log = c.reason + '.'; return false; }
     this.s.bench.used += c.plan.hours; this.persist(this.s);
-    Object.assign(r, { phase: 'run', designId: id, plan: c.plan, stage: 0, pos: 0, dir: 1, results: [], pausing: false, last: null, final: null, log: 'Steady hands.' });
+    const d = this.design(id), forId = commissionId || d.commissionId || null;
+    const order = forId && (this.s.commissions || []).find((x) => x.id === forId && (!x.status || x.status === 'open'));
+    Object.assign(r, { phase: 'run', designId: id, commissionId: order ? order.id : null, plan: c.plan, stage: 0, pos: 0, dir: 1, results: [], pausing: false, last: null, final: null, log: 'Steady hands.' });
     return true;
   }
 
@@ -183,11 +187,14 @@ export class BenchGame {
     if (r.phase !== 'run' || !r.pausing) return null;
     if (r.results.length < r.plan.stages.length) { Object.assign(r, { stage: r.stage + 1, pos: 0, dir: 1, pausing: false }); return 'stage'; }
     const a = appraise(r.plan, r.results), d = this.design();
-    // consume the metal and the stones, put the piece in the display case
+    // note the stone kinds before the stones leave stock (the counter matches pieces to orders by them)
+    const kinds = [...new Set(GROUPS.flatMap((g) => r.plan.stones[g]).filter(Boolean).map((x) => (x.revealed !== true && !Object.keys(x.checked || {}).length && x.claimed) || x.kind))];
+    // consume the metal and the stones, put the piece in the display case (or set it aside for its commission)
     s.metals[d.metal] = Math.round(((s.metals[d.metal] || 0) - r.plan.metalGrams) * 10) / 10;
     const used = new Set(GROUPS.flatMap((g) => (d.stones || {})[g] || []));
     s.stones = s.stones.filter((x) => !used.has(x.id));
-    const piece = { id: 'p' + Math.random().toString(36).slice(2, 8), designId: d.id, name: d.name, grade: a.grade, chipped: a.chipped, value: a.value, status: 'case', day: s.day };
+    const piece = { id: 'p' + Math.random().toString(36).slice(2, 8), designId: d.id, name: d.name, type: d.type, metal: d.metal, stoneKinds: kinds, grade: a.grade, chipped: a.chipped, value: a.value, status: 'case', day: s.day };
+    if (r.commissionId) { piece.status = 'commission'; piece.commissionId = r.commissionId; }
     s.pieces.push(piece);
     (s.log ||= []).push(`Bench: ${a.grade} ${d.name} ($${a.value})${a.chipped ? ', chipped' : ''}.`);
     this.persist(s);
@@ -196,7 +203,7 @@ export class BenchGame {
   }
 
   /** Back to picking after a finished piece. */
-  next() { const r = this.run; if (r.phase === 'run') return; Object.assign(r, { phase: 'pick', designId: null, plan: null, results: [], stage: 0, pos: 0, final: null, last: null, log: 'Pick the next design.' }); }
+  next() { const r = this.run; if (r.phase === 'run') return; Object.assign(r, { phase: 'pick', designId: null, commissionId: null, plan: null, results: [], stage: 0, pos: 0, final: null, last: null, log: 'Pick the next design.' }); }
 
   caseValue() { return this.s.pieces.filter((p) => p.status === 'case').reduce((t, p) => t + p.value, 0); }
 }
