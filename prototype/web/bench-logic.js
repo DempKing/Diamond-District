@@ -136,6 +136,9 @@ export class BenchGame {
     if (have < plan.metalGrams) return { ok: false, reason: `Need ${plan.metalGrams} g ${METALS[d.metal].name.toLowerCase()} (have ${have} g)`, plan };
     const missing = GROUPS.flatMap((g) => plan.stones[g]).filter((s) => !s).length;
     if (missing) return { ok: false, reason: missing === 1 ? 'A stone is no longer in stock' : missing + ' stones are no longer in stock', plan };
+    const all = GROUPS.flatMap((g) => plan.stones[g]);
+    if (all.some((s) => s.uncut)) return { ok: false, reason: 'A stone is still uncut. Send it to a cutter first', plan };
+    if (all.some((s) => s.away)) return { ok: false, reason: 'A stone is out at the cutter or the lab', plan };
     if (plan.hours > this.hoursLeft()) return { ok: false, reason: 'Not enough bench time tonight', plan };
     return { ok: true, reason: 'Ready', plan };
   }

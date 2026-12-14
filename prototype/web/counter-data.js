@@ -1,11 +1,13 @@
 // Counter scene game data + rules (no three.js here, so it can be unit-tested in node).
 // Days 1-3 are scripted; from day 4 visitors are rolled from pools, seeded by the day number.
+// Visitors only sell finished JEWELRY. Loose stones come from the mine (mine.html) or the terminal's certified stock,
+// and metal from the terminal's bullion desk.
 import { METALS, GEMS, stoneValue, describeStone, seeded, meleePack } from './shared/state.js';
 
 export const CHARS = {
-  rosa: { name: 'Rosa', expr: 'happy' }, // gem dealer, always honest
+  rosa: { name: 'Rosa', expr: 'happy' }, // estate jewelry dealer, always honest
   tarrow: { name: 'Benny Tarrow', expr: 'proud' }, // rival pawnbroker, sometimes shady
-  lou: { name: 'Big Lou', expr: 'neutral' }, // scrap-gold dealer (metal)
+  lou: { name: 'Big Lou', expr: 'neutral' }, // gold chain dealer
   hood: { name: 'Man in a hood', expr: 'shifty' }, // stolen goods
   priya: { name: 'Priya', expr: 'happy' },
   gerald: { name: 'Gerald', expr: 'surprised' },
@@ -44,6 +46,7 @@ export const resaleValue = (o, prices) => round5(offerValue(o, 'real', prices) *
 
 export function offerLabel(o, side = 'claim') {
   const x = o[side];
+  if (o.kind === 'piece' && side === 'real' && o.realName) return o.realName;
   if (o.kind === 'stone') return describeStone(x);
   if (o.kind === 'metal') return x.grams + ' g ' + (o.form || 'scrap') + ', ' + metalName(x.metal).toLowerCase();
   return o.name;
@@ -80,7 +83,9 @@ export function fact(o, tool) {
   if (o.kind === 'stone') return stoneFact(tool, o.real, o.claim);
   if (o.kind === 'metal') return metalFact(tool, o.real, o.claim);
   if (tool === 'loupe' && o.real.stone) return stoneFact('loupe', o.real.stone, o.claim.stone);
-  if (tool === 'acid' || tool === 'loupe') return metalFact(tool, o.real, o.claim);
+  // the acid kit tests the metal; on a ring sold as diamond, its probe also tests the stone
+  if (tool === 'acid' && o.claim.stone?.kind === 'diamond') return metalFact('acid', o.real, o.claim) + ' · ' + stoneFact('acid', o.real.stone, o.claim.stone);
+  if (tool === 'acid' || tool === 'loupe' || tool === 'scale') return metalFact(tool, o.real, o.claim);
   return o.real.grams + ' g';
 }
 export const isRed = (v) => /FAKE|MATCH|SHORT|MISGRADED|home/.test(v || '');
@@ -119,16 +124,35 @@ const dealer = (who, o, askF, say, extra = {}) => ({ type: 'dealer', who, offer:
 const seller = (who, o, ask, say, extra = {}) => ({ type: 'seller', who, offer: o, ask, say, tells: [], ...extra });
 const stoneO = (real, claim, lie = null, extra = {}) => ({ kind: 'stone', real, claim: claim || real, lie, hot: false, ...extra });
 const metalO = (metal, grams, lie = null, extra = {}) => ({ kind: 'metal', form: 'scrap', real: { metal: lie === 'plated' ? 'brass' : metal, grams: lie === 'short' ? extra.realGrams : grams }, claim: { metal, grams }, lie, hot: false, ...extra });
+const MNAME = { gold14y: '14k gold', gold14w: '14k white gold', gold14r: '14k rose gold', gold18y: '18k gold', gold24y: '24k gold', silver925: 'sterling', platinum: 'platinum' };
+const GNAME = (k) => GEMS[k].name.toLowerCase();
+const stoneWords = (st) => st.kind === 'diamond' ? (+st.carat).toFixed(2) + ' ct ' + st.color + ' ' + st.clarity + ' diamond' : (+st.carat).toFixed(2) + ' ct ' + GNAME(st.kind);
+/** A ring with one stone. `real` stone differs from `claim` for stone lies (misgrade, cz, moissanite, glassRuby). */
+function ringO(claimStone, metal, grams, lie = null, realStone = null, extra = {}) {
+  const model = claimStone.kind === 'diamond' ? 'solitaire' : 'ring_gold';
+  const real = { metal: lie === 'plated' ? 'brass' : metal, grams, stone: realStone || claimStone };
+  const word = claimStone.kind === 'diamond' ? 'solitaire' : GNAME(claimStone.kind) + ' ring';
+  return { kind: 'piece', model, type: 'ring', name: stoneWords(claimStone) + ' ' + (claimStone.kind === 'diamond' ? 'solitaire' : 'ring') + ', ' + MNAME[metal],
+    realName: lie ? stoneWords(real.stone) + ' ' + (claimStone.kind === 'diamond' ? 'solitaire' : 'ring') + ', ' + (real.metal === 'brass' ? 'plated brass' : MNAME[metal]) : undefined,
+    real, claim: { metal, grams, stone: claimStone }, lie, hot: false,
+    tags: ['classic', claimStone.kind, metal.startsWith('gold14w') || metal === 'platinum' ? 'white' : metal.startsWith('gold') ? 'gold' : 'silver', 'ring'], hotText: word[0].toUpperCase() + word.slice(1) + ', ' + MNAME[metal] + ', ' + (+claimStone.carat).toFixed(2) + ' ct', ...extra };
+}
+/** A gold (or silver/platinum) chain sold by weight. Lies: plated, short. */
+function chainO(metal, grams, lie = null, extra = {}) {
+  const real = { metal: lie === 'plated' ? 'brass' : metal, grams: lie === 'short' ? extra.realGrams : grams, stone: null };
+  return { kind: 'piece', model: 'chain', type: 'necklace', name: grams + ' g ' + MNAME[metal] + ' chain', realName: lie === 'plated' ? grams + ' g plated brass chain' : lie === 'short' ? real.grams + ' g ' + MNAME[metal] + ' chain' : undefined,
+    real, claim: { metal, grams, stone: null }, lie, hot: false, tags: ['bold', metal.startsWith('gold') ? 'gold' : 'silver', 'chain'], hotText: 'Rope chain, ' + MNAME[metal] + ', ' + grams + ' g', ...extra };
+}
 
 const SCRIPT = {
   1: {
     morning: [
-      dealer('rosa', stoneO(C('sapphire', 1.4, 'AA'), null, null, { idText: 'Dealer card, matches' }), 0.72,
-        'Morning, love! A cornflower sapphire, 1.4 carats, AA. Straight from my cutter in Colombo. {ask}?'),
-      dealer('tarrow', stoneO(D(0.7, 'J', 'SI2', 'Good'), D(0.7, 'G', 'VS1', 'Excellent'), 'misgrade', { idText: 'Pawn license, matches' }), 0.62,
-        'Neighbour! A 0.70 G VS1, excellent cut. Paper’s at the lab, trust me. {ask}, friends’ price.', { tells: ['Says “trust me” a lot'] }),
-      dealer('lou', metalO('gold14y', 18, null, { idText: 'Dealer license, matches' }), 0.8,
-        'Bag of busted 14k chains, eighteen grams. Spot’s {spot}/g. Gimme {ask}.'),
+      dealer('rosa', ringO(C('sapphire', 1.4, 'AA'), 'gold14y', 4.2, null, null, { idText: 'Dealer card, matches', tags: ['classic', 'vintage', 'sapphire', 'gold', 'ring'] }), 0.72,
+        'Morning, love! An estate ring: a cornflower sapphire, 1.4 carats, AA, in 14k. {ask}?'),
+      dealer('tarrow', ringO(D(0.7, 'G', 'VS1', 'Excellent'), 'gold14w', 3.2, 'misgrade', D(0.7, 'J', 'SI2', 'Good'), { idText: 'Pawn license, matches' }), 0.62,
+        'Neighbour! A solitaire, 0.70 G VS1, excellent cut. Paper’s at the lab, trust me. {ask}, friends’ price.', { tells: ['Says “trust me” a lot'] }),
+      dealer('lou', chainO('gold14y', 18, null, { idText: 'Dealer license, matches' }), 0.8,
+        'Fourteen-karat rope chain, eighteen grams. Spot’s {spot}/g. Gimme {ask}.'),
     ],
     afternoon: [
       { type: 'commission', who: 'priya', ctype: 'ring', stone: 'sapphire', likes: ['classic', 'sapphire', 'ring'], budget: 3000, dueIn: 4,
@@ -142,12 +166,12 @@ const SCRIPT = {
   },
   2: {
     morning: [
-      dealer('tarrow', stoneO(C('cz', 1.0), D(1.0, 'H', 'VS2', 'Very good'), 'cz', { idText: 'Pawn license, matches' }), 0.45,
-        'A full carat, H VS2. Estate piece, needs a new home. {ask}. You won’t see that price twice.', { tells: ['Price is too good'] }),
-      dealer('lou', metalO('gold18y', 25, 'plated', { idText: 'Dealer license, matches' }), 0.7,
-        'Twenty-five grams of 18k. Old chains from a closed shop in Jersey. {ask} cash.'),
-      dealer('rosa', stoneO(C('ruby', 1.0, 'AA'), null, null, { idText: 'Dealer card, matches' }), 0.75,
-        'A pigeon-blood ruby, one carat, AA. Look at that red! {ask}.'),
+      dealer('tarrow', ringO(D(1.0, 'H', 'VS2', 'Very good'), 'gold14w', 3.6, 'cz', C('cz', 1.0), { idText: 'Pawn license, matches' }), 0.45,
+        'A full-carat solitaire, H VS2. Estate piece, needs a new home. {ask}. You won’t see that price twice.', { tells: ['Price is too good'] }),
+      dealer('lou', chainO('gold18y', 25, 'plated', { idText: 'Dealer license, matches' }), 0.7,
+        'Twenty-five grams of 18k chain. From a closed shop in Jersey. {ask} cash.'),
+      dealer('rosa', ringO(C('ruby', 1.0, 'AA'), 'gold18y', 4.5, null, null, { idText: 'Dealer card, matches' }), 0.75,
+        'A pigeon-blood ruby ring, one carat, AA, in 18k. Look at that red! {ask}.'),
     ],
     afternoon: [
       { type: 'commission', who: 'lindqvist', ctype: 'pendant', stone: 'amethyst', likes: ['classic', 'amethyst', 'pendant', 'silver'], budget: 600, dueIn: 2, courier: true,
@@ -161,14 +185,14 @@ const SCRIPT = {
   },
   3: {
     morning: [
-      dealer('tarrow', stoneO(C('moissanite', 0.9), D(0.9, 'F', 'VVS2', 'Excellent'), 'moissanite', { idText: 'Pawn license, matches' }), 0.5,
-        'A 0.90 F VVS2. Go on, test it, here’s my tester. {ask}.', { tells: ['Offers his own tester'] }),
-      dealer('rosa', stoneO(C('emerald', 1.1, 'AA'), null, null, { idText: 'Dealer card, matches' }), 0.74,
-        'Colombian emerald, 1.1 carats, AA. A little garden inside, as they should. {ask}.'),
-      dealer('hood', stoneO(D(0.5, 'G', 'VS2', 'Very good'), null, null, { hot: true, idText: '“John Smith”? Photo MISMATCH' }), 0.35,
-        'Loose diamond. Half carat, good one. {ask}. Cash. Now.', { tells: ['Keeps watching the door', 'Wants cash fast'] }),
-      dealer('lou', metalO('gold14y', 30, 'short', { realGrams: 23.5, idText: 'Dealer license, matches' }), 0.82,
-        'Thirty grams 14k. Weighed it at home, swear on my mother. {ask}.', { tells: ['Weighed it “at home”'] }),
+      dealer('tarrow', ringO(D(0.9, 'F', 'VVS2', 'Excellent'), 'platinum', 4.8, 'moissanite', C('moissanite', 0.9), { idText: 'Pawn license, matches' }), 0.5,
+        'A platinum solitaire, 0.90 F VVS2. Go on, test it, here’s my tester. {ask}.', { tells: ['Offers his own tester'] }),
+      dealer('rosa', ringO(C('emerald', 1.1, 'AA'), 'gold18y', 4.4, null, null, { idText: 'Dealer card, matches' }), 0.74,
+        'A Colombian emerald ring, 1.1 carats, AA. A little garden inside, as they should. {ask}.'),
+      dealer('hood', ringO(D(0.5, 'G', 'VS2', 'Very good'), 'gold14w', 3.0, null, null, { hot: true, idText: '“John Smith”? Photo MISMATCH' }), 0.35,
+        'Diamond ring. Half carat, good one. {ask}. Cash. Now.', { tells: ['Keeps watching the door', 'Wants cash fast'] }),
+      dealer('lou', chainO('gold14y', 30, 'short', { realGrams: 23.5, idText: 'Dealer license, matches' }), 0.82,
+        'Thirty grams of 14k chain. Weighed it at home, swear on my mother. {ask}.', { tells: ['Weighed it “at home”'] }),
     ],
     afternoon: [
       { type: 'commission', who: 'okafor', ctype: 'ring', stone: 'ruby', likes: ['classic', 'gold', 'ruby', 'ring'], budget: 1500, dueIn: 3,
@@ -190,8 +214,10 @@ const rCarat = (r, lo, hi) => Math.round((lo + r() * (hi - lo)) * 20) / 20;
 const rDiamond = (r) => D(rCarat(r, 0.3, 1.1), pick(r, COLS), pick(r, CLARS), pick(r, CUTS));
 function poolDealer(who, r) {
   if (who === 'rosa') {
-    const st = r() < 0.3 ? rDiamond(r) : C(pick(r, COLOURS), rCarat(r, 0.6, 2.2), pick(r, GRADES));
-    return dealer('rosa', stoneO(st, null, null, { idText: 'Dealer card, matches' }), 0.7 + r() * 0.08, 'Fresh from my cutter: ' + describeStone(st) + '. {ask}, for you.');
+    const st = r() < 0.3 ? rDiamond(r) : C(pick(r, COLOURS.filter((k) => k !== 'pearl')), rCarat(r, 0.6, 2.2), pick(r, GRADES));
+    const metal = pick(r, ['gold14y', 'gold18y', 'gold14w', 'platinum']);
+    const o = ringO(st, metal, Math.round((3 + r() * 2.5) * 10) / 10, null, null, { idText: 'Dealer card, matches' });
+    return dealer('rosa', o, 0.7 + r() * 0.08, 'An estate piece: ' + o.name + '. {ask}, for you.');
   }
   if (who === 'tarrow') {
     const lie = pick(r, ['misgrade', 'cz', 'moissanite', 'glassRuby', 'carat', null]);
@@ -203,15 +229,17 @@ function poolDealer(who, r) {
         : lie === 'carat' ? { ...claim, carat: Math.round(claim.carat * 0.72 * 100) / 100 } : claim;
     }
     const tells = lie ? [pick(r, ['Says “trust me” a lot', 'Price is too good', 'Won’t leave it with you', 'Paper’s “at the lab”'])] : [];
-    return dealer('tarrow', stoneO(real, claim, lie, { idText: 'Pawn license, matches' }), lie ? 0.45 + r() * 0.15 : 0.82, 'Neighbour! ' + describeStone(claim) + '. {ask}, and that’s a favour.', { tells });
+    const pl = lie === 'carat' ? 'plated' : lie; // a ring can't hide a light stone, so that lie becomes plated metal
+    const o = ringO(claim, claim.kind === 'diamond' ? pick(r, ['gold14w', 'gold14y', 'platinum']) : 'gold14y', Math.round((3 + r() * 2) * 10) / 10, pl, pl === 'plated' ? claim : real, { idText: 'Pawn license, matches' });
+    return dealer('tarrow', o, lie ? 0.45 + r() * 0.15 : 0.82, 'Neighbour! ' + o.name + '. {ask}, and that’s a favour.', { tells });
   }
   if (who === 'lou') {
     const metal = pick(r, ['gold14y', 'gold14y', 'gold18y', 'gold14w', 'silver925', 'platinum']), grams = metal === 'silver925' ? 10 * Math.round(6 + r() * 10) : Math.round(10 + r() * 20);
     const lie = metal === 'silver925' ? null : pick(r, [null, null, 'plated', 'short']);
-    return dealer('lou', metalO(metal, grams, lie, { realGrams: Math.round(grams * 0.78 * 10) / 10, idText: 'Dealer license, matches' }), 0.78 + r() * 0.06,
-      grams + ' grams of ' + METALS[metal].name.toLowerCase() + ' scrap. Spot’s {spot}/g. {ask}.', { tells: lie === 'short' ? ['Weighed it “at home”'] : [] });
+    return dealer('lou', chainO(metal, grams, lie, { realGrams: Math.round(grams * 0.78 * 10) / 10, idText: 'Dealer license, matches' }), 0.78 + r() * 0.06,
+      grams + ' grams of ' + METALS[metal].name.toLowerCase() + ' chain. Spot’s {spot}/g. {ask}.', { tells: lie === 'short' ? ['Weighed it “at home”'] : [] });
   }
-  return dealer('hood', stoneO(rDiamond(r), null, null, { hot: true, idText: '“John Smith”? Photo MISMATCH' }), 0.35, 'Loose diamond. {ask}. Cash. Don’t ask.', { tells: ['Keeps watching the door', 'Wants cash fast'] });
+  return dealer('hood', ringO(rDiamond(r), pick(r, ['gold14w', 'gold14y', 'platinum']), Math.round((3 + r() * 2) * 10) / 10, null, null, { hot: true, idText: '“John Smith”? Photo MISMATCH' }), 0.35, 'Diamond ring. {ask}. Cash. Don’t ask.', { tells: ['Keeps watching the door', 'Wants cash fast'] });
 }
 const BUYERS = {
   gerald: { budget: [300, 700], likes: ['gold', 'bold'], say: 'Howdy! A souvenir with real gold in it, maybe?' },
@@ -237,7 +265,7 @@ const SELLERS = [
   (r) => seller('jayden', { kind: 'piece', model: 'chain', type: 'necklace', name: '“14k” rope chain', real: { metal: 'brass', grams: 18, stone: null }, claim: { metal: 'gold14y', grams: 18, stone: null }, lie: 'plated', hot: false, idText: 'School ID', tags: ['bold', 'gold'] }, 260, 'Solid gold, bro. {ask}.', { tells: ['Talks fast'] }),
   (r) => seller('lindqvist', { kind: 'piece', model: 'solitaire', type: 'ring', name: 'Solitaire ring', real: { metal: 'gold14w', grams: 3.6, stone: C('cz', 1.0) }, claim: { metal: 'gold14w', grams: 3.6, stone: D(1.0, 'H', 'VS2', 'Very good') }, lie: 'cz', hot: false, idText: 'License, matches', tags: ['classic', 'white', 'diamond'] }, 600, 'My late husband said it was a full carat, dear. {ask}, please.'),
   (r) => seller('hood', { kind: 'piece', model: 'tennis_bracelet', type: 'bracelet', name: 'Diamond tennis bracelet', real: { metal: 'gold14w', grams: 14, stone: D(0.1, 'G', 'VS2', 'Good') }, claim: { metal: 'gold14w', grams: 14, stone: D(0.1, 'G', 'VS2', 'Good') }, lie: null, hot: true, idText: '“John Smith”? Photo MISMATCH', tags: ['flashy', 'diamond', 'white'], fixedValue: 2400 }, 900, '{ask}. Cash. Now, man.', { tells: ['Keeps watching the door'] }),
-  (r) => seller('mateo', { kind: 'metal', form: 'scrap', real: { metal: 'silver925', grams: 30 }, claim: { metal: 'silver925', grams: 30 }, lie: null, hot: false, idText: 'School ID, matches' }, 20, 'My grandma’s old silver spoons? Thirty grams. {ask}?'),
+  (r) => seller('mateo', chainO('silver925', 30, null, { idText: 'School ID, matches', name: 'Grandma’s silver chain' }), 25, 'My grandma’s old silver chain? Thirty grams. {ask}?'),
 ];
 
 /** The visitor list for a day and phase (plain data, safe to store in the save). */

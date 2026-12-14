@@ -18,6 +18,8 @@
   .corner.l { left: 14px; } .corner.r { right: 14px; }
   .corner:hover { color: #ffd27a; }
   .backbtn { position: fixed; top: 10px; right: 12px; z-index: 60; font: 800 15px Nunito, system-ui, sans-serif; color: #160f0c; background: #e8b83e; border: 2px solid #160f0c; border-radius: 10px; padding: 7px 14px; box-shadow: 0 3px 0 #160f0c; text-decoration: none; }
+  .backbtn.hole { top: 52px; background: #3a2a20; color: #f4ecd8; border-color: #e8b83e; box-shadow: 0 3px 0 #000; }
+  .backbtn.hole:hover { background: #4e3a2c; }
   .backbtn:hover { background: #f4cd62; transform: translateY(-1px); }
   .log { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); width: min(720px, 94vw); text-align: center; color: #f4ecd8; font-size: 15px; font-weight: 800; text-shadow: 0 2px 0 #160f0c, 0 0 8px #160f0c; pointer-events: none; }
   .actions { position: fixed; right: 3%; bottom: 4%; display: flex; gap: 10px; }
@@ -88,6 +90,7 @@
 <div class="loading" id="loading">Clearing the bench…</div>
 <div class="hud" id="hud"></div>
 <a class="backbtn" href="index.html">← Back to the counter</a>
+<a class="backbtn hole" href="mine.html" title="A loose floorboard behind the bench. There's a ladder down there.">🕳️ The hole in the floor</a>
 <div class="log" id="log"></div>
 <div id="tags"></div>
 <div class="verdict" id="verdict"></div>

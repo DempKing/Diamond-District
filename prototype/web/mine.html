@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diamond District: the mine</title>
+<meta name="claude:search" content="The mine under a cozy 3D jewelry shop: climb down a ladder through a hole in the back room floor into a lantern-lit tunnel, swing a pick at a glinting rock face and dig up rough garnets, sapphires, rubies, emeralds and diamonds. Deeper levels open as the shop's reputation grows. Rough stones go to a hired cutter, and cut stones can be sent to a lab for certification.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0807; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #22181a; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; }
+  .hud { position: fixed; top: 0; left: 50%; transform: translateX(-50%); display: flex; gap: 16px; align-items: center; padding: 7px 16px; background: rgba(18,12,9,.82); color: #f4ecd8; border-radius: 0 0 12px 12px; font-size: 14px; font-weight: 800; white-space: nowrap; z-index: 5; }
+  .hud b { color: #ffd27a; }
+  .hud .pips { letter-spacing: 1px; color: #ffd27a; } .hud .pips i { font-style: normal; opacity: .28; }
+  .backbtn { position: fixed; top: 10px; right: 12px; z-index: 60; font: 800 15px Nunito, system-ui, sans-serif; color: #160f0c; background: #e8b83e; border: 2px solid #160f0c; border-radius: 10px; padding: 7px 14px; box-shadow: 0 3px 0 #160f0c; cursor: pointer; }
+  .backbtn:hover { background: #f4cd62; }
+  .log { position: fixed; left: 50%; bottom: 4%; transform: translateX(-50%); width: min(720px, 94vw); text-align: center; color: #f4ecd8; font-size: 16px; font-weight: 800; text-shadow: 0 2px 0 #160f0c, 0 0 8px #160f0c; pointer-events: none; }
+  .levels { position: fixed; right: 14px; top: 58px; width: 230px; display: flex; flex-direction: column; gap: 7px; z-index: 5; }
+  .levels .t { font: 900 12px Nunito; letter-spacing: .08em; text-transform: uppercase; color: #c9b49a; text-shadow: 0 1px 0 #000; }
+  .lvl { text-align: left; background: #fbf5e6; border: 2px solid #160f0c; border-radius: 9px; padding: 6px 10px; box-shadow: 0 3px 0 #160f0c; cursor: pointer; font-family: 'Patrick Hand', cursive; color: #22181a; }
+  .lvl b { display: block; font-weight: 400; font-size: 20px; line-height: 1.05; }
+  .lvl span { font-size: 15px; color: #5a4a40; line-height: 1.1; display: block; }
+  .lvl.on { background: #e8b83e; }
+  .lvl:disabled { opacity: .5; cursor: default; box-shadow: none; border-style: dashed; }
+  .find { position: fixed; left: 50%; top: 18%; transform: translate(-50%, 0) rotate(-1.5deg); background: #fbf5e6; border: 3px solid #160f0c; box-shadow: 5px 6px 0 rgba(0,0,0,.45); padding: 10px 18px 12px; font-family: 'Patrick Hand', cursive; text-align: center; opacity: 0; transition: opacity .2s, transform .25s cubic-bezier(.3,1.8,.5,1); pointer-events: none; z-index: 6; }
+  .find.on { opacity: 1; transform: translate(-50%, 0) rotate(-1.5deg) scale(1); }
+  .find small { display: block; font: 900 12px Nunito; letter-spacing: .08em; text-transform: uppercase; color: #7a2e1e; }
+  .find b { font-weight: 400; font-size: 30px; }
+  .find span { display: block; font-size: 17px; color: #5a4a40; }
+  .intro { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8,5,4,.5); z-index: 50; }
+  .intro.on { display: flex; }
+  .intro .c { width: min(440px, 90vw); background: #fbf5e6; border: 3px solid #160f0c; box-shadow: 6px 8px 0 rgba(0,0,0,.45); padding: 18px 22px; font-family: 'Patrick Hand', cursive; transform: rotate(-.8deg); }
+  .intro h2 { margin: 0 0 6px; font-weight: 400; font-size: 32px; }
+  .intro p { margin: 0 0 8px; font-size: 19px; line-height: 1.25; }
+  .intro button { height: 44px; padding: 0 18px; border-radius: 10px; border: 3px solid #160f0c; font: 900 16px Nunito, sans-serif; cursor: pointer; box-shadow: 0 4px 0 #160f0c; background: #e8b83e; }
+  .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f4ecd8; font-weight: 800; }
+  @media (max-width: 700px) { .levels { top: auto; bottom: 64px; width: 180px; } .lvl span { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 75% at 50% 50%,rgba(0,0,0,0) 45%,rgba(4,2,1,.75) 100%)"></div>
+<div class="loading" id="loading">Climbing down…</div>
+<div class="hud" id="hud"></div>
+<button class="backbtn" id="up" type="button">↑ Climb the ladder</button>
+<div class="levels" id="levels"></div>
+<div class="find" id="find"></div>
+<div class="log" id="log"></div>
+<div class="intro" id="intro"><div class="c">
+  <h2>A hole in the floor</h2>
+  <p>Behind the bench in the back room, a loose floorboard finally gave way. Underneath: a rickety ladder, and a tunnel somebody dug long before you rented the place.</p>
+  <p>The rock glitters in the lantern light. Click a glint to swing the pick. You can manage <b id="introSwings">12</b> good swings a day.</p>
+  <p>Whatever you dig up comes out <b>rough</b>. Rough can’t be set or sold online: hire a cutter from the 💎 Gems list, then send the cut stones to the lab to get them certified.</p>
+  <button id="introGo" type="button">Grab the pick</button>
+</div></div>
+<script type="module" src="./mine.js"></script>
+</body>
+</html>
