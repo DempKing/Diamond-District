@@ -872,7 +872,7 @@ const HOT_LIST = ['Rolex Datejust, two-tone', 'Pearl strand, 7 mm, gold clasp', 
 let hotState = { lines: HOT_LIST, match: -1, pen: -1, circle: 0 };
 function hotLines(o) {
   const lines = HOT_LIST.slice();
-  if (o?.hot) { lines.splice(3, 0, o.kind === 'stone' ? 'Loose diamond ' + o.real.carat.toFixed(2) + ' ct ' + o.real.color : o.hotText || o.name + ', 14k white, 40 dia'); return { lines: lines.slice(0, 8), match: 3 }; }
+  if (o?.hot) { lines.splice(3, 0, o.kind === 'stone' ? 'Loose diamond ' + o.real.carat.toFixed(2) + ' ct ' + o.real.color : (o.hotText || o.name + ', 14k white, 40 dia')); return { lines: lines.slice(0, 8), match: 3 }; }
   return { lines, match: -1 };
 }
 function drawHot() {
@@ -1019,7 +1019,10 @@ function lensNoteFor(o, f) {
   if (k === 'pearl') return { title: 'Nacre, not paint', body: 'Fine growth lines in the lustre. Real pearl.' };
   return { title: 'Natural ' + GEMS[k].name.toLowerCase(), body: 'Silk needles and growth lines inside. ' + real.grade + ' colour.' };
 }
-let lensClose = null;
+let lensClose = null, lensTimer = 0;
+// the loupe lowers itself after a look, like the scale; turning the piece keeps it up until a moment after letting go
+const LENS_HOLD = 1000; // ms
+function armLensTimer() { clearTimeout(lensTimer); lensTimer = setTimeout(() => lensClose?.(), LENS_HOLD); }
 async function animLoupe(v, o, f) {
   homeOf(loupeG); piece.userData.anim = true;
   addLensDetails(piece, o);
@@ -1038,7 +1041,8 @@ async function animLoupe(v, o, f) {
   await tween(0.7, (k) => { lens.open = Math.min(1, k * 2.5); lens.dist = lerp(far, dist, k); lens.yaw = lerp(yaw0, 0, k); lens.pitch = lerp(pitch0, 0.6, k); });
   $('lensnote').classList.add('on'); animPhase = 'lens';
   skipAnim = false;
-  await new Promise((res) => { lensClose = res; });
+  await new Promise((res) => { lensClose = res; armLensTimer(); });
+  clearTimeout(lensTimer);
   $('lensnote').classList.remove('on');
   camTo(BASE, 0.5);
   await tween(0.4, (k) => { lens.open = 1 - k; });
@@ -1057,7 +1061,7 @@ function renderLens() {
 // drag to turn the piece under the loupe; a click without a drag lowers it
 let drag = null;
 addEventListener('pointerdown', (e) => {
-  if (lensMode) { drag = { x: e.clientX, y: e.clientY, moved: 0 }; return; }
+  if (lensMode) { clearTimeout(lensTimer); drag = { x: e.clientX, y: e.clientY, moved: 0 }; return; }
   if (animating && !e.target.closest?.('#ddm-veil, .ddm-btn')) skipAnim = true;
 }, true);
 addEventListener('pointermove', (e) => {
@@ -1065,7 +1069,7 @@ addEventListener('pointermove', (e) => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
   piece.rotation.y += dx * 0.012; lens.pitch = THREE.MathUtils.clamp(lens.pitch - dy * 0.006, 0.12, 1.35);
 }, true);
-addEventListener('pointerup', () => { if (lensMode && drag && drag.moved < 6) lensClose?.(); drag = null; }, true);
+addEventListener('pointerup', () => { if (lensMode && drag) { if (drag.moved < 6) lensClose?.(); else armLensTimer(); } drag = null; }, true);
 
 const TOOL_ANIM = { loupe: animLoupe, scale: (v, o, f) => animScale(o, f), acid: (v, o, f) => animAcid(o, f), hot: (v, o, f) => animHot(o, f), id: animID };
 async function animate(fn) {
@@ -1637,9 +1641,20 @@ function pick(e) {
   let o = hit?.object; while (o && !o.userData.tool) o = o.parent; return o ? o.userData.tool : null;
 }
 renderer.domElement.addEventListener('pointermove', (e) => {
-  const k = termOpen || animating ? null : pick(e); hovered = k; renderer.domElement.style.cursor = k && usable(k) ? 'pointer' : 'default';
+  const k = termOpen || animating ? null : pick(e); hovered = k; renderer.domElement.style.cursor = k && (usable(k) || (APPRAISE.has(k) && toolRefusal(k))) ? 'pointer' : 'default';
 });
+// why a bench tool can't be used right now, so a click on it never does nothing
+function toolRefusal(k) {
+  if (termOpen || busy || !C) return '';
+  const v = cur();
+  if (!v) return C.phase === 'evening' ? 'The shop is closed.' : 'Nobody at the window. Tools check what someone is selling.';
+  if (!v.offer) return v.type === 'buyer' ? 'They’re buying, not selling. Nothing to check.' : v.type === 'commission' ? 'They want something made. Nothing to check.' : 'Nothing to check here.';
+  if (C.used[k]) return 'Already checked: ' + fact(v.offer, k) + '.';
+  if (late()) return 'No time for another check today.';
+  return '';
+}
 function clickThing(k) {
+  if (k && APPRAISE.has(k) && !usable(k)) { const why = toolRefusal(k); if (why) { sfx('click'); toast(why); } return; }
   if (!k || !usable(k)) return;
   if (APPRAISE.has(k)) return useTool(k);
   if (k === 'crt') return openTerminal();
