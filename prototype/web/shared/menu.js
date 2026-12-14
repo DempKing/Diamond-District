@@ -5,6 +5,7 @@
 // Opens with the ☰ button (top-left) or Esc. Scenes can also call menu.open() / menu.close().
 import { load, save, reset, slotInfo, activeSlot, dayName } from './state.js';
 import { sfx, soundControls, SOUND_CSS } from './audio.js';
+import { installOrders } from './orders.js';
 
 const SCENES = {
   counter: { label: 'Shop counter', href: 'index.html', icon: '🛎️' },
@@ -41,7 +42,7 @@ const CSS = `
 .ddm-card .dd-sound{margin:10px 0 0 34px}
 ` + SOUND_CSS;
 
-export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay = null, beforeLeave = null, extra = [] } = {}) {
+export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay = null, beforeLeave = null, extra = [], getState = load, onDeliver = null } = {}) {
   if (!document.getElementById('ddm-style')) {
     const st = document.createElement('style'); st.id = 'ddm-style'; st.textContent = CSS; document.head.appendChild(st);
     if (!document.querySelector('link[href*="Patrick+Hand"]')) {
@@ -97,7 +98,9 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); veil.classList.contains('on') ? close() : open(); } });
   // Stop clicks inside the menu from reaching the 3D scene underneath.
   for (const t of ['pointerdown', 'pointerup', 'click', 'pointermove', 'wheel']) veil.addEventListener(t, (e) => e.stopPropagation());
-  const api = { open, close, get isOpen() { return veil.classList.contains('on'); } };
+  // the Orders button (commission tracker) sits under the menu button in every scene
+  const orders = installOrders({ scene, getState, onDeliver });
+  const api = { open, close, orders, get isOpen() { return veil.classList.contains('on') || orders.isOpen; } };
   window.__menu = api;
   return api;
 }

@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { installMenu } from './shared/menu.js';
+import { deliverOrder } from './shared/orders.js';
 import { music, sfx, preload } from './shared/audio.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone } from './shared/state.js';
 import { CHARS, CATCH, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
@@ -1097,6 +1098,7 @@ function pieceInfo(p) {
   const kinds = [], melee = [];
   const add = (s) => { if (!s) return; if (typeof s === 'string') { const r = G.stones.find((x) => x.id === s) || (p.stonesUsed || []).find((x) => x.id === s); if (r) (r.melee ? melee : kinds).push(r.kind); else if (GEMS[s]) kinds.push(s); } else if (s.kind) (s.melee ? melee : kinds).push(s.kind); };
   add(p.stoneKind);
+  if (Array.isArray(p.stoneKinds)) kinds.push(...p.stoneKinds); // the bench records these when it makes the piece
   if (Array.isArray(p.stones)) p.stones.forEach(add); else if (p.stones) Object.values(p.stones).flat().forEach(add);
   if (!kinds.length && d.stones) ['center', 'side', 'accent', ...Object.keys(d.stones)].forEach((g) => (d.stones[g] || []).forEach(add));
   if (!kinds.length && d.stoneKinds) kinds.push(...d.stoneKinds); // remembered by rememberDesignStones() before the bench used the stones
@@ -1293,6 +1295,17 @@ function handOver() {
   return next('Delivered ' + c.client + '’s ' + c.type + '. Collected ' + money(bal) + (happy ? '. Rep +3.' : '. They paid less: the piece fell short of the brief.'), 1100);
 }
 
+// Deliver a finished commission from the Orders list, without waiting for the client to come in.
+function deliverFromList(id) {
+  const v = cur();
+  if (v?.type === 'pickup' && v.commissionId === id && !busy) return handOver();
+  const r = deliverOrder(G, id); if (!r) return;
+  if (C.queue) C.queue = C.queue.filter((q, i) => i <= C.qi || q.commissionId !== id); // they won't come in for it now
+  sfx(r.happy ? 'deal' : 'buy'); sfx('cash', { delay: 0.35 });
+  C.log = 'Delivered ' + r.c.client + '’s ' + r.c.type + (r.c.courier ? ' by courier' : '') + '. Collected ' + money(r.bal) + (r.happy ? '. Rep +3.' : '. They paid less: the piece fell short of the brief.');
+  save(G); refreshCase(); sync();
+}
+
 // ---------- evening ----------
 function closeDay() {
   const T = C.today, losses = [], notes = [];
@@ -1310,7 +1323,7 @@ function closeDay() {
       losses.push({ label: r.label, amount: loss, note: 'Lab report: ' + LIE_NAME[r.lie] + '. Really ' + r.realLabel + ', worth ' + money(r.real) + '.' });
     }
   }
-  for (const c of openCommissions()) if (c.due <= G.day) { c.status = 'expired'; G.rep -= 3; notes.push(c.client + '’s ' + c.type + ' was due today and isn’t ready. They cancelled. Rep −3.'); }
+  for (const c of openCommissions()) if (c.due <= G.day) { c.status = 'expired'; G.rep -= 3; G.pieces.forEach((p) => { if (p.commissionId === c.id && p.status !== 'sold') { p.status = 'case'; delete p.commissionId; } }); notes.push(c.client + '’s ' + c.type + ' was due today and isn’t ready. They cancelled. Rep −3.'); }
   G.cash -= RENT;
   const sales = T.sales.reduce((a, s) => a + s.amount, 0), lost = losses.reduce((a, l) => a + l.amount, 0);
   C.evening = { losses, notes, rent: RENT, sales, lost, spent: [...T.supplies, ...T.walkins].reduce((a, s) => a + s.cost, 0), profit: sales - RENT - lost, cashEnd: G.cash, rep: G.rep - T.repStart };
@@ -1473,7 +1486,7 @@ addEventListener('keydown', (e) => {
   if (animating && e.key === 'Escape') { e.stopImmediatePropagation(); skipAnim = true; return; }
   if (!termOpen) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); closeTerminal(); } if (e.key === '1') { termTab = 'bullion'; sync(); } if (e.key === '2') { termTab = 'stones'; sync(); } }, true);
 preload();
-installMenu({ scene: 'counter', onRestartDay: () => restartDay(), onNextDay: () => endDayOrNext(), beforeLeave: () => save(G) });
+installMenu({ scene: 'counter', onRestartDay: () => restartDay(), onNextDay: () => endDayOrNext(), beforeLeave: () => save(G), getState: () => G, onDeliver: (id) => deliverFromList(id) });
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
 // ---------- picking + hover ----------

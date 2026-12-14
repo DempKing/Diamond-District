@@ -13,7 +13,7 @@ Hosting: GitHub Pages, Settings → Pages → Deploy from a branch → `claude/g
 ## Layout
 
 - `design/canvas/` – the design canvas mock-ups (game overview, counter screen, workbench minigame, art direction, customer component). Each `.dc.html` is one artboard; `canvas.json` lays them out.
-- `prototype/web/` – the playable prototype (three.js 0.170, loaded from jsDelivr). `shared/state.js` holds the save data and item tables; `shared/menu.js` is the in-game menu. Serve the folder and open `menu.html`:
+- `prototype/web/` – the playable prototype (three.js 0.170, loaded from jsDelivr). `shared/state.js` holds the save data and item tables; `shared/menu.js` is the in-game menu; `shared/orders.js` tracks commissions (what each still needs, time left, delivery) behind the 📋 Orders button. Serve the folder and open `menu.html`:
   `cd prototype/web && python3 -m http.server 8000`
 - `prototype/shot.cjs` – Playwright screenshot/click test for the prototype.
 - `prototype/tests/` – Playwright runs: `play.cjs` (scripted days at the counter), `bench_shot.cjs` (workbench crafts), `e2e.cjs` (all scenes load, menu works). They expect a local three.js copy, since they serve a local build.

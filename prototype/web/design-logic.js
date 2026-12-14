@@ -27,12 +27,28 @@ export function settingsFor(d) {
 }
 
 export function defaultDesign() {
-  return { id: null, name: 'Untitled piece', type: 'ring', metal: 'gold14y', profile: 'comfort', width: 2.4, thickness: 1.7, size: 7, setting: 'solitaire4', cut: 'round',
+  return { id: null, name: 'Untitled piece', autoName: true, type: 'ring', metal: 'gold14y', profile: 'comfort', width: 2.4, thickness: 1.7, size: 7, setting: 'solitaire4', cut: 'round',
     finish: 'high', stones: { center: [], side: [], accent: [] }, engraving: '', style: 'stud', bracelet: 'tennis', chain: 'cable', length: 18 };
+}
+const SETTING_WORD = { solitaire4: 'Solitaire', solitaire6: 'Solitaire', bezel: 'Bezel', halo: 'Halo', threeStone: 'Three-Stone', pave: 'Pavé', channel: 'Channel', none: '' };
+const PIECE_WORD = { ring: 'Ring', pendant: 'Pendant', earrings: 'Earrings', bracelet: 'Bracelet', necklace: 'Necklace' };
+/** A name from the metal, the main stone and the piece, e.g. "18k Rose Gold Sapphire Halo Ring" or "Sterling Silver Pendant".
+ *  The studio uses it until the player types a name of their own (design.autoName). */
+export function autoName(d, state) {
+  const metal = (METALS[d.metal]?.name || '').replace(/\b(yellow|white|rose|fine|gold|silver)\b/g, (w) => w[0].toUpperCase() + w.slice(1)).replace(/^(\d+k) Fine Gold/, '$1 Gold');
+  const first = (g) => ((d.stones || {})[g] || []).map((id) => stoneById(state, id)).find(Boolean);
+  const st = first('center') || first('side') || first('accent');
+  const gem = st ? (GEMS[believedKind(st)]?.name || '').replace('Blue topaz', 'Blue Topaz').replace('Cubic zirconia', 'CZ').replace('Glass-filled ruby', 'Ruby') : '';
+  const set = st ? SETTING_WORD[d.setting] || '' : '';
+  const join = (...w) => w.filter(Boolean).join(' ');
+  const piece = PIECE_WORD[d.type] || '';
+  // drop the setting word, then the gold colour, until the name fits the 32-character name box
+  return [join(metal, gem, set, piece), join(metal, gem, piece), join(metal.replace(/ (Yellow|White|Rose) Gold/, ' Gold'), gem, piece)].find((n) => n.length <= 32) || join(gem || metal, piece);
 }
 /** Fill in anything an older or partial design is missing, and drop settings that don't fit the piece. */
 export function normalize(d) {
   const n = { ...defaultDesign(), ...d, stones: { center: [], side: [], accent: [], ...(d.stones || {}) } };
+  n.autoName = d.autoName ?? (!d.name || d.name === 'Untitled piece'); // older saves keep the names they were given
   if (!settingsFor(n).includes(n.setting)) n.setting = settingsFor(n)[0];
   if (!CUTS[n.cut]) n.cut = 'round';
   if (!FINISHES[n.finish]) n.finish = n.finish === 'polish' ? 'high' : 'high';

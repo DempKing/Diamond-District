@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BenchGame, PTS, appraise, CHIP_MULT, BENCH_HOURS, GROUPS, designStones } from './bench-logic.js';
 import { load, save, reset as resetSave, METALS, GEMS, SETTINGS, stoneValue } from './shared/state.js';
 import { installMenu } from './shared/menu.js';
+import { openOrders, orderStatus, fitsOrder, orderPay, deliverOrder } from './shared/orders.js';
 import { music, sfx as play, preload, getPrefs } from './shared/audio.js';
 music('workshop'); preload(['masterwork', 'good', 'botch', 'stamp', 'buy', 'click']);
 
@@ -563,25 +564,42 @@ function drawStrip(st, pos, struck) {
 }
 function setSlider(pos) { slider.position.x = -GW / 2 + 0.04 * GW / (STRIP_W / STRIP_W) * 0 + (40 / STRIP_W) * GW + ((STRIP_W - 80) / STRIP_W) * GW * pos / 100; }
 
-// ---------- design cards: sketch-pad pages on the bench, one per saved design ----------
-const CARD_W = 0.13, CARD_H = 0.17;
-let cards = [];
+// ---------- the pattern book: one closed book on the bench; click it to open the recipe book overlay ----------
 const hex = (c) => '#' + new THREE.Color(c).getHexString();
-function stoneLine(s) { const g = GEMS[s.kind] || GEMS.cz; return (s.claimed ? GEMS[s.claimed]?.name || g.name : g.name) + ' ' + (s.carat ?? 0).toFixed(2) + ' ct' + (s.grade ? ' ' + s.grade : s.color ? ' ' + s.color : ''); }
-function buildCards() {
-  cards.forEach((c) => { scene.remove(c.g); c.tex.dispose(); });
-  const list = game.designs().slice(-5), n = list.length;
-  cards = list.map((d, i) => {
-    const tex = canvasTex(384, 500, () => {});
-    const g = new THREE.Group();
-    const mesh = new THREE.Mesh(new RoundedBoxGeometry(CARD_W, CARD_H, 0.0015, 2, 0.0007), [M.paper, M.paper, M.paper, M.paper, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }), M.paper]);
-    mesh.castShadow = mesh.receiveShadow = true; g.add(mesh); mesh.userData.card = d.id;
-    const off = i - (n - 1) / 2;
-    const base = { p: V(off * 0.145, 0.05 - Math.abs(off) * 0.004, 0.25 - Math.abs(off) * 0.012), rz: off * -0.05 };
-    g.position.copy(base.p); g.rotation.set(-0.95, 0, base.rz); scene.add(g);
-    return { d, g, mesh, tex, base, lift: 0, awayT: mode === 'pick' ? 0 : 1, away: mode !== 'pick' };
+const TAB_COLORS = ['#c8432f', '#2f6b4f', '#2f5fb8', '#8a4fd0', '#a8621a', '#1e7a8a'];
+const BOOK = { w: 0.15, d: 0.2, h: 0.028 };
+const bookCoverTex = canvasTex(512, 660, (g, w, h) => {
+  g.fillStyle = '#2c4a3a'; g.fillRect(0, 0, w, h);
+  const r = rand(5); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(0,0,0,${r() * 0.12})`; g.fillRect(r() * w, r() * h, 2 + r() * 3, 2 + r() * 3); } // leather grain
+  g.strokeStyle = '#d9b25a'; g.lineWidth = 6; g.strokeRect(34, 34, w - 68, h - 68); g.lineWidth = 2; g.strokeRect(48, 48, w - 96, h - 96);
+  g.fillStyle = '#e8c56a'; g.textAlign = 'center'; g.font = '64px ' + HAND; g.fillText('Patterns', w / 2, 230);
+  g.font = '34px ' + HAND; g.fillText('& commissions', w / 2, 284);
+  gemIcon(g, w / 2, 400, 44, '#e8c56a');
+});
+const bookG = put(new THREE.Group(), 0, 0, 0.2);
+bookG.rotation.y = 0.1;
+const leather = new THREE.MeshStandardMaterial({ color: 0x2c4a3a, roughness: 0.7 });
+const coverTop = new THREE.MeshStandardMaterial({ map: bookCoverTex, roughness: 0.65 });
+const pagesMat = new THREE.MeshStandardMaterial({ color: 0xf3e9cf, roughness: 0.95 });
+const bookParts = [];
+{
+  const cover = (y) => { const m = new THREE.Mesh(new RoundedBoxGeometry(BOOK.w, 0.004, BOOK.d, 2, 0.0015), [leather, leather, coverTop, leather, leather, leather]); m.position.y = y; m.castShadow = m.receiveShadow = true; bookG.add(m); bookParts.push(m); return m; };
+  cover(0.002); cover(BOOK.h - 0.002);
+  const block = new THREE.Mesh(new THREE.BoxGeometry(BOOK.w - 0.008, BOOK.h - 0.007, BOOK.d - 0.008), pagesMat); block.position.set(0.003, BOOK.h / 2, 0); block.castShadow = block.receiveShadow = true; bookG.add(block); bookParts.push(block);
+  const spine = new THREE.Mesh(new RoundedBoxGeometry(0.008, BOOK.h, BOOK.d, 2, 0.003), leather); spine.position.set(-BOOK.w / 2 + 0.002, BOOK.h / 2, 0); spine.castShadow = true; bookG.add(spine); bookParts.push(spine);
+}
+// coloured tabs sticking out of the fore edge: gold for all patterns, one per open commission
+let bookTabs = [];
+function buildBookTabs() {
+  bookTabs.forEach((t) => bookG.remove(t)); bookTabs = [];
+  const orders = openOrders(game.s).slice(0, 6), cols = ['#e8b83e', ...orders.map((_, i) => TAB_COLORS[i % TAB_COLORS.length])];
+  cols.forEach((c, i) => {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.0012, 0.022), new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.6 }));
+    t.position.set(BOOK.w / 2 + 0.004, BOOK.h * 0.25 + (i % 3) * 0.006, -BOOK.d / 2 + 0.03 + i * 0.03); t.castShadow = true; bookG.add(t); bookTabs.push(t); bookParts.push(t);
   });
 }
+const book3d = { lift: 0, hover: false, awayT: 0, away: false };
+function stoneLine(s) { const g = GEMS[s.kind] || GEMS.cz; return (s.claimed ? GEMS[s.claimed]?.name || g.name : g.name) + ' ' + (s.carat ?? 0).toFixed(2) + ' ct' + (s.grade ? ' ' + s.grade : s.color ? ' ' + s.color : ''); }
 function sketchPiece(g, d, x, y) {
   // a quick pencil sketch of the design
   const stones = designStones(d, game.s), col = (s) => (s ? hex((GEMS[s.kind] || GEMS.cz).color) : '#ccc');
@@ -597,38 +615,107 @@ function sketchPiece(g, d, x, y) {
   }
   g.restore();
 }
-function drawCard(c) {
-  const d = c.d, chk = game.check(d.id), plan = chk.plan, sel = picked === d.id;
-  redraw(c.tex, (g, w, h) => {
-    g.fillStyle = sel ? '#fff7dc' : PAPER; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(120,150,170,.18)'; g.lineWidth = 1.5; for (let y = 40; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } for (let x = 0; x < w; x += 24) { g.beginPath(); g.moveTo(x, 40); g.lineTo(x, h); g.stroke(); }
-    // spiral binding holes
-    for (let x = 24; x < w; x += 30) { g.fillStyle = '#3a2a20'; g.beginPath(); g.arc(x, 18, 6, 0, 7); g.fill(); g.strokeStyle = '#9aa0a6'; g.lineWidth = 3; g.beginPath(); g.arc(x, 10, 9, 0.3, 2.8); g.stroke(); }
-    g.fillStyle = '#22181a'; g.font = '44px ' + HAND; g.fillText(d.name, 18, 76);
-    sketchPiece(g, d, w - 76, 146);
-    let y = 122; g.font = '30px ' + HAND;
-    const line = (txt, col = '#3a2e28') => { g.fillStyle = col; g.fillText(txt, 18, y); y += 33; };
-    const m = METALS[d.metal];
-    g.fillStyle = hex(m?.color ?? 0xcccccc); g.fillRect(18, y - 19, 16, 16); g.strokeStyle = INK; g.lineWidth = 2; g.strokeRect(18, y - 19, 16, 16);
-    g.fillStyle = '#22181a'; g.fillText((m?.name ?? d.metal).replace(' gold', ''), 42, y); y += 33;
-    line(d.type[0].toUpperCase() + d.type.slice(1) + ' · ' + (SETTINGS[d.setting]?.name ?? 'plain'));
-    line(plan.metalGrams + ' g · ' + ({ high: 'high polish', brushed: 'brushed', hammered: 'hammered' }[d.finish] || 'high polish'));
-    const st = GROUPS.flatMap((k) => plan.stones[k]);
-    if (!st.length) line('no stones');
-    else { const first = st.filter(Boolean)[0]; line(first ? stoneLine(first) : 'stone missing!', first ? '#22181a' : '#a8221a'); if (st.length > 1) line('+ ' + (st.length - 1) + ' more stone' + (st.length > 2 ? 's' : '')); }
-    y = Math.max(y, 300);
-    g.strokeStyle = '#22181a'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, y - 18); g.lineTo(w - 18, y - 18); g.stroke();
-    g.fillStyle = '#3a2e28'; g.font = '28px ' + HAND; g.fillText(plan.stages.length + ' steps · ' + plan.hours + ' h · diff ×' + plan.difficulty, 18, y + 10);
-    g.fillStyle = '#1e5a3e'; g.font = '42px ' + HAND; g.fillText('base $' + plan.baseValue, 18, y + 50);
-    g.save(); g.translate(w / 2, h - 34); g.rotate(-0.05);
-    g.strokeStyle = g.fillStyle = chk.ok ? '#1e5a3e' : '#a8221a'; g.lineWidth = 4; g.font = '900 21px Nunito, sans-serif'; g.textAlign = 'center';
-    let label = chk.ok ? (sel ? 'CLICK AGAIN TO START' : 'READY') : chk.reason.toUpperCase();
-    while (g.measureText(label).width > w - 60) label = label.slice(0, -2);
-    const tw = g.measureText(label).width + 22; g.strokeRect(-tw / 2, -22, tw, 36); g.fillText(label, 0, 5); g.restore();
-    if (sel) { g.strokeStyle = '#e8b83e'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); }
-  });
-}
 let picked = null;
+// ---------- the recipe book overlay: tabs for all patterns and for each open commission ----------
+const bookEl = document.getElementById('book');
+const escH = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+const BK = { open: false, tab: 'all', sel: null };
+const bookOpen = () => BK.open;
+function bookTabsList() {
+  const orders = openOrders(game.s);
+  return [{ id: 'all', label: 'All patterns', color: '#e8b83e' }, ...orders.map((c, i) => {
+    const st = orderStatus(game.s, c);
+    return { id: c.id, label: c.client.replace(/^(Mr|Mrs|Ms|Dr)\.? /, ''), sub: st.ready ? 'ready' : st.daysLeft <= 0 ? 'today!' : st.daysLeft + 'd', color: TAB_COLORS[i % TAB_COLORS.length], order: c, st };
+  })];
+}
+function tabDesigns(tab) {
+  const ds = game.designs();
+  if (tab.id === 'all') return ds;
+  return ds.filter((d) => fitsOrder(game.s, d, tab.order));
+}
+function sketchCanvas(d) {
+  const c = document.createElement('canvas'); c.width = 260; c.height = 170; const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(120,150,170,.25)'; g.lineWidth = 1; for (let x = 0; x < 260; x += 20) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 170); g.stroke(); } for (let y = 0; y < 170; y += 20) { g.beginPath(); g.moveTo(0, y); g.lineTo(260, y); g.stroke(); }
+  g.save(); g.translate(130, 92); g.scale(1.6, 1.6); sketchPiece(g, d, 0, 0); g.restore();
+  return c;
+}
+function renderBook() {
+  const tabs = bookTabsList();
+  let tab = tabs.find((t) => t.id === BK.tab); if (!tab) { tab = tabs[0]; BK.tab = 'all'; }
+  const list = tabDesigns(tab);
+  if (BK.sel && !list.some((d) => d.id === BK.sel)) BK.sel = null;
+  if (!BK.sel) BK.sel = (list.find((d) => game.check(d.id).ok) || list[0])?.id || null;
+  // left page: the order (on a commission tab) and the list of patterns
+  let left = '';
+  if (tab.order) {
+    const st = tab.st, c = tab.order;
+    left += `<h2 style="color:${tab.color}">${escH(st.title)}</h2><div class="due${st.urgent ? ' urgent' : ''}">${escH(st.due)} · budget $${c.budget.toLocaleString()}</div>`
+      + `<div class="brief">${escH(st.what)}${c.likes?.length ? ' · likes ' + escH(c.likes.join(', ')) : ''}</div>`
+      + `<div class="lab">Still needed</div>` + st.needs.map((n) => `<div class="need${n.done ? ' done' : ''}"><b>${n.done ? '✓' : '○'}</b><span>${escH(n.label)}${n.note ? `<small>${escH(n.note)}</small>` : ''}</span></div>`).join('')
+      + `<div class="lab">Patterns that fit</div>`;
+  } else left += `<h2>All patterns</h2><div class="brief">${list.length} pattern${list.length === 1 ? '' : 's'} · ${game.hoursLeft()} of ${BENCH_HOURS} bench hours left tonight</div><div class="lab">Pick one to make</div>`;
+  left += list.map((d) => {
+    const chk = game.check(d.id), forC = d.commissionId && openOrders(game.s).find((c) => c.id === d.commissionId);
+    return `<button type="button" class="pat${BK.sel === d.id ? ' on' : ''}" data-pat="${d.id}"><span class="nm">${escH(d.name)}</span>`
+      + `<span class="meta">${escH(d.type)} · ${escH((METALS[d.metal]?.name ?? d.metal).replace('Sterling silver', 'silver'))} · ${chk.plan?.hours ?? '?'} h${forC ? ' · for ' + escH(forC.client) : ''}</span>`
+      + `<span class="chip ${chk.ok ? 'ok' : 'no'}">${chk.ok ? 'ready' : 'missing'}</span></button>`;
+  }).join('') || `<div class="none">${tab.order ? 'No pattern fits this order yet.' : 'No patterns yet.'} <a href="design.html${tab.order ? '?for=' + tab.order.id : ''}">Sketch one in the design studio →</a></div>`;
+  if (tab.order && list.length) left += `<a class="more" href="design.html?for=${tab.order.id}">+ Sketch another for ${escH(tab.order.client)}</a>`;
+  // right page: the selected pattern
+  let right = '';
+  const d = BK.sel && game.design(BK.sel);
+  if (tab.order && tab.st.ready) {
+    // the piece is made: hand it over from here
+    const p = tab.st.piece, c = tab.order, pay = orderPay(c, p);
+    right += `<h2>${escH(p.name)}</h2><div class="brief">${escH(p.grade)} · worth $${p.value}${p.chipped ? ' · chipped' : ''}</div>`
+      + `<div class="row"><span>Agreed</span><span>$${c.budget}</span></div><div class="row"><span>Deposit paid</span><span>$${c.deposit}</span></div>`
+      + `<div class="row big"><span>Balance</span><span>$${pay - c.deposit}</span></div>`
+      + `<div class="note">${pay === c.budget ? escH(c.client) + ' pays in full. Rep +3.' : 'Worth less than 70% of the budget, so ' + escH(c.client) + ' pays only $' + pay + '.'}</div>`
+      + `<button type="button" class="craft" id="bookDeliver">🎁 Deliver to ${escH(c.client)} · collect $${pay - c.deposit}</button>`;
+  } else if (d) {
+    const chk = game.check(d.id), plan = chk.plan, stones = GROUPS.flatMap((k) => plan.stones[k]);
+    const order = tab.order || (d.commissionId && openOrders(game.s).find((c) => c.id === d.commissionId)) || null;
+    right += `<h2>${escH(d.name)}</h2><div class="sketch"></div>`
+      + `<div class="row"><span>Metal</span><span>${escH(METALS[d.metal]?.name ?? d.metal)} · ${plan.metalGrams} g</span></div>`
+      + `<div class="row"><span>Setting</span><span>${escH(SETTINGS[d.setting]?.name ?? 'Plain metal')} · ${escH({ high: 'high polish', brushed: 'brushed', hammered: 'hammered' }[d.finish] || 'high polish')}</span></div>`
+      + `<div class="row"><span>Stones</span><span>${stones.length ? escH(stones.filter(Boolean).slice(0, 2).map(stoneLine).join(', ')) + (stones.length > 2 ? ' +' + (stones.length - 2) : '') + (stones.some((x) => !x) ? ' <em>(missing)</em>' : '') : 'none'}</span></div>`
+      + `<div class="row"><span>Steps</span><span>${escH(plan.stages.map((x) => x.label).join(' → '))}</span></div>`
+      + `<div class="row"><span>Bench time</span><span>${plan.hours} h · difficulty ×${plan.difficulty}</span></div>`
+      + `<div class="row big"><span>Base value</span><span>$${plan.baseValue}</span></div>`
+      + (order ? `<div class="note">${escH(order.client)} pays the full $${order.budget} if the finished piece is worth at least $${Math.round(order.budget * 0.7)}.</div>` : '')
+      + `<button type="button" class="craft" id="bookCraft"${chk.ok ? '' : ' disabled'}>${chk.ok ? (order ? 'Craft for ' + escH(order.client) : 'Craft it') + ' · ' + plan.hours + ' h' : escH(chk.reason)}</button>`;
+  } else right += `<h2>&nbsp;</h2><div class="none">${list.length ? 'Pick a pattern on the left.' : tab.order ? 'Sketch a pattern for this order in the design studio, then come back.' : ''}</div>`;
+  bookEl.innerHTML = `<div class="spread"><button type="button" class="shut" id="bookShut" aria-label="Close the book">✕</button>`
+    + `<div class="page l">${left}</div><div class="page r">${right}</div>`
+    + `<div class="tabs">${tabs.map((t) => `<button type="button" class="tab${t.id === tab.id ? ' on' : ''}" data-tab="${t.id}" style="--c:${t.color}">${escH(t.label)}${t.sub ? `<small>${escH(t.sub)}</small>` : ''}</button>`).join('')}</div></div>`;
+  const sk = bookEl.querySelector('.sketch'); if (sk && d) sk.appendChild(sketchCanvas(d));
+}
+function openBook(tabId) {
+  if (mode !== 'pick') return;
+  if (tabId) BK.tab = tabId;
+  BK.open = true; renderBook(); bookEl.classList.add('on'); play('page'); syncUI();
+}
+function closeBook() { if (!BK.open) return; BK.open = false; bookEl.classList.remove('on'); play('click'); syncUI(); }
+bookEl.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const t = e.target.closest('[data-tab]'), p = e.target.closest('[data-pat]');
+  if (e.target === bookEl || e.target.closest('#bookShut')) return closeBook();
+  if (t) { BK.tab = t.dataset.tab; BK.sel = null; play('page'); renderBook(); return; }
+  if (p) { BK.sel = p.dataset.pat; picked = BK.sel; play('click'); renderBook(); syncUI(); return; }
+  if (e.target.closest('#bookDeliver')) {
+    const r = deliverOrder(game.s, BK.tab); if (!r) return;
+    save(game.s); play(r.happy ? 'good' : 'buy'); R().log = 'Delivered ' + r.c.client + '’s ' + r.c.type + '. Collected $' + r.bal + '.';
+    BK.tab = 'all'; BK.sel = null; buildBookTabs(); renderBook(); syncUI(); return;
+  }
+  if (e.target.closest('#bookCraft')) {
+    const id = BK.sel, tab = BK.tab;
+    if (!id || !game.check(id).ok) return;
+    BK.open = false; bookEl.classList.remove('on');
+    startPiece(id, tab !== 'all' ? tab : null);
+  }
+});
+for (const t of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) bookEl.addEventListener(t, (e) => e.stopPropagation());
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && BK.open) { e.preventDefault(); e.stopImmediatePropagation(); closeBook(); } }, true);
 
 // ---------- job ticket (sketch pad prop on the right) ----------
 function drawTicket() {
@@ -638,7 +725,7 @@ function drawTicket() {
     g.strokeStyle = '#cfe0ee'; g.lineWidth = 2; for (let y = 96; y < h; y += 46) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     g.strokeStyle = '#e8a8a0'; g.beginPath(); g.moveTo(56, 0); g.lineTo(56, h); g.stroke();
     g.fillStyle = '#22181a'; g.font = '46px ' + HAND;
-    if (!d || !r.plan) { g.fillText('Tonight’s bench', 66, 74); g.font = '34px ' + HAND; g.fillStyle = '#5a4a40'; ['Pick a design from', 'the sketch pad pages.', '', 'Hours left: ' + game.hoursLeft() + ' / ' + BENCH_HOURS, 'In the case: $' + game.caseValue()].forEach((t, k) => g.fillText(t, 66, 132 + k * 46)); return; }
+    if (!d || !r.plan) { g.fillText('Tonight’s bench', 66, 74); g.font = '34px ' + HAND; g.fillStyle = '#5a4a40'; ['Open the pattern book', 'and pick a pattern.', '', 'Hours left: ' + game.hoursLeft() + ' / ' + BENCH_HOURS, 'In the case: $' + game.caseValue()].forEach((t, k) => g.fillText(t, 66, 132 + k * 46)); return; }
     g.fillText(d.name, 66, 74);
     let y = 132;
     r.plan.stages.forEach((st, i) => {
@@ -894,11 +981,11 @@ function beginStage() {
   gauge.visible = true; drawStrip(st, 0); setSlider(0);
   syncUI();
 }
-function startPiece(id) {
-  if (!game.start(id)) { syncUI(); return; }
+function startPiece(id, commissionId = null) {
+  if (!game.start(id, commissionId)) { syncUI(); return; }
   picked = null; buildPiece(game.design());
   work.visible = true;
-  cards.forEach((c) => { c.away = true; });
+  book3d.away = true;
   beginStage();
 }
 function onStrike(res) {
@@ -924,7 +1011,7 @@ function showEnd() {
 }
 function nextPiece() {
   game.next(); mode = 'pick'; buildPiece(null); work.visible = false; $('card').style.display = 'none';
-  buildCards(); cards.forEach((c) => { c.away = false; }); frameCam('pick'); syncUI();
+  buildBookTabs(); book3d.away = false; frameCam('pick'); syncUI();
 }
 
 // ---------- UI ----------
@@ -935,15 +1022,15 @@ function syncUI() {
   $('hud').innerHTML = `The Workbench · Night ${s.day} <span>Bench hours <b>${game.hoursLeft()} / ${BENCH_HOURS}</b></span><span>Case <b>$${game.caseValue()}</b></span>${metals}<span>Stones <b>${s.stones.length}</b></span>`;
   const act = $('act');
   if (mode === 'live' || mode === 'intro') { act.style.display = ''; act.disabled = mode !== 'live'; act.innerHTML = game.stage().verb + '<kbd>Space</kbd>'; }
-  else if (mode === 'pick' && picked) { const c = game.check(picked); act.style.display = ''; act.disabled = !c.ok; act.innerHTML = 'Craft: ' + game.design(picked).name + ' · ' + c.plan.hours + ' h'; }
+  else if (mode === 'pick' && !bookOpen()) { act.style.display = ''; act.disabled = false; act.innerHTML = '📖 Open the pattern book<kbd>Space</kbd>'; }
   else act.style.display = 'none';
   let log = r.log;
   if (mode === 'pick') {
     const any = game.designs().some((d) => game.check(d.id).ok);
-    log = picked ? (game.check(picked).ok ? 'Metal, stones and bench time check out. Click again to start.' : game.check(picked).reason + '.') : !game.designs().length ? 'No designs saved yet. Sketch one in the design studio.' : any ? r.log : 'Nothing you can make tonight with this stock. Back to the counter for supplies.';
+    log = bookOpen() ? 'Pick a pattern, or a commission tab to see what that order still needs.' : !game.designs().length ? 'No designs saved yet. Sketch one in the design studio.' : any ? r.log : 'Nothing you can make tonight with this stock. Back to the counter for supplies.';
   } else if (mode === 'intro' || mode === 'live') { const st = game.stage(); log = st.how + (st.f > 1.05 ? ` (difficulty ×${st.f})` : ''); }
   $('log').textContent = log;
-  cards.forEach(drawCard); drawTicket();
+  if (bookOpen()) renderBook(); drawTicket();
 }
 let verdictT = 0;
 function showVerdict(res) {
@@ -962,34 +1049,33 @@ function renderCard() {
   card.innerHTML = `<h2>${d.name}</h2><div class="sub">Craftsmanship ${Math.round(f.q * 100)}% · ${r.results.reduce((a, x) => a + x.p, 0)} of ${3 * r.results.length} points</div>
     <div class="stamp pre" id="stamp" style="color:${col}">${f.grade}</div>${rows}
     <div class="math">${math}</div>
-    <div class="btns"><button class="go" id="caseBtn" type="button">Put in display case</button><button class="back" id="backBtn" type="button">Back to counter</button></div>`;
+    <div class="btns"><button class="go" id="caseBtn" type="button">${f.piece.commissionId ? 'Set aside for ' + (game.s.commissions.find((c) => c.id === f.piece.commissionId)?.client ?? 'the client') : 'Put in display case'}</button><button class="back" id="backBtn" type="button">Back to counter</button></div>`;
   card.style.display = 'flex';
   $('caseBtn').onclick = (e) => { e.stopPropagation(); play('buy'); nextPiece(); };
   $('backBtn').onclick = (e) => { e.stopPropagation(); play('click'); setTimeout(() => { location.href = 'index.html'; }, 120); };
   setTimeout(() => { if ($('stamp')) { $('stamp').classList.remove('pre'); play('stamp'); } }, 250);
 }
-$('act').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAudio(); if (mode === 'live') onStrike(game.strike()); else if (mode === 'pick' && picked) startPiece(picked); };
+$('act').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAudio(); if (mode === 'live') onStrike(game.strike()); else if (mode === 'pick') openBook(); };
 
 // ---------- input ----------
 // shared in-game menu (top-left button + Esc); the camera never follows the mouse
-const menu = installMenu({ scene: 'bench', beforeLeave: () => save(game.s) });
-const menuOpen = () => menu && menu.isOpen;
+const menu = installMenu({ scene: 'bench', beforeLeave: () => save(game.s), getState: () => game.s });
+const menuOpen = () => (menu && menu.isOpen) || bookOpen();
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-let hoverCard = null;
-function cardAt(e) { mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const h = ray.intersectObjects(cards.map((c) => c.mesh), false)[0]; return h ? h.object.userData.card : null; }
-renderer.domElement.addEventListener('pointermove', (e) => { if (mode !== 'pick') { hoverCard = null; renderer.domElement.style.cursor = mode === 'live' ? 'crosshair' : 'default'; return; } hoverCard = cardAt(e); renderer.domElement.style.cursor = hoverCard ? 'pointer' : 'default'; });
+function bookAt(e) { mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); return !!ray.intersectObjects(bookParts, false)[0]; }
+renderer.domElement.addEventListener('pointermove', (e) => { if (mode !== 'pick') { book3d.hover = false; renderer.domElement.style.cursor = mode === 'live' ? 'crosshair' : 'default'; return; } book3d.hover = bookAt(e); renderer.domElement.style.cursor = book3d.hover ? 'pointer' : 'default'; });
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (menuOpen() || e.button !== 0) return;
   initAudio();
   if (mode === 'live') { onStrike(game.strike()); return; }
-  if (mode === 'pick') { const id = cardAt(e); if (!id) return; if (picked === id && game.check(id).ok) startPiece(id); else { picked = id; syncUI(); } }
+  if (mode === 'pick' && bookAt(e)) openBook();
 });
 addEventListener('keydown', (e) => {
   if (e.code !== 'Space' && e.code !== 'Enter') return;
   if (menuOpen() || (e.target && e.target.closest && e.target.closest('button, a'))) return;
   e.preventDefault(); initAudio();
   if (mode === 'live') onStrike(game.strike());
-  else if (mode === 'pick' && picked) startPiece(picked);
+  else if (mode === 'pick') openBook();
   else if (mode === 'done') nextPiece();
 });
 
@@ -1016,13 +1102,11 @@ function frame() {
   const pg = pose.userData.goal; if (pg) { const a = 1 - Math.exp(-dt * 7); pose.position.lerp(pg.p, a); pose.quaternion.slerp(pg.q, a); }
   if (work.userData.kick) { work.userData.kick = Math.max(0, work.userData.kick - dt * 6); work.position.y = PIN.y - 0.003 * Math.sin(work.userData.kick * Math.PI); }
   if (work.userData.jiggle) { work.position.x = PIN.x + Math.sin(t * 70) * 0.0004; work.userData.jiggle = 0; } else work.position.x = PIN.x;
-  // design cards: lift on hover/select, slide away while crafting
-  cards.forEach((c) => {
-    c.lift += ((picked === c.d.id ? 1 : hoverCard === c.d.id ? 0.5 : 0) - c.lift) * Math.min(1, dt * 10);
-    c.awayT += ((c.away ? 1 : 0) - c.awayT) * Math.min(1, dt * 5);
-    c.g.position.set(c.base.p.x * (1 + c.awayT * 1.6), c.base.p.y + c.lift * 0.02 - c.awayT * 0.02, c.base.p.z + c.lift * 0.01 - c.awayT * 0.5);
-    c.g.visible = c.awayT < 0.98;
-  });
+  // pattern book: lifts on hover, slides off the bench while crafting
+  book3d.lift += ((book3d.hover && !bookOpen() ? 1 : 0) - book3d.lift) * Math.min(1, dt * 10);
+  book3d.awayT += ((book3d.away ? 1 : 0) - book3d.awayT) * Math.min(1, dt * 5);
+  bookG.position.set(-book3d.awayT * 0.5, book3d.lift * 0.012, 0.2 - book3d.awayT * 0.3);
+  bookG.visible = book3d.awayT < 0.98;
   if (flame.visible) flameMats.forEach(({ m, o, mesh }, i) => { m.opacity = o * (0.85 + 0.15 * Math.sin(t * 40 + i * 2)); mesh.scale.set(1, 1, 0.92 + 0.1 * Math.sin(t * 33 + i)); });
   // particles
   for (let k = 0; k < NP; k++) {
@@ -1052,13 +1136,16 @@ window.__bench = {
   state: () => { const r = R(), s = game.s; return { mode, modeT, log: r.log, phase: r.phase, designId: r.designId, stage: r.stage, key: game.stageKey(), group: game.stage()?.group ?? null, stageInfo: game.stage() ? { ...game.stage() } : null, pos: r.pos, results: r.results.map((x) => ({ ...x })), final: r.final ? { ...r.final } : null, plan: r.plan ? { hours: r.plan.hours, metalGrams: r.plan.metalGrams, baseValue: r.plan.baseValue, stages: r.plan.stages.map((x) => x.label) } : null, hoursLeft: game.hoursLeft(), metals: { ...s.metals }, stones: s.stones.length, pieces: s.pieces.map((p) => ({ ...p })), designs: s.designs.map((d) => d.id), chips: piece.chips || 0, slump: piece.P ? piece.P.slump : 0, roughness: piece.metal ? piece.metal.roughness : null }; },
   isLive: () => mode === 'live',
   plan: (id) => game.plan(id),
-  pick: (id) => { if (mode !== 'pick') return false; picked = id; syncUI(); return true; },
-  start: (id) => { if (mode !== 'pick') return false; startPiece(id); return mode === 'intro'; },
+  pick: (id) => { if (mode !== 'pick') return false; picked = BK.sel = id; syncUI(); return true; },
+  start: (id, commissionId = null) => { if (mode !== 'pick') return false; startPiece(id, commissionId); return mode === 'intro'; },
+  openBook: (tab) => { openBook(tab); return BK.open; },
+  closeBook: () => { closeBook(); return true; },
+  book: () => ({ ...BK }),
   strike: (pos) => { if (mode !== 'live') return false; onStrike(game.strike(pos)); return true; },
   hold: (pos) => { if (mode !== 'live') return false; R().pos = pos; frozen = true; setSlider(pos); if (game.stage().type === 'gauge') drawStrip(game.stage(), pos); return true; }, // park the marker (screenshots)
   // merge stock/designs into the shared save (tests; the design studio does this for real)
   release: () => { frozen = false; return true; },
-  inject: ({ metals = {}, stones = [], designs = [] } = {}) => { const s = game.s; Object.entries(metals).forEach(([k, g]) => { s.metals[k] = (s.metals[k] || 0) + g; }); s.stones.push(...stones); s.designs.push(...designs); save(s); if (mode === 'pick') { buildCards(); syncUI(); } return true; },
+  inject: ({ metals = {}, stones = [], designs = [] } = {}) => { const s = game.s; Object.entries(metals).forEach(([k, g]) => { s.metals[k] = (s.metals[k] || 0) + g; }); s.stones.push(...stones); s.designs.push(...designs); save(s); if (mode === 'pick') { buildBookTabs(); syncUI(); } return true; },
   cam: (p, l) => { camGoal.pos.set(...p); camGoal.look.set(...l); camera.position.set(...p); camLook.set(...l); },
   next: () => nextPiece(),
   reset: () => { game.attach(resetSave()); nextPiece(); return game.s.designs.map((d) => d.id); },
@@ -1068,8 +1155,10 @@ window.__bench = {
 (async () => {
   try { await Promise.all([document.fonts.load('30px "Patrick Hand"'), document.fonts.load('900 30px Nunito')]); } catch (e) { /* fonts optional */ }
   placeGauge(); work.visible = false;
-  buildCards(); syncUI();
+  redraw(bookCoverTex, bookCoverTex.userData.draw); // now that the hand font is in
+  buildBookTabs(); syncUI();
   $('loading').remove();
+  { const tab = new URLSearchParams(location.search).get('tab'); if (tab) openBook(tab); } // from the Orders list
   window.__ready = true;
   frame();
 })();
