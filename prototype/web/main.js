@@ -1020,7 +1020,7 @@ function lensNoteFor(o, f) {
 }
 let lensClose = null, lensTimer = 0;
 // the loupe lowers itself after a look, like the scale; turning the piece keeps it up until a moment after letting go
-const LENS_HOLD = 3200; // ms
+const LENS_HOLD = 1000; // ms
 function armLensTimer() { clearTimeout(lensTimer); lensTimer = setTimeout(() => lensClose?.(), LENS_HOLD); }
 async function animLoupe(v, o, f) {
   homeOf(loupeG); piece.userData.anim = true;
