@@ -1531,7 +1531,9 @@ function screenOf(k) {
 function teach() {
   if (!C || busy || animating || lensMode || camMoving) return;
   const T = tutorial, v = cur(), ph = C.phase, left = (p) => () => C.phase !== p, gone = () => cur() !== v;
-  T.placeAt(ph === 'evening' ? [{ left: 14, bottom: 18 }] : [{ left: 14, top: 140 }, { left: 14, bottom: 20 }, { right: 14, top: 250 }]);
+  // the card must never sit over a bench tool (the hot sheet hangs right where the top-left spot is)
+  T.placeAt(ph === 'evening' ? [{ left: 14, bottom: 18 }] : [{ left: 14, top: 140 }, { left: 14, bottom: 76 }, { right: 14, top: 250 }, { center: true, top: 56 }],
+    () => [...APPRAISE].flatMap((k) => [tagEls[k], screenOf(k)]));
   if (termOpen) { T.tip('terminalOpen', { at: '#term .tabs', stale: () => !termOpen }); return; }
   T.tip('welcome', { at: '#hud .ph' });
   if (v?.offer) {
