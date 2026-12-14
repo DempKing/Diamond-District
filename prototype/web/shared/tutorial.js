@@ -77,7 +77,7 @@ function read() {
 }
 function write(t) { try { localStorage.setItem(tutorialKey(slotNow()), JSON.stringify(t)); } catch {} }
 
-let els = null, current = null, queue = [], spots = [{ left: 14, top: 140 }], spotI = 0, raf = 0, toastT = 0;
+let els = null, current = null, queue = [], spots = [{ left: 14, top: 140 }], avoid = null, spotI = 0, raf = 0, toastT = 0;
 function mount() {
   if (els) return els;
   if (!document.getElementById('ddt-style')) { const st = document.createElement('style'); st.id = 'ddt-style'; st.textContent = CSS; document.head.appendChild(st); }
@@ -100,14 +100,18 @@ function place(i) {
   const r = spotRect(spots[i], card.offsetWidth || 330, card.offsetHeight || 220);
   card.style.left = r.left + 'px'; card.style.top = r.top + 'px';
 }
+const pad = (b) => (b.point ? { left: b.x - 34, top: b.y - 34, right: b.x + 34, bottom: b.y + 34 } : { left: b.left - 8, top: b.top - 8, right: b.left + b.width + 8, bottom: b.top + b.height + 8 });
 const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 /** Keep the card off what it points at: stay put unless it covers a target, then take the first spot that doesn't. */
 function dodge(boxes) {
   const { card } = mount(), w = card.offsetWidth, h = card.offsetHeight;
-  const rects = boxes.map((b) => (b.point ? { left: b.x - 34, top: b.y - 34, right: b.x + 34, bottom: b.y + 34 } : { left: b.left - 8, top: b.top - 8, right: b.left + b.width + 8, bottom: b.top + b.height + 8 }));
-  const clear = (i) => !rects.some((r) => hits(spotRect(spots[i], w, h), r));
-  if (spotI < spots.length && clear(spotI)) return place(spotI);
-  const i = spots.findIndex((_, k) => clear(k));
+  const rects = boxes.map(pad);
+  const keep = avoid ? targetBoxes(avoid).map(pad) : []; // things the player must still be able to click
+  const clear = (i, list) => !list.some((r) => hits(spotRect(spots[i], w, h), r));
+  const all = [...rects, ...keep];
+  if (spotI < spots.length && clear(spotI, all)) return place(spotI);
+  let i = spots.findIndex((_, k) => clear(k, all));
+  if (i < 0) i = spots.findIndex((_, k) => clear(k, rects));
   place(i >= 0 ? i : 0);
 }
 
@@ -176,8 +180,9 @@ function flash(msg) { const { toast } = mount(); toast.textContent = msg; toast.
 export const tutorial = {
   TIPS,
   /** Where the tip card may sit in this scene, best first: [{ left|right|center, top|bottom }] in px.
-   *  The card takes the first spot that doesn't cover what the tip points at. */
-  placeAt(list) { const next = Array.isArray(list) ? list : [list]; if (JSON.stringify(next) === JSON.stringify(spots)) return; spots = next; spotI = 0; if (current) dodge(targetBoxes(current.at)); },
+   *  The card takes the first spot that doesn't cover what the tip points at, nor anything `keepClear()` returns
+   *  (same target forms as `at`: things the player must still be able to click while the tip is up). */
+  placeAt(list, keepClear = null) { avoid = keepClear; const next = Array.isArray(list) ? list : [list]; if (JSON.stringify(next) === JSON.stringify(spots)) return; spots = next; spotI = 0; if (current) dodge(targetBoxes(current.at)); },
   /** Show tip `id` once, if the tutorial is on. Safe to call every frame or every sync: repeats are ignored. */
   tip(id, opts = {}) {
     if (!TIPS[id]) { console.warn('tutorial: no tip', id); return false; }
