@@ -88,7 +88,7 @@ export const settable = (st) => !!st && !isUncut(st) && !isAway(st);
 /** Can it be listed online? Uncut stones can't (and nothing that's out at the cutter or lab). */
 export const sellableOnline = (st) => !!st && !isUncut(st) && !isAway(st);
 export function describeRough(st) { return (+st.carat).toFixed(2) + ' ct rough ' + GEMS[st.kind].name.toLowerCase(); }
-/** A rough stone's worth as is: about a third of what a trade cutter would get out of it (stoneValue handles `rough`). */
+/** A rough stone's worth as is: about a quarter of what a trade cutter would get out of it (stoneValue handles `rough`). */
 export const roughValue = (st) => stoneValue(st);
 
 // ---------- certification ----------
@@ -118,22 +118,26 @@ export function canCertify(st) {
 }
 
 // ---------- cutters ----------
-// yield: share of the rough's weight left after cutting. cuts: odds of each cut grade. bump: chance to lift a coloured
-// gem's grade one step. fee: [minimum $, share of the cut stone's expected value]. hire: one-time retainer.
+// yield: share of the rough's weight left after cutting. Each better cutter saves clearly more of it, so the same rough
+// comes back as a bigger stone. cuts: odds of each cut grade. bump: chance to lift the stone's quality one step (a
+// coloured gem's grade, a diamond's clarity, by cutting a flaw away). slip: chance a careless cut costs it one step.
+// fee: [minimum $, share of the cut stone's expected value]. hire: one-time retainer.
 // A percentage fee keeps cheap rough worth cutting while big stones still cost real money.
 export const CUTTERS = [
-  { id: 'sal', name: 'Sal Okonkwo', title: 'Kitchen-table cutter', chapter: 0, hire: 150, fee: [5, 0.15], days: 2, yield: [0.36, 0.44],
-    cuts: { Fair: 35, Good: 50, 'Very good': 15 }, bump: 0, quip: 'Cash up front. I don’t do pear shapes.' },
-  { id: 'mira', name: 'Mira Castell', title: 'Trade cutter, 47th Street', chapter: 1, hire: 600, fee: [10, 0.17], days: 2, yield: [0.44, 0.5],
-    cuts: { Good: 30, 'Very good': 55, Excellent: 15 }, bump: 0.1, quip: 'Bring me clean rough and I’ll make it sing.' },
-  { id: 'dov', name: 'Dov Lerner', title: 'Diamond polisher, third generation', chapter: 2, hire: 2000, fee: [25, 0.19], days: 3, yield: [0.48, 0.54],
-    cuts: { 'Very good': 50, Excellent: 50 }, bump: 0.2, quip: 'My grandfather cut for the old houses. So do I.' },
-  { id: 'ines', name: 'Inès Varga', title: 'Master cutter', chapter: 3, hire: 6000, fee: [50, 0.21], days: 3, yield: [0.52, 0.58],
-    cuts: { 'Very good': 10, Excellent: 90 }, bump: 0.35, quip: 'I see the stone before I touch it.' },
+  { id: 'sal', name: 'Sal Okonkwo', title: 'Kitchen-table cutter', chapter: 0, hire: 150, fee: [5, 0.15], days: 2, yield: [0.1, 0.18],
+    cuts: { Fair: 45, Good: 45, 'Very good': 10 }, bump: 0, slip: 0.3, quip: 'Cash up front. I don’t do pear shapes.' },
+  { id: 'mira', name: 'Mira Castell', title: 'Trade cutter, 47th Street', chapter: 1, hire: 600, fee: [10, 0.17], days: 2, yield: [0.2, 0.28],
+    cuts: { Fair: 10, Good: 40, 'Very good': 45, Excellent: 5 }, bump: 0.05, slip: 0.12, quip: 'Bring me clean rough and I’ll make it sing.' },
+  { id: 'dov', name: 'Dov Lerner', title: 'Diamond polisher, third generation', chapter: 2, hire: 2000, fee: [25, 0.19], days: 3, yield: [0.3, 0.38],
+    cuts: { Good: 10, 'Very good': 50, Excellent: 40 }, bump: 0.15, slip: 0.03, quip: 'My grandfather cut for the old houses. So do I.' },
+  { id: 'ines', name: 'Inès Varga', title: 'Master cutter', chapter: 3, hire: 6000, fee: [50, 0.21], days: 3, yield: [0.4, 0.5],
+    cuts: { 'Very good': 15, Excellent: 85 }, bump: 0.3, slip: 0, quip: 'I see the stone before I touch it.' },
 ];
 export const cutterById = (id) => CUTTERS.find((c) => c.id === id) || null;
 export const cutterOpen = (s, c) => storyChapter(s) >= c.chapter;
-export const hired = (s, c) => (s.cutters || []).includes(c.id);
+/** The shop works with one cutter at a time: the best one hired. Hiring a better one lets the old one go. */
+export const myCutter = (s) => [...CUTTERS].reverse().find((c) => (s.cutters || []).includes(c.id)) || null;
+export const hired = (s, c) => !!c && myCutter(s)?.id === c.id;
 export const cutFee = (c, st) => Math.max(c.fee[0], Math.round(stoneValue(cutResult(st, c, () => 0.5, true)) * c.fee[1] / 5) * 5);
 
 /** Hire a cutter (pays the retainer). Returns '' on success or a reason. */
@@ -142,24 +146,36 @@ export function hireCutter(s, id) {
   if (!c) return 'No such cutter.';
   if (!cutterOpen(s, c)) return unlockText(c.chapter) + '.';
   if (hired(s, c)) return c.name + ' already works for you.';
+  const old = myCutter(s);
+  if (old && CUTTERS.indexOf(c) < CUTTERS.indexOf(old)) return old.name + ' already cuts better than ' + c.name + '.';
   if (s.cash < c.hire) return 'You need $' + c.hire.toLocaleString() + ' to hire ' + c.name + '.';
-  s.cash -= c.hire; (s.cutters ||= []).push(c.id);
-  (s.log ||= []).push(`Hired ${c.name} (${c.title.toLowerCase()}) for $${c.hire}.`);
+  s.cash -= c.hire; s.cutters = [c.id];
+  (s.log ||= []).push(`Hired ${c.name} (${c.title.toLowerCase()}) for $${c.hire}.` + (old ? ` ${old.name} moves on.` : ''));
   return '';
 }
 
 /** What cutting `st` with cutter `c` gives (pure, uses r for the dice). `estimate` uses the potential's middle. */
-export function cutResult(st, c, r = Math.random, estimate = false) {
+export function cutResult(st, c, r = Math.random, estimate = false, forceStep = null) {
   const y = c.yield[0] + r() * (c.yield[1] - c.yield[0]);
   const carat = Math.max(0.05, Math.round(st.carat * y * 100) / 100);
   const cut = estimate ? Object.keys(c.cuts)[Math.floor(Object.keys(c.cuts).length / 2)] : pickW(r, c.cuts);
   const pot = st.potential || {};
   const { uncut, potential, away, ...rest } = st;
-  if (st.kind === 'diamond') return { ...rest, carat, color: pot.color || 'H', clarity: pot.clarity || 'SI1', cut };
-  let grade = pot.grade || 'AA';
-  if (!estimate && r() < c.bump) grade = GRADES[Math.min(GRADES.length - 1, GRADES.indexOf(grade) + 1)];
-  return { ...rest, carat, grade };
+  // one roll for the cutter's hand: a slip costs a step of quality, a fine cut lifts one (estimates assume neither)
+  const hand = estimate ? 0.5 : r(), step = forceStep ?? (hand < (c.slip || 0) ? -1 : hand > 1 - (c.bump || 0) ? 1 : 0);
+  const shift = (list, v) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(v) - step))]; // lists are best first
+  if (st.kind === 'diamond') return { ...rest, carat, color: pot.color || 'H', clarity: shift(CLARITIES, pot.clarity || 'SI1'), cut };
+  return { ...rest, carat, grade: shift([...GRADES].reverse(), pot.grade || 'AA') };
 }
+
+/** The cut stone's likely worth with cutter `c`, less the fee: middle yield and cut, slips counted at their odds. */
+export function cutNet(st, c) {
+  const mid = stoneValue(cutResult(st, c, () => 0.5, true));
+  const slipped = stoneValue(cutResult(st, c, () => 0.5, true, -1));
+  return Math.round(mid * (1 - (c.slip || 0)) + slipped * (c.slip || 0)) - cutFee(c, st);
+}
+/** True when the rough is likely worth more as is than what `c` would hand back after the fee. */
+export const cutLoses = (st, c) => isUncut(st) && cutNet(st, c) < roughValue(st);
 
 /** Send a rough stone to a hired cutter. Pays the fee now; the stone comes back cut after c.days. */
 export function sendToCutter(s, stoneId, cutterId) {
@@ -250,7 +266,8 @@ const CSS = `
 .ddg-acts button:hover{background:#e8b83e}
 .ddg-acts button:disabled{opacity:.45;cursor:default;background:#eee}
 .ddg-badge{display:inline-block;font:900 11px Nunito;letter-spacing:.06em;text-transform:uppercase;border:2px solid currentColor;border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:2px}
-.ddg-badge.uncut{color:#8a5a1a}.ddg-badge.cert{color:#1e5a3e}.ddg-badge.away{color:#2f5fb8}
+.ddg-badge.uncut{color:#8a5a1a}.ddg-badge.cert{color:#1e5a3e}.ddg-badge.away{color:#2f5fb8}.ddg-badge.loss{color:#a8221a}
+.ddg-acts button.loss{border-color:#a8221a;color:#a8221a}
 .ddg-msg{font:400 19px 'Patrick Hand',cursive;color:#1e5a3e;min-height:22px;margin:4px 0}
 .ddg-msg.red{color:#a8221a}
 .ddg-empty{font:400 19px 'Patrick Hand',cursive;color:#7a6a5e;margin:10px 0}
@@ -285,21 +302,26 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
   function stonesView(s) {
     const loose = (s.stones || []).filter((x) => !x.melee);
     const rough = loose.filter(isUncut), cut = loose.filter((x) => !isUncut(x));
-    const crew = CUTTERS.filter((c) => hired(s, c));
+    const crew = myCutter(s) ? [myCutter(s)] : [];
     const row = (st) => {
-      let badges = '', acts = '';
+      let badges = '', acts = '', lossNote = '';
       if (isAway(st)) badges += `<span class="ddg-badge away">${esc(awayText(s, st))}</span>`;
       else if (isUncut(st)) {
         badges += '<span class="ddg-badge rough">Uncut</span>';
+        const losers = crew.filter((c) => cutLoses(st, c));
+        if (crew.length && losers.length === crew.length) badges += '<span class="ddg-badge loss">Worth more uncut</span>';
         acts = crew.length
-          ? crew.map((c) => `<button data-cut="${st.id}" data-who="${c.id}" ${s.cash < cutFee(c, st) ? 'disabled' : ''}>✂ ${esc(c.name.split(' ')[0])} · ${money(cutFee(c, st))} · ${c.days}d</button>`).join('')
+          ? crew.map((c) => `<button data-cut="${st.id}" data-who="${c.id}" ${s.cash < cutFee(c, st) ? 'disabled' : ''}${cutLoses(st, c) ? ` class="loss" title="${esc(c.name.split(' ')[0])}’s cut is likely worth less than this rough, after the fee"` : ''}>✂ ${esc(c.name.split(' ')[0])} · ${money(cutFee(c, st))} · ${c.days}d${cutLoses(st, c) ? ' ⚠' : ''}</button>`).join('')
           : '<button data-tab="cutters">Hire a cutter →</button>';
+        if (losers.length) lossNote = losers.length === crew.length
+          ? ' · Worth more uncut: ' + losers[0].name.split(' ')[0] + '’s cut likely won’t beat that after the fee'
+          : '';
       } else {
         if (isCertified(st)) badges += '<span class="ddg-badge cert">Certified</span>';
         const why = canCertify(st);
         if (!why) acts = Object.entries(CERT_SPEEDS).map(([k, sp]) => `<button data-cert="${st.id}" data-speed="${k}" ${s.cash < certFee(st, k) ? 'disabled' : ''}>🔬 ${sp.label} · ${money(certFee(st, k))} · ${sp.days}d</button>`).join('');
       }
-      const worth = isUncut(st) ? 'Rough, worth about ' + money(roughValue(st)) + ' as is' : isAway(st) ? '' : (isCertified(st) ? 'Lab report ' + esc(st.cert.no) + ' · worth ' + money(stoneValue(st)) : !(Object.keys(st.checked || {}).length || st.revealed === true) ? 'Unchecked. The lab will say what it really is' : 'No lab report yet · worth ' + money(stoneValue(st)) + ', about ' + money(stoneValue({ ...st, cert: { no: '?' } })) + ' certified');
+      const worth = isUncut(st) ? 'Rough, worth about ' + money(roughValue(st)) + ' as is' + lossNote : isAway(st) ? '' : (isCertified(st) ? 'Lab report ' + esc(st.cert.no) + ' · worth ' + money(stoneValue(st)) : !(Object.keys(st.checked || {}).length || st.revealed === true) ? 'Unchecked. The lab will say what it really is' : 'No lab report yet · worth ' + money(stoneValue(st)) + ', about ' + money(stoneValue({ ...st, cert: { no: '?' } })) + ' certified');
       return `<div class="ddg-row${isAway(st) ? ' off' : ''}"><div><div class="ddg-nm">${esc(stoneName(st))}${badges}</div><div class="ddg-meta">${worth}</div></div><div class="ddg-acts">${acts}</div></div>`;
     };
     return `<div class="ddg-sec">Rough from the mine · ${rough.length}</div>`
@@ -312,11 +334,12 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
   function cuttersView(s) {
     const ch = storyChapter(s);
     return `<div class="ddg-meta">Chapter ${ch}: ${esc(CHAPTERS[ch].title)}. Better cutters take your calls as the shop’s name grows.</div>`
-      + CUTTERS.map((c) => {
-        const open = cutterOpen(s, c), mine = hired(s, c);
+      + CUTTERS.filter((c) => !myCutter(s) || CUTTERS.indexOf(c) >= CUTTERS.indexOf(myCutter(s))).map((c) => {
+        const mine = hired(s, c), open = mine || cutterOpen(s, c);
         const best = Object.keys(c.cuts).slice(-1)[0];
-        const meta = `Keeps ${Math.round(c.yield[0] * 100)}–${Math.round(c.yield[1] * 100)}% of the weight · cuts up to ${best.toLowerCase()} · ${c.days} days · ${Math.round(c.fee[1] * 100)}% of the stone’s value (min $${c.fee[0]})`;
-        const act = mine ? '<span class="ddg-badge cert">On your crew</span>'
+        const hand = c.slip ? `slips on ${Math.round(c.slip * 100)}% of stones` : `lifts quality on ${Math.round(c.bump * 100)}% of stones`;
+        const meta = `Keeps ${Math.round(c.yield[0] * 100)}–${Math.round(c.yield[1] * 100)}% of the weight · cuts up to ${best.toLowerCase()} · ${hand} · ${c.days} days · ${Math.round(c.fee[1] * 100)}% of the stone’s value (min $${c.fee[0]})`;
+        const act = mine ? '<span class="ddg-badge cert">Your cutter</span>'
           : open ? `<button data-hire="${c.id}" ${s.cash < c.hire ? 'disabled' : ''}>Hire · ${money(c.hire)}</button>`
           : `<span class="ddg-meta">🔒 ${esc(unlockText(c.chapter))}</span>`;
         return `<div class="ddg-row${open ? '' : ' off'}"><div><div class="ddg-nm">${esc(c.name)} <span class="ddg-meta">· ${esc(c.title)}</span></div><div class="ddg-meta">${meta}</div>${open ? `<div class="ddg-quip">“${esc(c.quip)}”</div>` : ''}</div><div class="ddg-acts">${act}</div></div>`;
@@ -342,7 +365,7 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
     const s = getState();
     if (b.dataset.tab) { tab = b.dataset.tab; msg = ''; sfx('page'); return refresh(); }
     if (b.dataset.go) { save(s); location.href = b.dataset.go; return; }
-    if (b.dataset.hire) { const why = hireCutter(s, b.dataset.hire); if (!why) sfx('deal'); return commit(why || cutterById(b.dataset.hire).name + ' is on your crew. Send them rough from the Stones tab.', !!why); }
+    if (b.dataset.hire) { const why = hireCutter(s, b.dataset.hire); if (!why) sfx('deal'); return commit(why || cutterById(b.dataset.hire).name + ' is your cutter now. Send them rough from the Stones tab.', !!why); }
     if (b.dataset.cut) { const why = sendToCutter(s, b.dataset.cut, b.dataset.who); if (!why) sfx('order'); return commit(why || 'Sent to ' + cutterById(b.dataset.who).name + '.', !!why); }
     if (b.dataset.cert) { const why = sendToLab(s, b.dataset.cert, b.dataset.speed); if (!why) sfx('order'); return commit(why || 'Couriered to the ' + LAB.name + '.', !!why); }
   });
