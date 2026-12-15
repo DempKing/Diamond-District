@@ -66,6 +66,9 @@
   #term .cur { animation: blink 1s steps(1) infinite; } @keyframes blink { 50% { opacity: 0; } }
   .hud { gap: 14px; font-size: 13px; left: calc(50% + 46px); }
   .hud .shop { color: #ffd27a; font-weight: 900; letter-spacing: .02em; }
+  /* iPad portrait (and narrow windows): the one-line bar ran under the Menu button and off the right edge, so let it wrap */
+  @media (max-width: 1000px), (orientation: portrait) { .hud { left: 150px; right: 8px; transform: none; flex-wrap: wrap; justify-content: center; row-gap: 10px; white-space: normal; }
+    .bubble { left: auto; right: 12px; width: min(340px, 42vw); } }
   .toast { position: fixed; left: 50%; top: 21%; transform: translate(-50%, 8px) rotate(-1.5deg); background: #fff7c8; border: 3px solid #160f0c; box-shadow: 4px 5px 0 rgba(0,0,0,.4); padding: 8px 18px; font: 400 26px 'Patrick Hand', cursive; color: #22181a; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; z-index: 20; }
   .toast.on { opacity: 1; transform: translate(-50%, 0) rotate(-1.5deg); }
   .toast.red { color: #a8221a; background: #ffe2d8; }

@@ -724,6 +724,22 @@ function runTweens(dt) {
 // camera: still unless an animation moves it
 const BASE = { pos: CAM_BASE.clone(), look: LOOK.clone() };
 const camCur = { pos: CAM_BASE.clone(), look: LOOK.clone() };
+// The counter is framed for 16:9. On narrower screens (iPad, phones on end) keep its left and right edges in
+// view so the details clipboard on the right and the hot sheet on the left aren't cut off: widen the field of
+// view first, and once that hits its limit (portrait) step the resting camera back along its line of sight.
+const DESIGN_ASPECT = 16 / 9, BASE_FOV = 56, MAX_FOV = 72, DOLLY = 0.9;
+const HALF_W = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * DESIGN_ASPECT;
+function fitCamera() {
+  const a = innerWidth / innerHeight, need = HALF_W / a, cap = Math.tan(THREE.MathUtils.degToRad(MAX_FOV / 2));
+  camera.aspect = a;
+  camera.fov = a >= DESIGN_ASPECT ? BASE_FOV : THREE.MathUtils.radToDeg(2 * Math.atan(Math.min(need, cap)));
+  camera.updateProjectionMatrix();
+  const back = need > cap ? DOLLY * (need / cap - 1) : 0;
+  const atBase = camCur.pos.distanceTo(BASE.pos) < 1e-4;
+  BASE.pos.copy(CAM_BASE).addScaledVector(CAM_BASE.clone().sub(LOOK).normalize(), back);
+  if (atBase) camCur.pos.copy(BASE.pos);
+}
+fitCamera();
 function camTo(pose, dur = 0.7) {
   const p0 = camCur.pos.clone(), l0 = camCur.look.clone();
   return tween(dur, (k) => { camCur.pos.lerpVectors(p0, pose.pos, k); camCur.look.lerpVectors(l0, pose.look, k); });
@@ -1702,7 +1718,7 @@ function frame() {
   if (lens.on && lens.open > 0.001) { renderer.autoClear = false; renderer.render(lensScene, lensOrtho); renderer.autoClear = true; }
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { fitCamera(); renderer.setSize(innerWidth, innerHeight); });
 
 // ---------- test hook: drive the day deterministically ----------
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
