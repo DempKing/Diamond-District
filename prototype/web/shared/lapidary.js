@@ -151,18 +151,27 @@ export function hireCutter(s, id) {
 }
 
 /** What cutting `st` with cutter `c` gives (pure, uses r for the dice). `estimate` uses the potential's middle. */
-export function cutResult(st, c, r = Math.random, estimate = false) {
+export function cutResult(st, c, r = Math.random, estimate = false, forceStep = null) {
   const y = c.yield[0] + r() * (c.yield[1] - c.yield[0]);
   const carat = Math.max(0.05, Math.round(st.carat * y * 100) / 100);
   const cut = estimate ? Object.keys(c.cuts)[Math.floor(Object.keys(c.cuts).length / 2)] : pickW(r, c.cuts);
   const pot = st.potential || {};
   const { uncut, potential, away, ...rest } = st;
   // one roll for the cutter's hand: a slip costs a step of quality, a fine cut lifts one (estimates assume neither)
-  const hand = estimate ? 0.5 : r(), step = hand < (c.slip || 0) ? -1 : hand > 1 - (c.bump || 0) ? 1 : 0;
+  const hand = estimate ? 0.5 : r(), step = forceStep ?? (hand < (c.slip || 0) ? -1 : hand > 1 - (c.bump || 0) ? 1 : 0);
   const shift = (list, v) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(v) - step))]; // lists are best first
   if (st.kind === 'diamond') return { ...rest, carat, color: pot.color || 'H', clarity: shift(CLARITIES, pot.clarity || 'SI1'), cut };
   return { ...rest, carat, grade: shift([...GRADES].reverse(), pot.grade || 'AA') };
 }
+
+/** The cut stone's likely worth with cutter `c`, less the fee: middle yield and cut, slips counted at their odds. */
+export function cutNet(st, c) {
+  const mid = stoneValue(cutResult(st, c, () => 0.5, true));
+  const slipped = stoneValue(cutResult(st, c, () => 0.5, true, -1));
+  return Math.round(mid * (1 - (c.slip || 0)) + slipped * (c.slip || 0)) - cutFee(c, st);
+}
+/** True when the rough is likely worth more as is than what `c` would hand back after the fee. */
+export const cutLoses = (st, c) => isUncut(st) && cutNet(st, c) < roughValue(st);
 
 /** Send a rough stone to a hired cutter. Pays the fee now; the stone comes back cut after c.days. */
 export function sendToCutter(s, stoneId, cutterId) {
@@ -253,7 +262,8 @@ const CSS = `
 .ddg-acts button:hover{background:#e8b83e}
 .ddg-acts button:disabled{opacity:.45;cursor:default;background:#eee}
 .ddg-badge{display:inline-block;font:900 11px Nunito;letter-spacing:.06em;text-transform:uppercase;border:2px solid currentColor;border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:2px}
-.ddg-badge.uncut{color:#8a5a1a}.ddg-badge.cert{color:#1e5a3e}.ddg-badge.away{color:#2f5fb8}
+.ddg-badge.uncut{color:#8a5a1a}.ddg-badge.cert{color:#1e5a3e}.ddg-badge.away{color:#2f5fb8}.ddg-badge.loss{color:#a8221a}
+.ddg-acts button.loss{border-color:#a8221a;color:#a8221a}
 .ddg-msg{font:400 19px 'Patrick Hand',cursive;color:#1e5a3e;min-height:22px;margin:4px 0}
 .ddg-msg.red{color:#a8221a}
 .ddg-empty{font:400 19px 'Patrick Hand',cursive;color:#7a6a5e;margin:10px 0}
@@ -290,19 +300,24 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
     const rough = loose.filter(isUncut), cut = loose.filter((x) => !isUncut(x));
     const crew = CUTTERS.filter((c) => hired(s, c));
     const row = (st) => {
-      let badges = '', acts = '';
+      let badges = '', acts = '', lossNote = '';
       if (isAway(st)) badges += `<span class="ddg-badge away">${esc(awayText(s, st))}</span>`;
       else if (isUncut(st)) {
         badges += '<span class="ddg-badge rough">Uncut</span>';
+        const losers = crew.filter((c) => cutLoses(st, c));
+        if (crew.length && losers.length === crew.length) badges += '<span class="ddg-badge loss">Worth more uncut</span>';
         acts = crew.length
-          ? crew.map((c) => `<button data-cut="${st.id}" data-who="${c.id}" ${s.cash < cutFee(c, st) ? 'disabled' : ''}>✂ ${esc(c.name.split(' ')[0])} · ${money(cutFee(c, st))} · ${c.days}d</button>`).join('')
+          ? crew.map((c) => `<button data-cut="${st.id}" data-who="${c.id}" ${s.cash < cutFee(c, st) ? 'disabled' : ''}${cutLoses(st, c) ? ` class="loss" title="${esc(c.name.split(' ')[0])}’s cut is likely worth less than this rough, after the fee"` : ''}>✂ ${esc(c.name.split(' ')[0])} · ${money(cutFee(c, st))} · ${c.days}d${cutLoses(st, c) ? ' ⚠' : ''}</button>`).join('')
           : '<button data-tab="cutters">Hire a cutter →</button>';
+        if (losers.length) lossNote = losers.length === crew.length
+          ? ' · Worth more uncut: no one on your crew is likely to beat that after the fee'
+          : ' · Worth more uncut with ' + losers.map((c) => c.name.split(' ')[0]).join(' or ') + ' (⚠)';
       } else {
         if (isCertified(st)) badges += '<span class="ddg-badge cert">Certified</span>';
         const why = canCertify(st);
         if (!why) acts = Object.entries(CERT_SPEEDS).map(([k, sp]) => `<button data-cert="${st.id}" data-speed="${k}" ${s.cash < certFee(st, k) ? 'disabled' : ''}>🔬 ${sp.label} · ${money(certFee(st, k))} · ${sp.days}d</button>`).join('');
       }
-      const worth = isUncut(st) ? 'Rough, worth about ' + money(roughValue(st)) + ' as is' : isAway(st) ? '' : (isCertified(st) ? 'Lab report ' + esc(st.cert.no) + ' · worth ' + money(stoneValue(st)) : !(Object.keys(st.checked || {}).length || st.revealed === true) ? 'Unchecked. The lab will say what it really is' : 'No lab report yet · worth ' + money(stoneValue(st)) + ', about ' + money(stoneValue({ ...st, cert: { no: '?' } })) + ' certified');
+      const worth = isUncut(st) ? 'Rough, worth about ' + money(roughValue(st)) + ' as is' + lossNote : isAway(st) ? '' : (isCertified(st) ? 'Lab report ' + esc(st.cert.no) + ' · worth ' + money(stoneValue(st)) : !(Object.keys(st.checked || {}).length || st.revealed === true) ? 'Unchecked. The lab will say what it really is' : 'No lab report yet · worth ' + money(stoneValue(st)) + ', about ' + money(stoneValue({ ...st, cert: { no: '?' } })) + ' certified');
       return `<div class="ddg-row${isAway(st) ? ' off' : ''}"><div><div class="ddg-nm">${esc(stoneName(st))}${badges}</div><div class="ddg-meta">${worth}</div></div><div class="ddg-acts">${acts}</div></div>`;
     };
     return `<div class="ddg-sec">Rough from the mine · ${rough.length}</div>`
