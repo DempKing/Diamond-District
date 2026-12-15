@@ -30,10 +30,10 @@ const unlockText = (ch) => `Unlocks in chapter ${ch} (rep ${CHAPTERS[ch].rep}, f
 export const SWINGS_PER_DAY = 12;
 // each level: which rough turns up (weights), rough size range (ct), and quality spread
 export const LEVELS = [
-  { id: 0, name: 'The shallow seam', blurb: 'Soft rock under the floorboards. Garnet, amethyst and topaz.', chapter: 0, find: 0.42,
-    table: { garnet: 5, amethyst: 4, topaz: 4 }, ct: [1.2, 5], quality: 0.1 },
-  { id: 1, name: 'The old tunnel', blurb: 'Someone dug this before you. Corundum and the odd emerald.', chapter: 1, find: 0.38,
-    table: { garnet: 3, amethyst: 2, topaz: 2, sapphire: 3, ruby: 2, emerald: 2 }, ct: [0.8, 3.2], quality: 0.15 },
+  { id: 0, name: 'The shallow seam', blurb: 'Soft rock under the floorboards. Garnet, amethyst, topaz and now and then a little diamond.', chapter: 0, find: 0.42,
+    table: { garnet: 5, amethyst: 4, topaz: 4, diamond: 1 }, ct: [1.2, 5], ctBy: { diamond: [0.3, 1.6] }, quality: 0.1 },
+  { id: 1, name: 'The old tunnel', blurb: 'Someone dug this before you. Corundum, the odd emerald and a few diamonds.', chapter: 1, find: 0.38,
+    table: { garnet: 3, amethyst: 2, topaz: 2, sapphire: 3, ruby: 2, emerald: 2, diamond: 2 }, ct: [0.8, 3.2], ctBy: { diamond: [0.3, 2] }, quality: 0.15 },
   { id: 2, name: 'The blue ground', blurb: 'A pipe of dark kimberlite. Diamonds, if you are patient.', chapter: 2, find: 0.33,
     table: { sapphire: 2, ruby: 2, emerald: 2, diamond: 3 }, ct: [0.4, 2.2], quality: 0.25 },
   { id: 3, name: 'The deep vein', blurb: 'Hot, wet and very old. Big stones, better colour.', chapter: 3, find: 0.3,
@@ -50,15 +50,16 @@ export function mineToday(s) {
 }
 export const swingsLeft = (s) => SWINGS_PER_DAY - mineToday(s).swings;
 
-const pickW = (r, table) => { const e = Object.entries(table), tot = e.reduce((a, [, w]) => a + w, 0); let x = r() * tot; for (const [k, w] of e) if ((x -= w) < 0) return k; return e[0][0]; };
+/** Pick a key from a weight table. */
+export const pickW = (r, table) => { const e = Object.entries(table), tot = e.reduce((a, [, w]) => a + w, 0); let x = r() * tot; for (const [k, w] of e) if ((x -= w) < 0) return k; return e[0][0]; };
 const COLORS = Object.keys(DIAMOND_COLOR), CLARITIES = Object.keys(DIAMOND_CLARITY), GRADES = ['A', 'AA', 'AAA'];
 /** Pick from a best-first list, nudged toward the best by `q` (0..1). */
 const graded = (r, list, q) => list[Math.min(list.length - 1, Math.floor(Math.pow(r(), 1 + q * 2.5) * list.length * 0.999))];
 
 /** Roll a rough stone for a level. Its quality is hidden until it is cut (`potential`). */
 export function roughStone(level, r = Math.random, s = null) {
-  const L = LEVELS[level] || LEVELS[0], kind = pickW(r, L.table);
-  const carat = Math.round((L.ct[0] + Math.pow(r(), 1.6) * (L.ct[1] - L.ct[0])) * 100) / 100;
+  const L = LEVELS[level] || LEVELS[0], kind = pickW(r, L.table), ct = L.ctBy?.[kind] || L.ct; // shallow diamonds come smaller
+  const carat = Math.round((ct[0] + Math.pow(r(), 1.6) * (ct[1] - ct[0])) * 100) / 100;
   const potential = kind === 'diamond'
     ? { color: graded(r, COLORS, L.quality), clarity: graded(r, CLARITIES, L.quality) }
     : { grade: graded(r, [...GRADES].reverse(), L.quality) };

@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { load, save, GEMS, seeded, dayName } from './shared/state.js';
 import { installMenu } from './shared/menu.js';
 import { music, sfx, synth, preload } from './shared/audio.js';
-import { LEVELS, SWINGS_PER_DAY, mineToday, swingsLeft, swing, levelOpen, storyChapter, CHAPTERS, describeRough, roughValue } from './shared/lapidary.js';
+import { LEVELS, pickW, SWINGS_PER_DAY, mineToday, swingsLeft, swing, levelOpen, storyChapter, CHAPTERS, describeRough, roughValue } from './shared/lapidary.js';
 music('night'); preload(['click', 'good', 'page', 'cash']);
 
 const S = load();
@@ -152,7 +152,7 @@ const fillL = new THREE.PointLight(0xffa860, 1.2, 4, 1.8); fillL.position.set(-0
 scene.add(new THREE.HemisphereLight(0x8a7060, 0x100806, 0.35));
 
 // ---------- ore spots ----------
-// a glint is a little cluster of crystals poking out of the rock; the colour hints at the level's best stone
+// a glint is a little cluster of crystals poking out of the rock; the colour hints at what's in it
 const glintTex = canvasTex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.2, 'rgba(255,250,230,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(w / 2 - 1, 4, 2, w - 8); g.fillRect(4, w / 2 - 1, w - 8, 2); });
 const spotsG = new THREE.Group(); scene.add(spotsG);
 let spots = [];
@@ -161,11 +161,10 @@ function crystalMat(color) { return new THREE.MeshPhysicalMaterial({ color, roug
 function buildSpots() {
   spotsG.clear(); spots = [];
   const m = mineToday(S), L = LEVELS[m.level], r = seeded(S.day * 131 + m.level * 977 + 5);
-  const kinds = Object.keys(L.table);
   for (let i = 0; i < 5; i++) {
     const key = m.level + ':' + i;
     const x = (r() - 0.5) * (FACE.w - 0.7), y = FACE.y0 + 0.35 + r() * (FACE.h - 0.75);
-    const kind = kinds[Math.floor(r() * kinds.length)];
+    const kind = pickW(r, L.table); // glint colours follow how common each stone is
     const g = new THREE.Group(); g.position.set(x, y, faceZ(x, y) + 0.005);
     const dug = m.dug.includes(key);
     if (!dug) {
