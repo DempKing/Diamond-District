@@ -118,18 +118,20 @@ export function canCertify(st) {
 }
 
 // ---------- cutters ----------
-// yield: share of the rough's weight left after cutting. cuts: odds of each cut grade. bump: chance to lift a coloured
-// gem's grade one step. fee: [minimum $, share of the cut stone's expected value]. hire: one-time retainer.
+// yield: share of the rough's weight left after cutting. Each better cutter saves clearly more of it, so the same rough
+// comes back as a bigger stone. cuts: odds of each cut grade. bump: chance to lift the stone's quality one step (a
+// coloured gem's grade, a diamond's clarity, by cutting a flaw away). slip: chance a careless cut costs it one step.
+// fee: [minimum $, share of the cut stone's expected value]. hire: one-time retainer.
 // A percentage fee keeps cheap rough worth cutting while big stones still cost real money.
 export const CUTTERS = [
-  { id: 'sal', name: 'Sal Okonkwo', title: 'Kitchen-table cutter', chapter: 0, hire: 150, fee: [5, 0.15], days: 2, yield: [0.36, 0.44],
-    cuts: { Fair: 35, Good: 50, 'Very good': 15 }, bump: 0, quip: 'Cash up front. I don’t do pear shapes.' },
-  { id: 'mira', name: 'Mira Castell', title: 'Trade cutter, 47th Street', chapter: 1, hire: 600, fee: [10, 0.17], days: 2, yield: [0.44, 0.5],
-    cuts: { Good: 30, 'Very good': 55, Excellent: 15 }, bump: 0.1, quip: 'Bring me clean rough and I’ll make it sing.' },
-  { id: 'dov', name: 'Dov Lerner', title: 'Diamond polisher, third generation', chapter: 2, hire: 2000, fee: [25, 0.19], days: 3, yield: [0.48, 0.54],
-    cuts: { 'Very good': 50, Excellent: 50 }, bump: 0.2, quip: 'My grandfather cut for the old houses. So do I.' },
-  { id: 'ines', name: 'Inès Varga', title: 'Master cutter', chapter: 3, hire: 6000, fee: [50, 0.21], days: 3, yield: [0.52, 0.58],
-    cuts: { 'Very good': 10, Excellent: 90 }, bump: 0.35, quip: 'I see the stone before I touch it.' },
+  { id: 'sal', name: 'Sal Okonkwo', title: 'Kitchen-table cutter', chapter: 0, hire: 150, fee: [5, 0.15], days: 2, yield: [0.2, 0.28],
+    cuts: { Fair: 45, Good: 45, 'Very good': 10 }, bump: 0, slip: 0.3, quip: 'Cash up front. I don’t do pear shapes.' },
+  { id: 'mira', name: 'Mira Castell', title: 'Trade cutter, 47th Street', chapter: 1, hire: 600, fee: [10, 0.17], days: 2, yield: [0.28, 0.36],
+    cuts: { Fair: 10, Good: 40, 'Very good': 45, Excellent: 5 }, bump: 0.05, slip: 0.12, quip: 'Bring me clean rough and I’ll make it sing.' },
+  { id: 'dov', name: 'Dov Lerner', title: 'Diamond polisher, third generation', chapter: 2, hire: 2000, fee: [25, 0.19], days: 3, yield: [0.37, 0.45],
+    cuts: { Good: 10, 'Very good': 50, Excellent: 40 }, bump: 0.15, slip: 0.03, quip: 'My grandfather cut for the old houses. So do I.' },
+  { id: 'ines', name: 'Inès Varga', title: 'Master cutter', chapter: 3, hire: 6000, fee: [50, 0.21], days: 3, yield: [0.46, 0.55],
+    cuts: { 'Very good': 15, Excellent: 85 }, bump: 0.3, slip: 0, quip: 'I see the stone before I touch it.' },
 ];
 export const cutterById = (id) => CUTTERS.find((c) => c.id === id) || null;
 export const cutterOpen = (s, c) => storyChapter(s) >= c.chapter;
@@ -155,10 +157,11 @@ export function cutResult(st, c, r = Math.random, estimate = false) {
   const cut = estimate ? Object.keys(c.cuts)[Math.floor(Object.keys(c.cuts).length / 2)] : pickW(r, c.cuts);
   const pot = st.potential || {};
   const { uncut, potential, away, ...rest } = st;
-  if (st.kind === 'diamond') return { ...rest, carat, color: pot.color || 'H', clarity: pot.clarity || 'SI1', cut };
-  let grade = pot.grade || 'AA';
-  if (!estimate && r() < c.bump) grade = GRADES[Math.min(GRADES.length - 1, GRADES.indexOf(grade) + 1)];
-  return { ...rest, carat, grade };
+  // one roll for the cutter's hand: a slip costs a step of quality, a fine cut lifts one (estimates assume neither)
+  const hand = estimate ? 0.5 : r(), step = hand < (c.slip || 0) ? -1 : hand > 1 - (c.bump || 0) ? 1 : 0;
+  const shift = (list, v) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(v) - step))]; // lists are best first
+  if (st.kind === 'diamond') return { ...rest, carat, color: pot.color || 'H', clarity: shift(CLARITIES, pot.clarity || 'SI1'), cut };
+  return { ...rest, carat, grade: shift([...GRADES].reverse(), pot.grade || 'AA') };
 }
 
 /** Send a rough stone to a hired cutter. Pays the fee now; the stone comes back cut after c.days. */
@@ -315,7 +318,8 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
       + CUTTERS.map((c) => {
         const open = cutterOpen(s, c), mine = hired(s, c);
         const best = Object.keys(c.cuts).slice(-1)[0];
-        const meta = `Keeps ${Math.round(c.yield[0] * 100)}–${Math.round(c.yield[1] * 100)}% of the weight · cuts up to ${best.toLowerCase()} · ${c.days} days · ${Math.round(c.fee[1] * 100)}% of the stone’s value (min $${c.fee[0]})`;
+        const hand = c.slip ? `slips on ${Math.round(c.slip * 100)}% of stones` : `lifts quality on ${Math.round(c.bump * 100)}% of stones`;
+        const meta = `Keeps ${Math.round(c.yield[0] * 100)}–${Math.round(c.yield[1] * 100)}% of the weight · cuts up to ${best.toLowerCase()} · ${hand} · ${c.days} days · ${Math.round(c.fee[1] * 100)}% of the stone’s value (min $${c.fee[0]})`;
         const act = mine ? '<span class="ddg-badge cert">On your crew</span>'
           : open ? `<button data-hire="${c.id}" ${s.cash < c.hire ? 'disabled' : ''}>Hire · ${money(c.hire)}</button>`
           : `<span class="ddg-meta">🔒 ${esc(unlockText(c.chapter))}</span>`;

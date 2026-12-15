@@ -42,7 +42,7 @@ export const CERT_BONUS = 1.25;
 export function stoneValue(s) {
   if (s.uncut) { // uncut rough from the mine: about a third of what a trade cutter would get out of it (see shared/lapidary.js)
     const p = s.potential || {};
-    return Math.round(0.35 * stoneValue({ kind: s.kind, carat: Math.round(s.carat * 0.47 * 100) / 100, color: p.color || 'H', clarity: p.clarity || 'SI1', cut: 'Very good', grade: p.grade || 'AA' }));
+    return Math.round(0.35 * stoneValue({ kind: s.kind, carat: Math.round(s.carat * 0.32 * 100) / 100, color: p.color || 'H', clarity: p.clarity || 'SI1', cut: 'Very good', grade: p.grade || 'AA' }));
   }
   if (s.melee) return s.count > 0 ? s.count * stoneValue({ ...s, melee: false, carat: s.caratEach }) : 0; // a pack: priced per small stone
   const g = GEMS[s.kind];
