@@ -135,7 +135,9 @@ export const CUTTERS = [
 ];
 export const cutterById = (id) => CUTTERS.find((c) => c.id === id) || null;
 export const cutterOpen = (s, c) => storyChapter(s) >= c.chapter;
-export const hired = (s, c) => (s.cutters || []).includes(c.id);
+/** The shop works with one cutter at a time: the best one hired. Hiring a better one lets the old one go. */
+export const myCutter = (s) => [...CUTTERS].reverse().find((c) => (s.cutters || []).includes(c.id)) || null;
+export const hired = (s, c) => !!c && myCutter(s)?.id === c.id;
 export const cutFee = (c, st) => Math.max(c.fee[0], Math.round(stoneValue(cutResult(st, c, () => 0.5, true)) * c.fee[1] / 5) * 5);
 
 /** Hire a cutter (pays the retainer). Returns '' on success or a reason. */
@@ -144,9 +146,11 @@ export function hireCutter(s, id) {
   if (!c) return 'No such cutter.';
   if (!cutterOpen(s, c)) return unlockText(c.chapter) + '.';
   if (hired(s, c)) return c.name + ' already works for you.';
+  const old = myCutter(s);
+  if (old && CUTTERS.indexOf(c) < CUTTERS.indexOf(old)) return old.name + ' already cuts better than ' + c.name + '.';
   if (s.cash < c.hire) return 'You need $' + c.hire.toLocaleString() + ' to hire ' + c.name + '.';
-  s.cash -= c.hire; (s.cutters ||= []).push(c.id);
-  (s.log ||= []).push(`Hired ${c.name} (${c.title.toLowerCase()}) for $${c.hire}.`);
+  s.cash -= c.hire; s.cutters = [c.id];
+  (s.log ||= []).push(`Hired ${c.name} (${c.title.toLowerCase()}) for $${c.hire}.` + (old ? ` ${old.name} moves on.` : ''));
   return '';
 }
 
@@ -298,7 +302,7 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
   function stonesView(s) {
     const loose = (s.stones || []).filter((x) => !x.melee);
     const rough = loose.filter(isUncut), cut = loose.filter((x) => !isUncut(x));
-    const crew = CUTTERS.filter((c) => hired(s, c));
+    const crew = myCutter(s) ? [myCutter(s)] : [];
     const row = (st) => {
       let badges = '', acts = '', lossNote = '';
       if (isAway(st)) badges += `<span class="ddg-badge away">${esc(awayText(s, st))}</span>`;
@@ -310,8 +314,8 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
           ? crew.map((c) => `<button data-cut="${st.id}" data-who="${c.id}" ${s.cash < cutFee(c, st) ? 'disabled' : ''}${cutLoses(st, c) ? ` class="loss" title="${esc(c.name.split(' ')[0])}’s cut is likely worth less than this rough, after the fee"` : ''}>✂ ${esc(c.name.split(' ')[0])} · ${money(cutFee(c, st))} · ${c.days}d${cutLoses(st, c) ? ' ⚠' : ''}</button>`).join('')
           : '<button data-tab="cutters">Hire a cutter →</button>';
         if (losers.length) lossNote = losers.length === crew.length
-          ? ' · Worth more uncut: no one on your crew is likely to beat that after the fee'
-          : ' · Worth more uncut with ' + losers.map((c) => c.name.split(' ')[0]).join(' or ') + ' (⚠)';
+          ? ' · Worth more uncut: ' + losers[0].name.split(' ')[0] + '’s cut likely won’t beat that after the fee'
+          : '';
       } else {
         if (isCertified(st)) badges += '<span class="ddg-badge cert">Certified</span>';
         const why = canCertify(st);
@@ -330,12 +334,12 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
   function cuttersView(s) {
     const ch = storyChapter(s);
     return `<div class="ddg-meta">Chapter ${ch}: ${esc(CHAPTERS[ch].title)}. Better cutters take your calls as the shop’s name grows.</div>`
-      + CUTTERS.map((c) => {
-        const open = cutterOpen(s, c), mine = hired(s, c);
+      + CUTTERS.filter((c) => !myCutter(s) || CUTTERS.indexOf(c) >= CUTTERS.indexOf(myCutter(s))).map((c) => {
+        const mine = hired(s, c), open = mine || cutterOpen(s, c);
         const best = Object.keys(c.cuts).slice(-1)[0];
         const hand = c.slip ? `slips on ${Math.round(c.slip * 100)}% of stones` : `lifts quality on ${Math.round(c.bump * 100)}% of stones`;
         const meta = `Keeps ${Math.round(c.yield[0] * 100)}–${Math.round(c.yield[1] * 100)}% of the weight · cuts up to ${best.toLowerCase()} · ${hand} · ${c.days} days · ${Math.round(c.fee[1] * 100)}% of the stone’s value (min $${c.fee[0]})`;
-        const act = mine ? '<span class="ddg-badge cert">On your crew</span>'
+        const act = mine ? '<span class="ddg-badge cert">Your cutter</span>'
           : open ? `<button data-hire="${c.id}" ${s.cash < c.hire ? 'disabled' : ''}>Hire · ${money(c.hire)}</button>`
           : `<span class="ddg-meta">🔒 ${esc(unlockText(c.chapter))}</span>`;
         return `<div class="ddg-row${open ? '' : ' off'}"><div><div class="ddg-nm">${esc(c.name)} <span class="ddg-meta">· ${esc(c.title)}</span></div><div class="ddg-meta">${meta}</div>${open ? `<div class="ddg-quip">“${esc(c.quip)}”</div>` : ''}</div><div class="ddg-acts">${act}</div></div>`;
@@ -361,7 +365,7 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
     const s = getState();
     if (b.dataset.tab) { tab = b.dataset.tab; msg = ''; sfx('page'); return refresh(); }
     if (b.dataset.go) { save(s); location.href = b.dataset.go; return; }
-    if (b.dataset.hire) { const why = hireCutter(s, b.dataset.hire); if (!why) sfx('deal'); return commit(why || cutterById(b.dataset.hire).name + ' is on your crew. Send them rough from the Stones tab.', !!why); }
+    if (b.dataset.hire) { const why = hireCutter(s, b.dataset.hire); if (!why) sfx('deal'); return commit(why || cutterById(b.dataset.hire).name + ' is your cutter now. Send them rough from the Stones tab.', !!why); }
     if (b.dataset.cut) { const why = sendToCutter(s, b.dataset.cut, b.dataset.who); if (!why) sfx('order'); return commit(why || 'Sent to ' + cutterById(b.dataset.who).name + '.', !!why); }
     if (b.dataset.cert) { const why = sendToLab(s, b.dataset.cert, b.dataset.speed); if (!why) sfx('order'); return commit(why || 'Couriered to the ' + LAB.name + '.', !!why); }
   });
