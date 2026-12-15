@@ -1639,7 +1639,11 @@ function pick(e) {
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(mouse, camera);
   // the details clipboard is solid: clicks on it must not fall through to the workshop door behind it
-  const hit = ray.intersectObjects([...Object.values(tools).map((t) => t.group), noteG], true)[0];
+  // only solid, visible meshes count: glint sprites and the jewelry inside the case used to catch rays meant for
+  // the hot sheet once something was in the case, so a click on the hot sheet opened the case instead
+  const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  const inCase = (o) => { for (; o; o = o.parent) if (o === caseSlots) return true; return false; };
+  const hit = ray.intersectObjects([...Object.values(tools).map((t) => t.group), noteG], true).find((h) => h.object.isMesh && !h.object.isSprite && shown(h.object) && !inCase(h.object));
   let o = hit?.object; while (o && !o.userData.tool) o = o.parent; return o ? o.userData.tool : null;
 }
 renderer.domElement.addEventListener('pointermove', (e) => {
@@ -1656,6 +1660,8 @@ function toolRefusal(k) {
   return '';
 }
 function clickThing(k) {
+  // the hot sheet can always be read: a re-check, a late check or no seller just shows the list again (no time spent)
+  if (k === 'hot' && !usable(k) && C && !busy && !termOpen) { const o = cur()?.offer || null; sfx('click'); return animate(() => animHot(o, o ? fact(o, 'hot') : 'nothing to check right now')); }
   if (k && APPRAISE.has(k) && !usable(k)) { const why = toolRefusal(k); if (why) { sfx('click'); toast(why); } return; }
   if (!k || !usable(k)) return;
   if (APPRAISE.has(k)) return useTool(k);
