@@ -88,7 +88,7 @@ export const settable = (st) => !!st && !isUncut(st) && !isAway(st);
 /** Can it be listed online? Uncut stones can't (and nothing that's out at the cutter or lab). */
 export const sellableOnline = (st) => !!st && !isUncut(st) && !isAway(st);
 export function describeRough(st) { return (+st.carat).toFixed(2) + ' ct rough ' + GEMS[st.kind].name.toLowerCase(); }
-/** A rough stone's worth as is: about a third of what a trade cutter would get out of it (stoneValue handles `rough`). */
+/** A rough stone's worth as is: about a quarter of what a trade cutter would get out of it (stoneValue handles `rough`). */
 export const roughValue = (st) => stoneValue(st);
 
 // ---------- certification ----------
@@ -124,13 +124,13 @@ export function canCertify(st) {
 // fee: [minimum $, share of the cut stone's expected value]. hire: one-time retainer.
 // A percentage fee keeps cheap rough worth cutting while big stones still cost real money.
 export const CUTTERS = [
-  { id: 'sal', name: 'Sal Okonkwo', title: 'Kitchen-table cutter', chapter: 0, hire: 150, fee: [5, 0.15], days: 2, yield: [0.2, 0.28],
+  { id: 'sal', name: 'Sal Okonkwo', title: 'Kitchen-table cutter', chapter: 0, hire: 150, fee: [5, 0.15], days: 2, yield: [0.1, 0.18],
     cuts: { Fair: 45, Good: 45, 'Very good': 10 }, bump: 0, slip: 0.3, quip: 'Cash up front. I don’t do pear shapes.' },
-  { id: 'mira', name: 'Mira Castell', title: 'Trade cutter, 47th Street', chapter: 1, hire: 600, fee: [10, 0.17], days: 2, yield: [0.28, 0.36],
+  { id: 'mira', name: 'Mira Castell', title: 'Trade cutter, 47th Street', chapter: 1, hire: 600, fee: [10, 0.17], days: 2, yield: [0.2, 0.28],
     cuts: { Fair: 10, Good: 40, 'Very good': 45, Excellent: 5 }, bump: 0.05, slip: 0.12, quip: 'Bring me clean rough and I’ll make it sing.' },
-  { id: 'dov', name: 'Dov Lerner', title: 'Diamond polisher, third generation', chapter: 2, hire: 2000, fee: [25, 0.19], days: 3, yield: [0.37, 0.45],
+  { id: 'dov', name: 'Dov Lerner', title: 'Diamond polisher, third generation', chapter: 2, hire: 2000, fee: [25, 0.19], days: 3, yield: [0.3, 0.38],
     cuts: { Good: 10, 'Very good': 50, Excellent: 40 }, bump: 0.15, slip: 0.03, quip: 'My grandfather cut for the old houses. So do I.' },
-  { id: 'ines', name: 'Inès Varga', title: 'Master cutter', chapter: 3, hire: 6000, fee: [50, 0.21], days: 3, yield: [0.46, 0.55],
+  { id: 'ines', name: 'Inès Varga', title: 'Master cutter', chapter: 3, hire: 6000, fee: [50, 0.21], days: 3, yield: [0.4, 0.5],
     cuts: { 'Very good': 15, Excellent: 85 }, bump: 0.3, slip: 0, quip: 'I see the stone before I touch it.' },
 ];
 export const cutterById = (id) => CUTTERS.find((c) => c.id === id) || null;
