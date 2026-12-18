@@ -16,7 +16,7 @@ import { sfx } from './audio.js';
 const TIPS = {
   // counter: the shape of a day
   welcome: { title: 'Welcome to your shop', text: 'Each day has four parts, shown in the top bar. <b>Morning</b>: dealers sell you supplies at the window. <b>Midday</b>: design and craft. <b>Afternoon</b>: customers come to buy. <b>Evening</b>: the ledger, and rent is due.' },
-  dealer: { title: 'Check before you buy', text: 'Read what the dealer claims in the speech bubble, then test it with the tools on the bench: <b>loupe</b> (is the stone real?), <b>scale</b> (is the weight right?), <b>acid kit</b> (is the metal real?) and the <b>hot sheet</b> on the wall (is it stolen?). Click a tool to use it. Each check takes 10 minutes.' },
+  dealer: { title: 'Check before you buy', text: 'Read what the dealer claims in the speech bubble, then test it with the tools on the bench: <b>loupe</b> (is the stone real?), <b>scale</b> (is the weight right?), <b>acid kit</b> (is the metal real?) and the <b>hot sheet</b> on the wall (is it stolen?). Anyone can bring something stolen or fake, even a friendly regular. Click a tool to use it. Each check takes 10 minutes.' },
   decide: { title: 'Buy, haggle or pass', text: 'Happy with what you found? <b>Buy</b> it, <b>Haggle</b> for 15% off, or <b>Pass</b>. Each haggle uses up a patience dot next to their name. When the dots are gone, they walk out and you lose rep.' },
   caught: { title: 'Caught a lie!', text: 'A check showed the seller wasn’t honest, so their price dropped. Lies you miss don’t vanish: the lab finds them tonight and they show up as losses in the ledger.' },
   terminal: { title: 'The supplier computer', text: 'The old computer on the left sells <b>certified metal and stones</b> at today’s market price. No tricks, no bargains. Click it any time before evening.' },
@@ -31,7 +31,7 @@ const TIPS = {
   commission: { title: 'A commission', text: 'They want something made to order. Accepting pays a <b>20% deposit</b> now and +1 rep. Make it before the due day, or they cancel and you lose rep.' },
   orders: { title: 'Your orders', text: 'Open commissions live under <b>Orders</b>. It shows what each one still needs and takes you to the studio or the bench to finish it.' },
   pickup: { title: 'A pickup', text: 'Their piece is ready. <b>Hand it over</b> to collect the rest of the price. If it’s worth less than 70% of their budget, they pay less.' },
-  walkin: { title: 'A walk-in seller', text: 'Members of the public sell too. Use the same tools, and <b>Ask for ID</b>: a name or photo that doesn’t match is a warning sign. Anyone can turn up with something stolen or fake, even a friendly regular, so the <b>hot sheet</b> is the only sure check. Stolen goods get seized, with no refund.' },
+  walkin: { title: 'A walk-in seller', text: 'Members of the public sell too. Use the same tools, and <b>Ask for ID</b>: a name or photo that doesn’t match is a warning sign. Stolen goods get seized, with no refund.' },
   ledger: { title: 'The ledger', text: 'Your day in numbers: sales, what you bought, any losses from fakes or stolen goods, and <b>$50 rent</b> every night. Press <b>Next day</b> to open up again, or visit the workbench first.' },
   // design studio
   studio: { title: 'The design studio', text: 'Sketch a piece on the pad: pick the type, metal, band, setting and the <b>stones you own</b>. Drag the piece to turn it, scroll to zoom.' },

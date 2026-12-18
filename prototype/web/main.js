@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { installMenu } from './shared/menu.js';
 import { tutorial } from './shared/tutorial.js';
 import { music, sfx, preload } from './shared/audio.js';
+import { setVisitorSalt } from './counter-data.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone, seeded, stoneValue } from './shared/state.js';
 import { deliverOrder, believedKind } from './shared/orders.js';
 import { CHARS, CATCH, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
@@ -1156,10 +1157,12 @@ function pickupPay(c, p) { return p.value >= c.budget * 0.7 ? c.budget : round5(
 const openCommissions = () => G.commissions.filter((c) => !c.status || c.status === 'open');
 
 // ---------- day flow ----------
+/** Each save rolls its own walk-ins (who brings stolen or fake goods): see setVisitorSalt in counter-data.js. */
+function saltVisitors() { if (!G.seed) G.seed = 1 + Math.floor(Math.random() * 1e9); setVisitorSalt(G.seed); }
 function startDay() {
-  if (!G.seed) G.seed = 1 + Math.floor(Math.random() * 1e9); // per-save roll of who brings what (counter-data.js visitorsFor)
+  saltVisitors();
   C = G.counter = {
-    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning', G.seed || 0), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
+    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning'), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
     catalogue: catalogueFor(G.day), termMsg: '', today: { cashStart: G.cash, repStart: G.rep, sales: [], supplies: [], walkins: [], risky: [] }, evening: null, snapshot: null,
   };
   C.snapshot = JSON.stringify({ ...G, counter: null });
@@ -1204,10 +1207,11 @@ async function next(log, delay = 0) {
 async function openShop() {
   if (C.phase !== 'midday' && C.phase !== 'morning') return;
   if (termOpen) closeTerminal();
+  saltVisitors();
   const pickups = openCommissions().map((c) => { const p = commissionMatch(c); return p && { type: 'pickup', who: c.courier ? 'mei' : c.clientId, commissionId: c.id, pieceId: p.id }; }).filter(Boolean);
   fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
   sfx('door');
-  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon', G.seed || 0)], qi: 0 });
+  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon')], qi: 0 });
   enterVisitor('The shop is open. Buyers browse the case, some want something made.');
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }

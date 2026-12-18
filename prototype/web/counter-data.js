@@ -338,11 +338,14 @@ function walkInSeller(r, busy = []) {
   return troubled('seller', who, r);
 }
 export const __walkins = { walkInSeller, hoodDealer, troubled };
+let SALT = 0;
+/** Mix the save's own seed into the day rolls, so two playthroughs don't get the same visitors on the same day. */
+export const setVisitorSalt = (n) => { SALT = n || 0; };
 
 /** The visitor list for a day and phase (plain data, safe to store in the save). */
-export function visitorsFor(day, phase, salt = 0) {
+export function visitorsFor(day, phase) {
   if (SCRIPT[day]) return JSON.parse(JSON.stringify(SCRIPT[day][phase]));
-  const r = seeded(day * 104729 + (phase === 'morning' ? 1 : 2) + (salt % 1000003) * 7919); // salt: each save rolls its own days
+  const r = seeded(day * 104729 + (phase === 'morning' ? 1 : 2) + (SALT % 1000003) * 7919); // SALT: each save rolls its own days
   if (phase === 'morning') {
     const who = ['rosa', 'tarrow', 'lou'];
     if (r() < 0.3) who.push('hood');
