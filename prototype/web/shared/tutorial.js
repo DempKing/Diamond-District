@@ -49,6 +49,9 @@ const TIPS = {
   benchEmpty: { title: 'Design your first piece', text: 'Press <b>Design a new piece</b> to sketch something on the pad. When it looks right, <b>Craft it now</b> and make it right here.' },
   benchStage: { title: 'Timing is everything', text: 'Each step is a timing game. Watch the marker on the strip and strike (<b>click or Space</b>) when it’s in the perfect zone. Better strikes mean a better grade and a higher price.' },
   benchDone: { title: 'Finished!', text: 'The grade sets the value: Masterwork, Fine, Standard or Rough. Put it in the display case to sell this afternoon, or set it aside for the client who ordered it.' },
+  // the shop cat (cat-scene.js)
+  cat: { title: 'A visitor with whiskers', text: 'A stray cat has wandered in. <b>Say hello</b> first, then give it a <b>pet</b>. Cats that feel welcome come back every now and then, and one day it might want to stay.' },
+  catHome: { title: 'Your shop cat', text: 'Your cat sleeps on its bed by the shop window all day. Tap it any time for a purr.' },
 };
 
 const CSS = `

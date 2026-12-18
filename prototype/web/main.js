@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { installMenu } from './shared/menu.js';
 import { tutorial } from './shared/tutorial.js';
+import { installShopCat } from './cat-scene.js';
 import { music, sfx, preload } from './shared/audio.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone, seeded, stoneValue } from './shared/state.js';
 import { deliverOrder, believedKind } from './shared/orders.js';
@@ -739,6 +740,13 @@ const signTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fi
 put(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 })), 0, 1.62, 0.045, doorG);
 
 tool('crt', crt, 0.56); tool('case', caseG, -0.005); tool('book', bookG, 0.07); tool('door', doorG, 1.9); tool('lease', leaseG, 0.14);
+
+// ---------- the shop cat (cat-scene.js, rules in shared/cat.js) ----------
+// It sits, and once adopted sleeps on its bed, on the counter just inside the right side of the shop window.
+// The spot is worked out from the window, so it moves with it; a new shop layout only needs to pass a new spot and path.
+const CAT_SPOT = { x: WIN.x1 - 0.21, y: 0.9, z: WALL_Z + 0.79, ry: -0.35 };
+const CAT_PATH = [[WIN.x1 + 0.65, -0.1], [WIN.x1 + 0.12, -0.12]]; // in from behind the notepad, past the front of the lamp
+let shopCat = null; // made once the scene and camera exist (see the start-up at the bottom)
 
 // ---------- lights ----------
 const hemi = new THREE.HemisphereLight(0xffd9b0, 0x2a1a10, 0.45); scene.add(hemi);
@@ -1985,6 +1993,7 @@ function frame() {
     const el = tagEls[k]; if (el) { el.style.left = ((tmp.x + 1) / 2) * innerWidth + 'px'; el.style.top = ((1 - tmp.y) / 2) * innerHeight + 'px'; }
   });
   placeTerminal();
+  shopCat?.update(dt * timeScale, t);
   pendant.intensity = 3.2 + Math.sin(t * 7) * 0.04;
   glintMat.uniforms.uTime.value = t; glintMat.uniforms.uViewH.value = renderer.domElement.height;
   if (lensObj) { lensObj.getWorldPosition(tmp); tmp.y += 0.009; tmp.project(camera); lensU.uLensC.value.set((tmp.x + 1) / 2, (tmp.y + 1) / 2); }
@@ -2027,6 +2036,8 @@ window.__game = {
   rememberDesignStones();
   applyShopLook();
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); sync();
+  shopCat = installShopCat({ THREE, scene, camera, canvas: renderer.domElement, spot: CAT_SPOT, path: CAT_PATH, getGame: () => G, getPhase: () => C?.phase,
+    blocked: () => termOpen || lensMode || animating || camMoving || busy || fade < 0.95 || C?.phase === 'evening', save: save_ });
   $('loading').remove();
   window.__ready = true;
   frame();
