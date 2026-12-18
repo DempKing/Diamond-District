@@ -6,7 +6,7 @@ A cozy first-person jeweler game. Buy loose diamonds, gems and metal (watch out 
 
 **https://dempking.github.io/Diamond-District/**: opens the main menu (3 save slots). Runs in desktop Chrome, Edge, Firefox or Safari.
 
-Scenes: `menu.html` (main menu), `index.html` (the counter: buy supplies, sell, ledger), `design.html` (design studio), `bench.html` (3D workbench). Press ☰ or Esc in any scene for the in-game menu.
+Scenes: `menu.html` (main menu), `index.html` (the counter: buy supplies, sell, ledger), `bench.html` (3D workbench: design a piece on the sketch pad, then craft it), `design.html` (the sketch pad; the workbench opens it as an overlay). Press ☰ or Esc in any scene for the in-game menu.
 
 Hosting: GitHub Pages, Settings → Pages → Deploy from a branch → `claude/gallant-meitner-wi65zo`, folder `/ (root)`. Every push to that branch redeploys.
 

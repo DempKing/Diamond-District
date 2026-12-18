@@ -1368,7 +1368,7 @@ function ledgerHTML() {
     + row('Rent & bills', '−' + money(E.rent), '#8e2a1a')
     + `<div class="total"><span>Profit (sales − rent − losses)</span><b style="color:${E.profit >= 0 ? '#1e5a3e' : '#8e2a1a'}">${E.profit >= 0 ? '+' : ''}${money(E.profit)}</b></div>`
     + `<div class="note">Cash ${money(T.cashStart)} → ${money(E.cashEnd)} · spent ${money(E.spent)} on stock · rep ${E.rep >= 0 ? '+' : ''}${E.rep}</div>`
-    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day →</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="design">Design studio</button><button type="button" data-act="menu">Main menu</button></div>`;
+    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day →</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="menu">Main menu</button></div>`;
 }
 async function nextDay() {
   if (C.phase !== 'evening') return;
@@ -1597,7 +1597,7 @@ function sync() {
   $('log').textContent = termOpen ? '' : C.log;
   const A = [];
   if (!termOpen && !lensMode) {
-    if (ph === 'midday') A.push(['Open the shop →', 'open', 'buy'], ['Design studio', 'design'], ['Workbench', 'bench']);
+    if (ph === 'midday') A.push(['Open the shop →', 'open', 'buy'], ['Design & craft at the bench', 'bench']);
     else if (v?.offer) A.push(['Buy for ' + money(C.offer), 'buy', 'buy'], ['Haggle to ' + money(round5(C.offer * 0.85)), 'haggle'], ['Ask for ID', 'askid', '', !!C.used.id || late()], ['Pass', 'pass', 'pass']);
     else if (v?.type === 'buyer') {
       const p = G.pieces.find((x) => x.id === C.pickId);
@@ -1624,7 +1624,7 @@ function sync() {
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ACT = {
-  buy, haggle, pass, askid: () => useTool('id'), open: openShop, design: () => go('design.html'), bench: () => go('bench.html'), menu: () => go('menu.html'),
+  buy, haggle, pass, askid: () => useTool('id'), open: openShop, design: () => go('bench.html?sketch'), bench: () => go('bench.html'), menu: () => go('menu.html'),
   q0: () => quote(0), q1: () => quote(1), q2: () => quote(2), q3: () => quote(3), acc: acceptCounter, hold: holdFirm, cacc: acceptCommission, hand: handOver, nextday: nextDay,
 };
 function go(url) { save_(); sfx('click'); setTimeout(() => { location.href = url; }, 120); }
@@ -1682,7 +1682,7 @@ function clickThing(k) {
   if (!k || !usable(k)) return;
   if (APPRAISE.has(k)) return useTool(k);
   if (k === 'crt') return openTerminal();
-  if (k === 'book') return go('design.html');
+  if (k === 'book') return go('bench.html?sketch'); // the design book opens the sketch pad at the workbench
   if (k === 'door') return go('bench.html');
   if (k === 'case') { const ps = casePieces(); C.log = ps.length ? 'In the case: ' + ps.map((p) => p.name + ' ' + money(p.value)).join(' · ') : 'The case is empty. Design and craft something, or buy a walk-in’s piece.'; sync(); }
 }

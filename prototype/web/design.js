@@ -12,7 +12,12 @@ import { tutorial } from './shared/tutorial.js';
 import { settable } from './shared/lapidary.js';
 import { daysLeftText } from './shared/orders.js';
 import { music, sfx, preload } from './shared/audio.js';
-music('studio'); preload(['click', 'good', 'page']);
+// Embedded in the workbench (bench.html opens the sketch pad over the bench): the bench keeps its own music and menu,
+// and "Craft it now" hands the saved design back to the bench through postMessage.
+const EMBED = new URLSearchParams(location.search).has('embed');
+const toBench = (msg) => { if (EMBED && parent !== window) parent.postMessage({ dd: 'studio', ...msg }, location.origin); };
+if (!EMBED) music('studio');
+preload(['click', 'good', 'page']);
 import { PROFILES, FINISHES, CUTS, CHAINS, LENGTHS, settingsFor, slotsFor, normalize, defaultDesign, layout, planDesign, stoneLabel, stoneById, verified, believedKind, BANGLE, autoName } from './design-logic.js';
 
 // The workbench's craft rules, when available (bench-logic.js exports planCraft). Otherwise design-logic estimates.
@@ -1098,12 +1103,11 @@ function renderTicket() {
     <div class="tags">${p.tags.map((t) => `<span>${t}</span>`).join('') || '<span style="background:#eee4cc">no clear style</span>'}</div>
     ${p.warnings.length ? `<ul class="warns">${p.warnings.map((w) => `<li class="${w.level === 'bad' ? 'bad' : 'warn'}">${esc(w.text)}</li>`).join('')}</ul>` : '<div class="ok" style="font-size:15px">Everything you need is in stock.</div>'}`;
   const forOrder = design.commissionId && (state.commissions || []).find((c) => c.id === design.commissionId);
-  $('hud').innerHTML = `Design Studio · Day ${state.day} <span>Cash <b>$${state.cash}</b></span><span>Stones ${state.stones.length}</span><span>Designs ${(state.designs || []).length}</span>`
+  $('hud').innerHTML = `${EMBED ? 'Sketch pad · The Workbench' : 'Design Studio'} · Day ${state.day} <span>Cash <b>$${state.cash}</b></span><span>Stones ${state.stones.length}</span><span>Designs ${(state.designs || []).length}</span>`
     + (forOrder ? `<span>For <b>${forOrder.client}</b>: ${forOrder.type}${forOrder.stone ? ' · ' + forOrder.stone : ''} · budget <b>$${forOrder.budget}</b> · ${daysLeftText(state, forOrder).toLowerCase()}</span>` : '');
   const tb = $('tobench');
-  tb.href = design.id ? 'bench.html?design=' + design.id : 'bench.html';
-  tb.classList.toggle('off', !design.id);
-  tb.title = design.id ? '' : 'Save the design first';
+  if (EMBED) { tb.innerHTML = `🔨 Craft it now · ${p.hours} h`; tb.classList.toggle('off', !p.ok); tb.title = p.ok ? '' : 'Something on the ticket is missing'; }
+  else { tb.href = design.id ? 'bench.html?design=' + design.id : 'bench.html'; tb.classList.toggle('off', !design.id); tb.title = design.id ? '' : 'Save the design first'; }
   $('save').textContent = design.id && JSON.stringify(design) === savedSnapshot ? 'Saved ✓' : design.id ? 'Save changes' : 'Save design';
   teach(forOrder);
 }
@@ -1113,7 +1117,7 @@ function teach(forOrder) {
   tutorial.tip('studio', { at: '.pad' });
   if (forOrder) tutorial.tip('studioOrder', { at: '#hud' });
   tutorial.tip('studioTicket', { at: '#ticket' });
-  tutorial.tip('studioSave', { at: '.actions .btns' });
+  tutorial.tip(EMBED ? 'studioCraft' : 'studioSave', { at: EMBED ? '#tobench' : '.actions .btns' });
 }
 addEventListener('tutorial:on', () => renderTicket());
 let rebuildQueued = false;
@@ -1167,7 +1171,7 @@ $('pad').addEventListener('input', (e) => {
   }
 });
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.opacity = 0; }, 2200); }
-function saveDesign() {
+function saveDesign(quiet = false) {
   const L = layout(design, state), p = planDesign(design, state, planCraft);
   if (!design.id) design.id = uid('d');
   const rec = { ...design, accentCount: L.accent, est: { metalGrams: p.metalGrams, hours: p.hours, hammers: p.hammers, baseValue: p.baseValue, tags: p.tags } };
@@ -1180,10 +1184,21 @@ function saveDesign() {
   history.replaceState(null, '', '?design=' + design.id);
   renderPad(); renderTicket();
   sfx(p.ok ? 'good' : 'click');
-  toast(p.ok ? 'Saved. Take it to the bench when you’re ready.' : 'Saved, but some materials are missing.');
+  if (!quiet) toast(p.ok ? (EMBED ? 'Saved to the pattern book.' : 'Saved. Take it to the bench when you’re ready.') : 'Saved, but some materials are missing.');
+  toBench({ saved: design.id });
   return design.id;
 }
-$('save').onclick = saveDesign;
+$('save').onclick = () => saveDesign();
+if (EMBED) {
+  // at the bench: save and start crafting straight away, or put the pad down and go back to the bench
+  document.body.classList.add('embed');
+  document.querySelector('.hint').textContent = 'Drag to turn the piece · scroll to zoom · Esc puts the pad down';
+  $('tobench').removeAttribute('href');
+  $('tobench').onclick = (e) => { e.preventDefault(); if (!planDesign(design, state, planCraft).ok) return; const id = saveDesign(true); toBench({ craft: id, commissionId: design.commissionId || null }); };
+  $('back').removeAttribute('href'); $('back').textContent = '← Back to the bench';
+  $('back').onclick = (e) => { e.preventDefault(); sfx('click'); toBench({ close: true }); };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !tutorial.current) { e.preventDefault(); toBench({ close: true }); } });
+}
 $('newd').onclick = () => { sfx('page'); design = normalize(defaultDesign()); savedSnapshot = ''; history.replaceState(null, '', location.pathname); update(); setTimeout(() => frameCamera(true), 0); };
 
 // ---------- loop ----------
@@ -1215,7 +1230,7 @@ window.__design = {
   try { await Promise.all([document.fonts.load('30px "Patrick Hand"'), document.fonts.load('900 30px Nunito')]); } catch (e) { /* fonts optional */ }
   redraw(benchMat.map, benchMat.map.userData.draw);
   update(); buildPiece(); frameCamera(true);
-  installMenu({ scene: 'design', beforeLeave: () => save(state), getState: () => state });
+  if (!EMBED) installMenu({ scene: 'design', beforeLeave: () => save(state), getState: () => state });
   $('loading').remove();
   frame();
   window.__ready = true;

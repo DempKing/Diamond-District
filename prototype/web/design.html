@@ -18,6 +18,7 @@
   .toplink:hover { color: #f4ecd8; }
   .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f4ecd8; font-weight: 800; z-index: 9; background: #120c09; }
   .hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); color: rgba(244,236,216,.7); font-size: 12px; font-weight: 800; text-shadow: 0 1px 0 #160f0c; pointer-events: none; }
+  @media (max-aspect-ratio: 1/1) { .hint { display: none; } } /* portrait iPad: the pad and buttons fill the bottom */
 
   /* sketch pad (left): paper on a spiral binding */
   .pad { position: fixed; left: 14px; top: 58px; bottom: 14px; width: 336px; background: #fbf5e6; border: 3px solid #160f0c; box-shadow: 6px 8px 0 rgba(0,0,0,.45); transform: rotate(-0.6deg); display: flex; flex-direction: column; font-family: 'Patrick Hand', cursive; }
