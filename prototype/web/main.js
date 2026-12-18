@@ -6,6 +6,7 @@ import { installMenu } from './shared/menu.js';
 import { tutorial } from './shared/tutorial.js';
 import { installShopCat } from './cat-scene.js';
 import { music, sfx, preload } from './shared/audio.js';
+import { setVisitorSalt } from './counter-data.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone, seeded, stoneValue } from './shared/state.js';
 import { deliverOrder, believedKind } from './shared/orders.js';
 import { LOCATIONS, shopTier, shopOf, displaySlots, rentFor, leaseCheck, moveShop } from './shared/shop.js';
@@ -1391,7 +1392,10 @@ function pickupPay(c, p) { return p.value >= c.budget * 0.7 ? c.budget : round5(
 const openCommissions = () => G.commissions.filter((c) => !c.status || c.status === 'open');
 
 // ---------- day flow ----------
+/** Each save rolls its own walk-ins (who brings stolen or fake goods): see setVisitorSalt in counter-data.js. */
+function saltVisitors() { if (!G.seed) G.seed = 1 + Math.floor(Math.random() * 1e9); setVisitorSalt(G.seed); }
 function startDay() {
+  saltVisitors();
   C = G.counter = {
     day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning', shopTier(G)), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
     catalogue: catalogueFor(G.day), termMsg: '', today: { cashStart: G.cash, repStart: G.rep, sales: [], supplies: [], walkins: [], risky: [] }, evening: null, snapshot: null,
@@ -1405,7 +1409,7 @@ function enterVisitor(log) {
   if (!v) { C.line = ''; return; }
   sfx('door', { delay: 0.25 });
   if (v.offer) {
-    C.offer = v.type === 'dealer' ? round5(v.askF * offerValue(v.offer, 'claim', G.prices)) : v.ask;
+    C.offer = v.askF ? round5(v.askF * offerValue(v.offer, 'claim', G.prices)) : v.ask;
     C.line = fmt(v.say, v);
     if (!log) C.log = 'Click a tool on the bench to check it. Each check takes 10 minutes.';
   } else if (v.type === 'buyer') {
@@ -1438,6 +1442,7 @@ async function next(log, delay = 0) {
 async function openShop() {
   if (C.phase !== 'midday' && C.phase !== 'morning') return;
   if (termOpen) closeTerminal();
+  saltVisitors();
   const pickups = openCommissions().map((c) => { const p = commissionMatch(c); return p && { type: 'pickup', who: c.courier ? 'mei' : c.clientId, commissionId: c.id, pieceId: p.id }; }).filter(Boolean);
   fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
   sfx('door');
@@ -1462,8 +1467,8 @@ async function useTool(k) {
   if (o.lie && !v.exposed && CATCH[o.lie].includes(k)) {
     sfx('caught'); v.exposed = true; C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55));
     C.line = fmt(CONFESS[o.lie], v); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
-  } else if (k === 'hot' && o.hot) { sfx('caught'); C.line = 'Whatever, man. ' + money(C.offer) + '. Last chance.'; react('nervous'); }
-  else if (k === 'id' && o.hot) { C.line = 'It’s… my cousin’s. Look, do you want it or not?'; react('annoyed'); }
+  } else if (k === 'hot' && o.hot) { sfx('caught'); C.line = fmt(v.hotLine || 'Whatever, man. {ask}. Last chance.', v); react('nervous'); }
+  else if (k === 'id' && o.hot && (v.idLine || !v.hotLine)) { C.line = v.idLine || 'It’s… my cousin’s. Look, do you want it or not?'; react('annoyed'); }
   else react(CHARS[v.who].expr);
   sync();
 }
