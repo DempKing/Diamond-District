@@ -32,7 +32,11 @@ const TIPS = {
   orders: { title: 'Your orders', text: 'Open commissions live under <b>Orders</b>. It shows what each one still needs and takes you to the workbench to design and make it.' },
   pickup: { title: 'A pickup', text: 'Their piece is ready. <b>Hand it over</b> to collect the rest of the price. If it’s worth less than 70% of their budget, they pay less.' },
   walkin: { title: 'A walk-in seller', text: 'Members of the public sell too. Use the same tools, and <b>Ask for ID</b>: a name or photo that doesn’t match is a warning sign. Stolen goods get seized, with no refund.' },
-  ledger: { title: 'The ledger', text: 'Your day in numbers: sales, what you bought, any losses from fakes or stolen goods, and <b>$50 rent</b> every night. Press <b>Next day</b> to open up again, or visit the workbench first.' },
+  ledger: { title: 'The ledger', text: 'Your day in numbers: sales, what you bought, any losses from fakes or stolen goods, and <b>rent</b> every night ($50 at the corner counter). Press <b>Next day</b> to open up again, or visit the workbench first.' },
+  // moving up: bigger shops (shared/shop.js)
+  lease: { title: 'Bigger shops', text: 'The <b>For lease</b> flyer on the corkboard (or <b>Bigger shops</b> on the ledger) lists better locations. A bigger shop shows more pieces, brings <b>new kinds of customers</b> with bigger budgets, and costs more rent. Each move needs cash and reputation.' },
+  leaseOpen: { title: 'Moving up', text: 'Four places, from the corner counter to a <b>Fifth Avenue salon</b>. Check the move-in cost, the rep you need and the nightly rent. You can sign at <b>midday</b> or <b>after closing</b>, and the new shop is ready straight away.' },
+  caseFull: { title: 'The case is full', text: 'Buyers only see what’s on display. Extra pieces wait in the <b>back room</b> until something sells. Moving to a bigger shop gives you more display space.' },
   // the sketch pad (design studio, opened at the workbench)
   studio: { title: 'The sketch pad', text: 'Sketch a piece on the pad: pick the type, metal, band, setting and the <b>stones you own</b>. Drag the piece to turn it, scroll to zoom.' },
   studioTicket: { title: 'The job ticket', text: 'The ticket shows the metal it needs against your stock, material cost, bench time and what it will be worth. Red lines mean something is missing: buy it at the counter computer.' },

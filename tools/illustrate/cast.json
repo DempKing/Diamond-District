@@ -724,6 +724,376 @@
         "item": "none"
       },
       "turn": 0.2
+    },
+    {
+      "id": "hale",
+      "name": "Ms. Hale",
+      "role": "Antique collector (Mott Street and up): pays well for vintage and fine work",
+      "expression": "neutral",
+      "build": "slim",
+      "height": 3,
+      "skin": "#F2D4BE",
+      "skinShade": "#D8B096",
+      "blushColor": "#D88A8A",
+      "head": {
+        "shape": "long",
+        "width": 0.95,
+        "jaw": "pointed",
+        "nose": "pointy",
+        "noseSize": 1.05,
+        "age": 0.55
+      },
+      "eyes": {
+        "color": "#4A6A5A",
+        "shape": "narrow",
+        "size": 0.95,
+        "lashes": true
+      },
+      "brows": {
+        "thick": 0.8,
+        "color": "#8A8A88"
+      },
+      "mouth": {
+        "width": 0.95,
+        "lips": "thin",
+        "lipColor": "#8A3A40"
+      },
+      "hair": {
+        "style": "bun",
+        "color": "#B8B4AE",
+        "shade": "#8E8A84"
+      },
+      "outfit": {
+        "top": "coat",
+        "color": "#4A5A3A",
+        "shade": "#36442A",
+        "shirt": "#F2E6D0",
+        "collar": "turtleneck",
+        "pattern": "tweed",
+        "patternColor": "rgba(20,24,10,0.25)",
+        "brooch": "#C0142E"
+      },
+      "acc": {
+        "glasses": "cat",
+        "glassesColor": "#2A1E1A",
+        "glassesCord": true,
+        "earrings": "pearls",
+        "metal": "#E8B83E",
+        "necklace": "locket",
+        "rings": 1
+      },
+      "pose": {
+        "hands": "clasped",
+        "item": "none",
+        "handStyle": "slender"
+      },
+      "turn": 0.2
+    },
+    {
+      "id": "dev",
+      "name": "Dev",
+      "role": "Tech money (Mott Street and up): likes clean, modern platinum and white gold",
+      "expression": "happy",
+      "build": "average",
+      "height": 5,
+      "skin": "#A8724E",
+      "skinShade": "#8A5A3C",
+      "head": {
+        "shape": "oval",
+        "width": 1.0,
+        "jaw": "soft",
+        "nose": "button",
+        "noseSize": 1.0
+      },
+      "eyes": {
+        "color": "#2A1A12",
+        "shape": "round",
+        "size": 1.02
+      },
+      "brows": {
+        "thick": 1.2
+      },
+      "mouth": {
+        "width": 1.08
+      },
+      "hair": {
+        "style": "quiff",
+        "color": "#1A1414",
+        "shade": "#0E0A0A"
+      },
+      "facialHair": {
+        "beard": "stubble",
+        "mustache": "none",
+        "color": "#1A1414"
+      },
+      "outfit": {
+        "top": "puffer",
+        "color": "#3A4A5E",
+        "shade": "#2A3646",
+        "shirt": "#E8ECEE",
+        "collar": "crew"
+      },
+      "acc": {
+        "glasses": "square",
+        "glassesColor": "#1A1A1E",
+        "headphones": "#E8ECEE",
+        "metal": "#D8DDE2",
+        "rings": 0
+      },
+      "pose": {
+        "hands": "sill",
+        "item": "none"
+      },
+      "turn": -0.2,
+      "lean": 0.2
+    },
+    {
+      "id": "sterling",
+      "name": "Victoria Sterling",
+      "role": "Wall Street banker (47th Street and up): big budget, wants diamonds and only fine work",
+      "expression": "neutral",
+      "build": "slim",
+      "height": 6,
+      "skin": "#E8C2A4",
+      "skinShade": "#CC9E7E",
+      "blushColor": "#D07070",
+      "head": {
+        "shape": "heart",
+        "width": 0.97,
+        "jaw": "pointed",
+        "nose": "pointy",
+        "noseSize": 0.95,
+        "cheeks": 0.3
+      },
+      "eyes": {
+        "color": "#3A5A8A",
+        "shape": "almond",
+        "size": 1.0,
+        "lashes": true
+      },
+      "brows": {
+        "thick": 0.9,
+        "color": "#4A2A1A"
+      },
+      "mouth": {
+        "width": 1.0,
+        "lips": "full",
+        "lipColor": "#9A2A3A"
+      },
+      "hair": {
+        "style": "bob",
+        "color": "#5A3420",
+        "shade": "#3E2214"
+      },
+      "outfit": {
+        "top": "suit",
+        "color": "#22242E",
+        "shade": "#16181E",
+        "shirt": "#F4F0EA",
+        "collar": "open",
+        "pattern": "pinstripe",
+        "patternColor": "rgba(220,220,230,0.18)"
+      },
+      "acc": {
+        "earrings": "studs",
+        "gem": "#F4FBFF",
+        "metal": "#D8DDE2",
+        "necklace": "pendant",
+        "rings": 2
+      },
+      "pose": {
+        "hands": "clasped",
+        "item": "none",
+        "handStyle": "slender"
+      },
+      "turn": -0.25
+    },
+    {
+      "id": "adler",
+      "name": "Mr. Adler",
+      "role": "Estate-auction broker (47th Street and up): honest, high-end estate pieces at a fair price",
+      "expression": "neutral",
+      "build": "broad",
+      "height": 2,
+      "skin": "#E6C0A0",
+      "skinShade": "#C89C7A",
+      "head": {
+        "shape": "round",
+        "width": 1.05,
+        "jaw": "strong",
+        "nose": "hook",
+        "noseSize": 1.1,
+        "ears": 1.05,
+        "age": 0.65
+      },
+      "eyes": {
+        "color": "#4A3A2A",
+        "shape": "droopy",
+        "size": 0.95,
+        "bags": true
+      },
+      "brows": {
+        "thick": 1.4,
+        "color": "#6A6460",
+        "bushy": true
+      },
+      "mouth": {
+        "width": 1.0
+      },
+      "hair": {
+        "style": "sides",
+        "color": "#8A8480",
+        "shade": "#6A6460"
+      },
+      "facialHair": {
+        "beard": "short",
+        "mustache": "mustache",
+        "color": "#9A948E"
+      },
+      "outfit": {
+        "top": "suit",
+        "color": "#4A3A2E",
+        "shade": "#36281E",
+        "shirt": "#EDE4D2",
+        "collar": "shirt",
+        "bowtie": "#7A2E3E",
+        "pocketSquare": "#E8B83E"
+      },
+      "acc": {
+        "glasses": "round",
+        "glassesColor": "#C99A3E",
+        "metal": "#E8B83E",
+        "rings": 1
+      },
+      "pose": {
+        "hands": "present",
+        "item": "box",
+        "itemColor": "#2A2A4A"
+      },
+      "turn": 0.25
+    },
+    {
+      "id": "orlova",
+      "name": "Countess Orlova",
+      "role": "Socialite (Fifth Avenue): enormous budget, only masterwork diamonds and emeralds",
+      "expression": "proud",
+      "build": "slim",
+      "height": 7,
+      "skin": "#F4DCCA",
+      "skinShade": "#DAB8A2",
+      "blushColor": "#E08A90",
+      "head": {
+        "shape": "oval",
+        "width": 0.95,
+        "jaw": "soft",
+        "nose": "pointy",
+        "noseSize": 0.92,
+        "age": 0.45,
+        "mole": true
+      },
+      "eyes": {
+        "color": "#2E6A4A",
+        "shape": "almond",
+        "size": 1.05,
+        "lashes": true,
+        "sleepy": 0.3
+      },
+      "brows": {
+        "thick": 0.75,
+        "color": "#2A1A14"
+      },
+      "mouth": {
+        "width": 0.98,
+        "lips": "full",
+        "lipColor": "#B01E3A"
+      },
+      "hair": {
+        "style": "long",
+        "color": "#1E1416",
+        "shade": "#0E0A0A",
+        "volume": 1.1
+      },
+      "outfit": {
+        "top": "dress",
+        "color": "#1E2A4A",
+        "shade": "#141C34",
+        "shirt": "#1E2A4A",
+        "scarf": "#F2ECE4"
+      },
+      "acc": {
+        "earrings": "drops",
+        "gem": "#1F9A5A",
+        "metal": "#F0C04A",
+        "necklace": "pearls",
+        "rings": 3
+      },
+      "pose": {
+        "hands": "raise",
+        "item": "none",
+        "handStyle": "slender"
+      },
+      "turn": -0.3
+    },
+    {
+      "id": "rex",
+      "name": "Rex Calloway",
+      "role": "Movie star (Fifth Avenue): wants loud, flashy, red-carpet pieces",
+      "expression": "happy",
+      "build": "broad",
+      "height": 8,
+      "skin": "#C88A62",
+      "skinShade": "#A86E4A",
+      "head": {
+        "shape": "square",
+        "width": 1.02,
+        "jaw": "strong",
+        "nose": "long",
+        "noseSize": 1.0,
+        "cheeks": 0.2
+      },
+      "eyes": {
+        "color": "#3A2A1A",
+        "shape": "wide",
+        "size": 1.0
+      },
+      "brows": {
+        "thick": 1.1
+      },
+      "mouth": {
+        "width": 1.15,
+        "goldTooth": false
+      },
+      "hair": {
+        "style": "slick",
+        "color": "#3A2418",
+        "shade": "#24160E"
+      },
+      "facialHair": {
+        "beard": "stubble",
+        "mustache": "none",
+        "color": "#3A2418"
+      },
+      "outfit": {
+        "top": "jacket",
+        "color": "#7A1E2E",
+        "shade": "#5A1420",
+        "shirt": "#16121A",
+        "collar": "open"
+      },
+      "acc": {
+        "glasses": "shades",
+        "glassesColor": "#14141A",
+        "glassesOnHead": true,
+        "necklace": "chain",
+        "metal": "#F0C04A",
+        "rings": 2
+      },
+      "pose": {
+        "hands": "point",
+        "item": "none"
+      },
+      "turn": 0.3,
+      "lean": 0.2
     }
   ]
 }

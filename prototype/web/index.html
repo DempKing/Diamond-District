@@ -86,6 +86,30 @@
   .ledger-btns { position: sticky; bottom: 0; background: #fbf5e6; padding: 10px 0 14px; border-top: 2px dashed #b8a88a; }
   .ledger-btns button:not(.go) { background: #fbf5e6; font-size: 15px; padding: 0 12px; }
   .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f4ecd8; font-weight: 800; }
+  /* shops for lease (main.js, moving section) */
+  #lease { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(.6deg); width: min(620px, 94vw); max-height: 88vh; overflow: auto; box-sizing: border-box; z-index: 30;
+    background: #fbf5e6; border: 3px solid #160f0c; box-shadow: 6px 8px 0 rgba(0,0,0,.45); padding: 16px 20px 18px; font-family: 'Patrick Hand', cursive; display: none; flex-direction: column; gap: 10px; }
+  #lease.on { display: flex; animation: notein .25s ease-out; }
+  #lease .ls-hd { display: flex; justify-content: space-between; align-items: center; }
+  #lease h2 { margin: 0; font-weight: 400; font-size: 32px; }
+  #lease .ls-x { width: 44px; height: 44px; border-radius: 10px; border: 3px solid #160f0c; background: #fbf5e6; font: 900 24px Nunito, sans-serif; cursor: pointer; box-shadow: 0 3px 0 #160f0c; }
+  #lease .ls-note { font: 800 13px Nunito, sans-serif; color: #6a5a4e; margin-top: -6px; }
+  #lease .ls-card { border: 2px solid #160f0c; border-radius: 8px; padding: 10px 14px; background: #fffdf6; display: flex; flex-direction: column; gap: 4px; border-left-width: 10px; }
+  #lease .ls-card.t0 { border-left-color: #7a4a2c; } #lease .ls-card.t1 { border-left-color: #2e5a44; } #lease .ls-card.t2 { border-left-color: #1f4636; background: #f6f8f2; } #lease .ls-card.t3 { border-left-color: #c9a24a; background: #fffaf0; }
+  #lease .ls-card.here { box-shadow: 0 0 0 3px #e8b83e; }
+  #lease .ls-top { display: flex; justify-content: space-between; gap: 10px; }
+  #lease .ls-name { font-size: 24px; line-height: 1.05; }
+  #lease .ls-street { font: 900 12px Nunito, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #7a2e1e; }
+  #lease .ls-cost { font: 800 13px Nunito, sans-serif; text-align: right; color: #22181a; white-space: nowrap; }
+  #lease .ls-blurb { font-size: 17px; line-height: 1.15; }
+  #lease .ls-stats { display: flex; gap: 18px; font-size: 17px; }
+  #lease .ls-stats b, #lease .ls-who b { font-weight: 400; color: #7a2e1e; }
+  #lease .ls-who { font-size: 16px; line-height: 1.15; color: #3a2e2a; }
+  #lease .ls-act { display: flex; justify-content: flex-end; margin-top: 2px; }
+  #lease .ls-act button { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 3px solid #160f0c; font: 900 15px Nunito, sans-serif; cursor: pointer; box-shadow: 0 4px 0 #160f0c; background: #e8b83e; color: #160f0c; }
+  #lease .ls-act button:active { transform: translateY(2px); box-shadow: 0 2px 0 #160f0c; }
+  #lease .ls-act span { font: 800 13px Nunito, sans-serif; padding: 6px 10px; border-radius: 8px; background: #efe6d2; color: #6a5a4e; }
+  #lease .ls-act .ls-here { background: #2f6b4f; color: #f4ecd8; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -104,6 +128,7 @@
 <div class="toast" id="toast"></div>
 <div id="lensnote"></div>
 <div class="ledger" id="ledger"></div>
+<div id="lease"></div>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

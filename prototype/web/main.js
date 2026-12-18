@@ -7,8 +7,9 @@ import { tutorial } from './shared/tutorial.js';
 import { music, sfx, preload } from './shared/audio.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone, seeded, stoneValue } from './shared/state.js';
 import { deliverOrder, believedKind } from './shared/orders.js';
+import { LOCATIONS, shopTier, shopOf, displaySlots, rentFor, leaseCheck, moveShop } from './shared/shop.js';
 import { CHARS, CATCH, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
-  pieceScore, maxPay, respond, visitorsFor, catalogueFor } from './counter-data.js';
+  pieceScore, maxPay, respond, visitorsFor, catalogueFor, CUSTOMER_BLURB } from './counter-data.js';
 
 // ---------- game state ----------
 // G is the shared save (state.js). G.counter holds this scene's day: phase, visitor queue, today's stats.
@@ -116,7 +117,7 @@ async function paintCustomer(id, expr) {
 function react(expr) { const v = cur(); if (v) paintCustomer(v.who, expr); }
 
 // ---------- street backdrop ----------
-const streetTex = canvasTex(2048, 1024, (g, w, h) => {
+function drawCanalStreet(g, w, h) {
   const sky = g.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, '#f2a65a'); sky.addColorStop(0.45, '#d9796a'); sky.addColorStop(1, '#6e5384');
   g.fillStyle = sky; g.fillRect(0, 0, w, h);
@@ -154,7 +155,9 @@ const streetTex = canvasTex(2048, 1024, (g, w, h) => {
   for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(560, 330 + r * 150); g.lineTo(680, 330 + r * 150); g.stroke(); }
   // sidewalk
   g.fillStyle = '#4a3a4a'; g.fillRect(0, 960, w, 64);
-});
+}
+// the view out of the window depends on where the shop is (painters in the shop-look section below)
+const streetTex = canvasTex(2048, 1024, (g, w, h) => [drawCanalStreet, drawMottStreet, drawDiamondRow, drawFifthAvenue][shopTier(G)](g, w, h));
 
 // ---------- materials ----------
 const M = {
@@ -393,7 +396,7 @@ mat.rotation.y = 0.01;
 function shelf(x, y, w) { put(box(w, 0.04, 0.3, M.shelf, 0.006), x, y, WALL_Z + 0.17); }
 shelf(-1.45, 1.4, 0.8); shelf(-1.45, 1.85, 0.8); shelf(1.45, 1.4, 0.8); shelf(1.45, 1.85, 0.8);
 function ringBox(x, y, z, color, ry = 0) { const b = prop('ringbox_' + color, x, y, z, scene, ry); b.scale.setScalar(1.2); return b; }
-ringBox(-1.65, 1.42, WALL_Z + 0.18, 'red', 0.2); ringBox(-1.47, 1.42, WALL_Z + 0.2, 'blue', -0.1); ringBox(1.16, 1.87, WALL_Z + 0.2, 'red', 0.3);
+const shelfBoxes = [ringBox(-1.65, 1.42, WALL_Z + 0.18, 'red', 0.2), ringBox(-1.47, 1.42, WALL_Z + 0.2, 'blue', -0.1)]; // make way for a wall vitrine in bigger shops ringBox(1.16, 1.87, WALL_Z + 0.2, 'red', 0.3);
 const safe = prop('safe', -1.3, 1.87, WALL_Z + 0.19);
 put(cyl(0.05, 0.045, 0.12, new THREE.MeshStandardMaterial({ color: 0x9fc8d8, transparent: true, opacity: 0.55, roughness: 0.1 })), -1.65, 1.93, WALL_Z + 0.17);
 const radio = prop('radio', 1.53, 1.42, WALL_Z + 0.19, scene, -0.08);
@@ -431,8 +434,20 @@ named(lampModel, 'bulb').material = new THREE.MeshBasicMaterial({ color: 0xffe2b
 
 // corkboard on left side wall + rent note
 const cork = put(box(0.04, 0.6, 0.9, M.cork, 0.01), -1.88, 1.65, -0.45);
-const rent = put(new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshStandardMaterial({ map: canvasTex(220, 140, (g, w, h) => { g.fillStyle = '#f7d9a8'; g.fillRect(0, 0, w, h); g.fillStyle = '#22181a'; g.font = '30px "Patrick Hand", cursive'; g.fillText('Rent $50', 16, 52); g.fillText('every night!', 16, 100); }), roughness: 0.9 })), -1.855, 1.78, -0.72);
+const rentTex = canvasTex(220, 140, (g, w, h) => { g.fillStyle = '#f7d9a8'; g.fillRect(0, 0, w, h); g.fillStyle = '#22181a'; g.font = '30px "Patrick Hand", cursive'; g.fillText('Rent $' + rentFor(G), 16, 52); g.fillText('every night!', 16, 100); });
+const rent = put(new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshStandardMaterial({ map: rentTex, roughness: 0.9 })), -1.855, 1.78, -0.72);
 rent.rotation.y = Math.PI / 2; rent.rotation.z = 0.06;
+// "For lease" flyer under the rent note: click it to see bigger shops (see the moving section below)
+const leaseG = new THREE.Group(); put(leaseG, -1.852, 1.5, -0.74); leaseG.rotation.y = Math.PI / 2; leaseG.rotation.z = -0.04;
+const leaseTex = canvasTex(240, 280, (g, w, h) => {
+  g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a1a'; g.fillRect(0, 0, w, 62);
+  g.fillStyle = '#fff'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('FOR LEASE', w / 2, 44);
+  g.fillStyle = '#22181a'; g.font = '30px "Patrick Hand", cursive'; g.fillText('Bigger shops,', w / 2, 108); g.fillText('better streets', w / 2, 142);
+  g.strokeStyle = '#22181a'; g.lineWidth = 3; g.strokeRect(70, 168, 100, 60); g.beginPath(); g.moveTo(60, 172); g.lineTo(120, 130); g.lineTo(180, 172); g.stroke(); // a little shop
+  for (let k = 0; k < 6; k++) { g.save(); g.translate(22 + k * 40, 268); g.rotate(-Math.PI / 2); g.font = '15px "Patrick Hand", cursive'; g.textAlign = 'left'; g.fillText('call →', 0, 0); g.restore(); g.fillRect(40 + k * 40, 236, 1, 44); }
+});
+put(new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.2), new THREE.MeshStandardMaterial({ map: leaseTex, roughness: 0.9 })), 0, 0, 0, leaseG);
+put(cyl(0.008, 0.008, 0.008, new THREE.MeshStandardMaterial({ color: 0xc0302a, roughness: 0.4 }), 12), 0, 0.085, 0.004, leaseG).rotation.x = Math.PI / 2;
 
 // ---------- clickable tools ----------
 const tools = {};
@@ -640,28 +655,62 @@ function buildPiece(v) {
   }
 }
 
-// ---------- display case on the counter (state.pieces with status 'case') ----------
+// ---------- display cases (state.pieces with status 'case') ----------
+// The showcase on the window sill grows with the shop (shared/shop.js): one row of 6 at the corner counter, a stepped
+// two- or three-tier showcase in bigger shops, plus small wall vitrines of 3 on the shelves. Everything is built inside
+// caseG (so any of it is clickable as the case) by buildCases(); refreshCase() puts the pieces on show.
 const caseG = new THREE.Group(); put(caseG, 0, WIN.y0 + 0.015, WALL_Z + 0.12); caseG.scale.setScalar(1.35); // on the window sill, between you and the customer
-put(box(1.14, 0.035, 0.23, M.trim, 0.008), 0, 0.0175, 0, caseG);
-put(box(1.08, 0.006, 0.2, new THREE.MeshStandardMaterial({ color: 0x23304e, roughness: 1 }), 0.002), 0, 0.038, 0, caseG);
+const CS = 1.35, CASE_X = [-0.44, -0.264, -0.088, 0.088, 0.264, 0.44];
 const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.1, envMapIntensity: 2.2, depthWrite: false, clearcoat: 1 });
-const glass = put(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.21), glassMat), 0, 0.095, 0, caseG); glass.renderOrder = 3;
-{ // brass edges
-  const e = (w, h, d, x, y, z) => { const b = put(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M.brass), x, y, z, caseG); b.castShadow = true; };
-  [-0.105, 0.105].forEach((z) => e(1.104, 0.005, 0.005, 0, 0.155, z));
-  [-0.55, 0.55].forEach((x) => { e(0.005, 0.005, 0.214, x, 0.155, 0); [-0.105, 0.105].forEach((z) => e(0.005, 0.12, 0.005, x, 0.095, z)); });
+const caseBody = new THREE.Group(); caseG.add(caseBody);
+const caseSlots = new THREE.Group(); caseG.add(caseSlots); // one group per piece on show (slot.userData.pid / .j)
+const velvetMat = new THREE.MeshStandardMaterial({ color: 0x23304e, roughness: 1 });
+const caseTrimMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+let slotSpots = []; // [{ x, y, z }] in caseG space, sill rows front to back, then vitrines
+const toCase = (x, y, z) => ({ x: x / CS, y: (y - caseG.position.y) / CS, z: (z - caseG.position.z) / CS });
+function buildCases(L) {
+  caseBody.clear(); slotSpots = [];
+  const rows = L.rows, d = 0.23 + (rows - 1) * 0.11, zc = (rows - 1) * 0.055, step = 0.04, gh = 0.12 + (rows - 1) * step;
+  const add = (m, x, y, z, parent = caseBody) => put(m, x, y, z, parent);
+  const edge = (w, h, dd, x, y, z, parent = caseBody) => { const b = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), M.brass), x, y, z, parent); b.castShadow = true; };
+  add(box(1.14, 0.035, d, caseTrimMat, 0.008), 0, 0.0175, zc);
+  if (rows > 1) add(box(1.14, 0.74, d - 0.2, caseTrimMat, 0.01), 0, -0.37, zc + 0.1); // the showcase cabinet below the part that overhangs the sill
+  for (let r = 0; r < rows; r++) { // stepped velvet risers, back rows higher so every row shows
+    const z = zc + d / 2 - 0.075 - r * 0.11, y = 0.038 + r * step;
+    if (r) add(box(1.08, r * step, 0.11, velvetMat, 0.003), 0, 0.035 + (r * step) / 2, z);
+    add(box(1.08, 0.006, r ? 0.11 : 0.12, velvetMat, 0.002), 0, y, z);
+    CASE_X.forEach((x) => slotSpots.push({ x, y: y + 0.003, z: z - 0.01 }));
+  }
+  const glass = add(new THREE.Mesh(new THREE.BoxGeometry(1.1, gh, d - 0.02), glassMat), 0, 0.035 + gh / 2, zc); glass.renderOrder = 3;
+  const top = 0.035 + gh, hz = (d - 0.02) / 2 + 0.001;
+  [zc - hz, zc + hz].forEach((z) => edge(1.104, 0.005, 0.005, 0, top, z));
+  [-0.55, 0.55].forEach((x) => { edge(0.005, 0.005, d - 0.016, x, top, zc); [zc - hz, zc + hz].forEach((z) => edge(0.005, gh, 0.005, x, 0.035 + gh / 2, z)); });
+  // wall vitrines on the lower shelves, clear of the hot sheet (left) and the bust (right)
+  [-1, 1].slice(0, L.vitrines).forEach((side) => {
+    const v = new THREE.Group(); caseBody.add(v); const c = toCase(side * 1.625, 1.42, WALL_Z + 0.17); v.position.set(c.x, c.y, c.z);
+    const w = 0.4 / CS, vd = 0.24 / CS, vh = 0.15 / CS;
+    add(box(w, 0.012, vd, caseTrimMat, 0.004), 0, 0.006, 0, v);
+    add(box(w - 0.01, 0.004, vd - 0.01, velvetMat, 0.001), 0, 0.014, 0, v);
+    const g2 = add(new THREE.Mesh(new THREE.BoxGeometry(w - 0.004, vh, vd - 0.004), glassMat), 0, 0.012 + vh / 2, 0, v); g2.renderOrder = 3;
+    add(box(w, 0.01, vd, caseTrimMat, 0.003), 0, 0.017 + vh, 0, v);
+    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => edge(0.004, vh, 0.004, sx * (w / 2 - 0.002), 0.012 + vh / 2, sz * (vd / 2 - 0.002), v)));
+    const strip = add(new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, 0.003, 0.006), new THREE.MeshBasicMaterial({ color: 0xfff1d0 })), 0, 0.012 + vh - 0.004, -vd / 2 + 0.012, v); strip.castShadow = false;
+    [-0.1, 0, 0.1].forEach((x) => slotSpots.push({ x: c.x + x, y: c.y + 0.017, z: c.z + 0.01 }));
+  });
+  caseBody.traverse((o) => { if (o.isMesh) o.userData.tool = 'case'; });
+  delete tutCentre?.case;
 }
-const caseSlots = new THREE.Group(); put(caseSlots, 0, 0.041, -0.01, caseG);
-const CASE_X = [-0.44, -0.264, -0.088, 0.088, 0.264, 0.44];
 function priceTag(text) {
   const t = canvasTex(160, 64, (g, w, h) => { g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7a2e1e'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#22181a'; g.font = '40px ' + PH; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2); });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.024), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 })); m.rotation.x = -1.1; return m;
 }
 const casePieces = () => G.pieces.filter((p) => p.status === 'case');
+/** The pieces actually on display. The rest wait in the back room until there is space (buyers only see these). */
+const shownPieces = () => casePieces().slice(0, displaySlots(G));
 function refreshCase() {
   caseSlots.clear();
-  casePieces().slice(0, CASE_X.length).forEach((p, i) => {
-    const slot = new THREE.Group(); put(slot, CASE_X[i], 0, 0, caseSlots); slot.userData.pid = p.id;
+  shownPieces().slice(0, slotSpots.length).forEach((p, i) => {
+    const sp = slotSpots[i], slot = new THREE.Group(); put(slot, sp.x, sp.y, sp.z, caseSlots); slot.userData.pid = p.id;
     const j = jewel(pieceInfo(p), 'case'); j.rotation.y = (i % 2 ? -0.5 : 0.5); slot.add(j); slot.userData.j = j;
     put(priceTag(money(p.value)), 0, 0.012, 0.075, slot);
   });
@@ -689,19 +738,197 @@ put(cyl(0.022, 0.022, 0.03, M.brass, 20), -0.21, 1.02, 0.055, doorG).rotation.x 
 const signTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#160f0c'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#7a2e1e'; g.font = '900 40px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('WORKSHOP', w / 2, 62); g.fillStyle = '#22181a'; g.font = '30px ' + PH; g.fillText('the bench →', w / 2, 102); });
 put(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 })), 0, 1.62, 0.045, doorG);
 
-tool('crt', crt, 0.56); tool('case', caseG, -0.005); tool('book', bookG, 0.07); tool('door', doorG, 1.9);
+tool('crt', crt, 0.56); tool('case', caseG, -0.005); tool('book', bookG, 0.07); tool('door', doorG, 1.9); tool('lease', leaseG, 0.14);
 
 // ---------- lights ----------
-scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2a1a10, 0.45));
+const hemi = new THREE.HemisphereLight(0xffd9b0, 0x2a1a10, 0.45); scene.add(hemi);
 const dusk = new THREE.DirectionalLight(0xffa070, 2.2); dusk.position.set(-1.2, 3.2, -4.5); dusk.target.position.set(0.2, 0.9, 0.3); scene.add(dusk, dusk.target);
 dusk.castShadow = true; dusk.shadow.mapSize.set(2048, 2048); Object.assign(dusk.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: 0.5, far: 12 }); dusk.shadow.bias = -0.0005; dusk.shadow.normalBias = 0.02;
 const pendant = new THREE.PointLight(0xffc27a, 3.2, 4.5, 1.6); pendant.position.set(0, 2.35, 0.15); pendant.castShadow = true; pendant.shadow.mapSize.set(1024, 1024); pendant.shadow.bias = -0.002; scene.add(pendant);
 const bulb = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffe6b0 })), 0, 2.38, 0.15);
-put(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide })), 0, 2.46, 0.15);
+const shade = put(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide })), 0, 2.46, 0.15);
 put(cyl(0.006, 0.006, 0.6, M.black, 8), 0, 2.8, 0.15);
 const lampLight = new THREE.SpotLight(0xffc98a, 6, 2.5, 0.9, 0.6, 1.4); lampLight.position.set(1.5, 1.22, -0.43); lampLight.target.position.set(0.55, 0.9, 0.12); lampLight.castShadow = true; lamp.updateMatrixWorld(true); named(lampModel, 'bulb').getWorldPosition(lampLight.position); lampLight.position.y -= 0.02; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
 const neon = new THREE.PointLight(0xff6fa0, 1.2, 3, 2); neon.position.set(0.7, 1.9, -1.6); scene.add(neon);
 const fill = new THREE.PointLight(0x6e86c8, 0.6, 5, 2); fill.position.set(-1.4, 2.2, 0.8); scene.add(fill);
+
+// ---------- shop look per location (shared/shop.js): walls, counter, showcase, sign, lights, the street outside ----------
+// Moving rebuilds this in place (applyShopLook); nothing else in the scene moves, so every tool stays where it was.
+function plasterTex(base, spots, seed, stripe = null) {
+  return canvasTex(512, 512, (g, w, h) => {
+    const r = rand(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${spots},${0.02 + r() * 0.05})`; g.beginPath(); g.arc(r() * w, r() * h, 10 + r() * 50, 0, Math.PI * 2); g.fill(); }
+    if (stripe) { g.fillStyle = stripe; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 3, h); }
+  });
+}
+function marbleTex() {
+  return canvasTex(1024, 512, (g, w, h) => {
+    const r = rand(41); g.fillStyle = '#f2efe9'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(200,195,190,${0.05 + r() * 0.08})`; g.beginPath(); g.arc(r() * w, r() * h, 30 + r() * 120, 0, Math.PI * 2); g.fill(); }
+    for (let k = 0; k < 18; k++) {
+      g.strokeStyle = `rgba(120,115,120,${0.12 + r() * 0.25})`; g.lineWidth = 0.8 + r() * 2.2; g.beginPath();
+      let x = r() * w, y = r() * h; g.moveTo(x, y);
+      for (let s = 0; s < 14; s++) { x += 20 + r() * 50; y += (r() - 0.45) * 60; g.lineTo(x, y); }
+      g.stroke();
+    }
+  });
+}
+const LOOK0 = { planks: M.planks.map, trim: M.trim.map, bench: M.bench.map, shelf: M.shelf.map };
+let lookTex = null; // built the first time a bigger shop is shown
+const looks = () => lookTex ??= {
+  mottWall: plasterTex('#e6dac4', '120,96,70', 3), mottTrim: woodTex('#2e5a44', '8,30,18', 9, 4),
+  rowWall: plasterTex('#1f4636', '0,0,0', 5, 'rgba(214,176,92,.22)'), walnut: woodTex('#4a2a1a', '20,8,2', 13, 4), walnutTop: woodTex('#53301c', '24,10,2', 17, 5, 1024, 512),
+  fifthWall: plasterTex('#efe6d3', '170,140,90', 7, 'rgba(255,255,255,.35)'), marble: marbleTex(),
+};
+// [walls, trim, counter top, shelves, showcase velvet, hemisphere light, pendant colour]
+function lookFor(t) {
+  const X = t ? looks() : null;
+  return [
+    { wall: [LOOK0.planks, 0xffffff], trim: [LOOK0.trim, 0xffffff, 0.7], bench: [LOOK0.bench, 0xffffff, 0.55], shelf: [LOOK0.shelf, 0xffffff], velvet: 0x23304e, hemi: 0.45, light: 0xffc27a },
+    { wall: [X?.mottWall, 0xffffff], trim: [X?.mottTrim, 0xffffff, 0.6], bench: [LOOK0.bench, 0xffffff, 0.55], shelf: [X?.mottTrim, 0xffffff], velvet: 0x6a1e2e, hemi: 0.55, light: 0xffcf8e },
+    { wall: [X?.rowWall, 0xffffff], trim: [X?.walnut, 0xffffff, 0.5], bench: [X?.walnutTop, 0xffffff, 0.4], shelf: [X?.walnut, 0xffffff], velvet: 0x16161c, hemi: 0.55, light: 0xffd9a8 },
+    { wall: [X?.fifthWall, 0xffffff], trim: [null, 0xf1e9d8, 0.32], bench: [X?.marble, 0xffffff, 0.18], shelf: [null, 0xf1e9d8], velvet: 0x141418, hemi: 0.6, light: 0xffe6c4, pad: 0x1e1c22 },
+  ][t];
+}
+function setMat(m, [map, color, rough]) { if (m.map !== (map || null)) { m.map = map || null; m.needsUpdate = true; } m.color.set(color); if (rough !== undefined) m.roughness = rough; }
+// a sign board over the window with the shop's name (from the Mott Street shopfront up)
+const shopSignTex = canvasTex(1024, 180, () => {});
+const shopSign = put(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.264), new THREE.MeshStandardMaterial({ map: shopSignTex, roughness: 0.5, metalness: 0.1 })), 0, 2.44, WALL_Z + 0.065);
+function drawShopSign(t) {
+  redraw(shopSignTex, (g, w, h) => {
+    const name = (G.shopName || 'Corner Counter').toUpperCase(), st = [null, ['#2e5a44', '#f4ecd8', '#f4ecd8'], ['#101512', '#e8c46a', '#e8c46a'], ['#f4eedf', '#b8902e', '#1e2a4a']][t];
+    if (!st) return;
+    g.fillStyle = st[0]; g.fillRect(0, 0, w, h); g.strokeStyle = st[1]; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24);
+    if (t >= 2) { g.lineWidth = 2; g.strokeRect(24, 24, w - 48, h - 48); }
+    g.fillStyle = st[2]; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = 92; g.font = `900 ${fs}px Nunito, sans-serif`; while (fs > 40 && g.measureText(name).width > w - 120) { fs -= 4; g.font = `900 ${fs}px Nunito, sans-serif`; }
+    if (t >= 2) { g.shadowColor = 'rgba(255,220,140,.5)'; g.shadowBlur = 10; }
+    g.fillText(name, w / 2, h / 2 + 2);
+    g.shadowBlur = 0; g.font = '700 22px Nunito, sans-serif'; g.fillText(['', 'JEWELERS · MOTT ST', 'FINE JEWELRY · 47TH ST', 'FIFTH AVENUE'][t], w / 2, h - 30);
+  });
+}
+// brass picture rails (47th Street), gold rails and pilasters (Fifth Avenue)
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0b44a, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
+const railsG = new THREE.Group(); scene.add(railsG);
+// the Fifth Avenue chandelier replaces the pendant's brass shade
+const chandelier = new THREE.Group(); put(chandelier, 0, 2.42, 0.15);
+{
+  const crystal = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.02, transmission: 0.6, thickness: 0.02, ior: 1.6, envMapIntensity: 3, clearcoat: 1 });
+  [[0.24, 0], [0.15, 0.09]].forEach(([r, y]) => {
+    const ring = put(new THREE.Mesh(new THREE.TorusGeometry(r, 0.008, 8, 48), goldMat), 0, y, 0, chandelier); ring.rotation.x = Math.PI / 2;
+    const n = Math.round(r * 70);
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, c = put(new THREE.Mesh(new THREE.OctahedronGeometry(0.016), crystal), Math.cos(a) * r, y - 0.035, Math.sin(a) * r, chandelier); c.scale.y = 1.8; }
+  });
+  [0, 2.1, 4.2].forEach((a) => { const l = put(cyl(0.003, 0.003, 0.42, goldMat, 6), Math.cos(a) * 0.12, 0.24, Math.sin(a) * 0.12, chandelier); l.rotation.z = Math.cos(a) * 0.45; l.rotation.x = -Math.sin(a) * 0.45; });
+  chandelier.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  chandelier.visible = false;
+}
+let lookTier = -1;
+function applyShopLook() {
+  const t = shopTier(G), L = shopOf(G), lk = lookFor(t);
+  setMat(M.planks, lk.wall); setMat(M.trim, lk.trim); setMat(M.bench, lk.bench); setMat(M.shelf, lk.shelf);
+  setMat(caseTrimMat, lk.trim); velvetMat.color.set(lk.velvet);
+  setMat(M.mat, lk.pad ? [null, lk.pad, 0.55] : [matTex, 0xffffff, 0.9]); // a black leather desk pad on the salon's marble
+  M.brass.color.set(t >= 3 ? 0xe0b44a : 0xc8962e);
+  hemi.intensity = lk.hemi; pendant.color.set(lk.light);
+  shade.visible = t < 3; chandelier.visible = t >= 3;
+  shopSign.visible = t >= 1; drawShopSign(t);
+  railsG.clear();
+  if (t >= 2) [-1.45, 1.45].forEach((x) => put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.025, 0.03), t >= 3 ? goldMat : M.brass), x, 2.2, WALL_Z + 0.075, railsG));
+  if (t >= 3) {
+    put(new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.05, 0.05), goldMat), 0, 2.98, WALL_Z + 0.08, railsG);
+    [-1.03, 1.03].forEach((x) => put(new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.4, 0.03), goldMat), x, 1.62, WALL_Z + 0.08, railsG));
+  }
+  shelfBoxes.forEach((b) => { b.visible = L.vitrines < 1; });
+  radio.visible = L.vitrines < 2;
+  buildCases(L);
+  if (lookTier !== t) { redraw(streetTex, streetTex.userData.draw); redraw(rentTex, rentTex.userData.draw); }
+  lookTier = t;
+}
+
+// ----- the street outside, one painter per location (2048 x 1024; the window shows roughly the middle half) -----
+function inkRect(g, x, y, w, h, fill, lw = 8) { g.fillStyle = fill; g.fillRect(x, y, w, h); g.lineWidth = lw; g.strokeStyle = '#160f0c'; g.strokeRect(x, y, w, h); }
+function skyFill(g, w, h, stops) { const s = g.createLinearGradient(0, 0, 0, h); stops.forEach((c, i) => s.addColorStop(i / (stops.length - 1), c)); g.fillStyle = s; g.fillRect(0, 0, w, h); }
+function windowsGrid(g, x0, y0, cols, rows, ww, wh, dx, dy, lit, dark, seed) {
+  const r = rand(seed);
+  for (let rr = 0; rr < rows; rr++) for (let k = 0; k < cols; k++) inkRect(g, x0 + k * dx, y0 + rr * dy, ww, wh, r() < 0.62 ? lit : dark, 6);
+}
+function awning(g, x, y, w, a, b, text, tc = '#fff') {
+  for (let k = 0; k < w / 40; k++) { g.fillStyle = k % 2 ? a : b; g.fillRect(x + k * 40, y, Math.min(40, x + w - (x + k * 40)), 70); }
+  g.lineWidth = 6; g.strokeStyle = '#160f0c'; g.strokeRect(x, y, w, 70);
+  if (text) { g.fillStyle = 'rgba(22,15,12,.75)'; g.fillRect(x + w / 2 - 150, y - 58, 300, 50); g.fillStyle = tc; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText(text, x + w / 2, y - 21); }
+}
+function drawMottStreet(g, w, h) {
+  skyFill(g, w, h, ['#f7b46a', '#e08a74', '#7a5a8e']);
+  g.fillStyle = 'rgba(255,230,170,.9)'; g.beginPath(); g.arc(980, 230, 60, 0, Math.PI * 2); g.fill();
+  inkRect(g, 0, 140, 720, 900, '#9a5440'); windowsGrid(g, 50, 210, 4, 3, 100, 120, 165, 160, '#ffd58a', '#3a2c3e', 3);
+  for (let r = 0; r < 3; r++) { g.strokeStyle = '#160f0c'; g.lineWidth = 6; g.strokeRect(560, 330 + r * 160, 150, 10); for (let k = 0; k < 6; k++) g.fillRect(565 + k * 25, 290 + r * 160, 4, 45); }
+  awning(g, 60, 690, 600, '#c8443a', '#f4ecd8', 'BAKERY');
+  inkRect(g, 0, 760, 720, 280, '#2a1e20'); g.fillStyle = 'rgba(255,213,138,.9)'; g.fillRect(90, 800, 220, 160); g.fillRect(410, 800, 220, 160);
+  inkRect(g, 1380, 180, 668, 900, '#d8c8a4'); windowsGrid(g, 1440, 250, 3, 3, 110, 120, 180, 160, '#ffe2a0', '#4a3e48', 5);
+  awning(g, 1420, 700, 560, '#2f6b4f', '#e8dcc0', 'FLOWERS');
+  inkRect(g, 1380, 770, 668, 260, '#3a2a28'); g.fillStyle = 'rgba(255,220,150,.9)'; g.fillRect(1460, 810, 220, 150); g.fillRect(1760, 810, 220, 150);
+  g.fillStyle = '#5e8a4a'; [[1520, 960], [1600, 950], [1680, 965]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 34, 0, Math.PI * 2); g.fill(); });
+  // string lights across the street
+  g.strokeStyle = '#160f0c'; g.lineWidth = 3; g.beginPath(); g.moveTo(720, 300); g.quadraticCurveTo(1050, 430, 1380, 300); g.stroke();
+  for (let k = 1; k < 16; k++) { const u = k / 16, x = 720 + 660 * u, y = (1 - u) * (1 - u) * 300 + 2 * u * (1 - u) * 430 + u * u * 300; g.fillStyle = k % 3 ? '#ffe08a' : '#ff9a6a'; g.beginPath(); g.arc(x, y + 8, 9, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#4a3a4a'; g.fillRect(0, 960, w, 64);
+}
+function drawDiamondRow(g, w, h) {
+  skyFill(g, w, h, ['#5a6aa8', '#9a6a9e', '#e09a7a']);
+  g.fillStyle = 'rgba(110,100,150,.8)'; [[640, 120, 200, 900], [860, 60, 150, 960], [1030, 140, 170, 880], [1210, 90, 140, 930]].forEach(([x, y, bw, bh]) => g.fillRect(x, y, bw, bh));
+  g.fillStyle = 'rgba(255,230,160,.45)'; for (let k = 0; k < 26; k++) g.fillRect(660 + (k * 97) % 680, 180 + ((k * 61) % 640), 10, 14);
+  inkRect(g, 0, 60, 660, 980, '#7a6a5e'); windowsGrid(g, 40, 120, 4, 4, 100, 100, 155, 135, '#ffe2a0', '#2e2a3a', 11);
+  inkRect(g, 1360, 100, 688, 940, '#5a5468'); windowsGrid(g, 1410, 160, 4, 4, 100, 100, 160, 135, '#ffe2a0', '#2e2a3a', 13);
+  const neonSign = (x, y, text, col, size = 50) => { g.save(); g.font = `900 ${size}px Nunito, sans-serif`; g.textAlign = 'center'; g.shadowColor = col; g.shadowBlur = 30; g.fillStyle = '#fff6e8'; g.fillText(text, x, y); g.restore(); };
+  inkRect(g, 40, 690, 580, 90, '#14141a'); neonSign(330, 752, 'DIAMONDS · GOLD', '#6ad0ff', 46);
+  inkRect(g, 1400, 700, 600, 90, '#14141a'); neonSign(1700, 762, 'ESTATE JEWELRY', '#ffd27a', 46);
+  inkRect(g, 560, 380, 70, 280, '#14141a'); g.save(); g.translate(595, 520); g.rotate(-Math.PI / 2); neonSign(0, 16, 'EXCHANGE', '#ff6fa0', 40); g.restore();
+  inkRect(g, 0, 780, 660, 260, '#24202a'); inkRect(g, 1360, 790, 688, 250, '#24202a');
+  g.fillStyle = 'rgba(255,240,200,.95)'; g.fillRect(80, 820, 220, 150); g.fillRect(380, 820, 220, 150); g.fillRect(1440, 830, 220, 140); g.fillRect(1760, 830, 220, 140);
+  // the diamond-topped street lamps
+  [740, 1300].forEach((x) => {
+    g.fillStyle = '#160f0c'; g.fillRect(x - 7, 330, 14, 700);
+    g.save(); g.translate(x, 290); g.shadowColor = '#bfe8ff'; g.shadowBlur = 40; g.fillStyle = '#e8f6ff';
+    g.beginPath(); g.moveTo(0, -60); g.lineTo(42, -12); g.lineTo(0, 46); g.lineTo(-42, -12); g.closePath(); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = '#160f0c'; g.lineWidth = 6; g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(-42, -12); g.lineTo(42, -12); g.moveTo(0, -60); g.lineTo(-16, -12); g.lineTo(0, 46); g.lineTo(16, -12); g.closePath(); g.stroke(); g.restore();
+  });
+  g.fillStyle = '#3a3440'; g.fillRect(0, 960, w, 64);
+}
+function drawFifthAvenue(g, w, h) {
+  skyFill(g, w, h, ['#24305e', '#4a4a86', '#c78a8a']);
+  g.fillStyle = 'rgba(255,255,255,.8)'; for (let k = 0; k < 40; k++) g.fillRect((k * 211) % w, (k * 89) % 300, 3, 3);
+  g.fillStyle = 'rgba(70,74,120,.85)'; [[700, 80, 180, 940], [900, 20, 120, 1000], [1040, 110, 200, 910]].forEach(([x, y, bw, bh]) => g.fillRect(x, y, bw, bh));
+  g.fillStyle = 'rgba(255,230,170,.45)'; for (let k = 0; k < 24; k++) g.fillRect(720 + (k * 83) % 500, 160 + ((k * 53) % 700), 10, 14);
+  const limestone = (x0, bw, seed) => {
+    inkRect(g, x0, 90, bw, 950, '#d9ccb0');
+    g.fillStyle = 'rgba(120,100,70,.18)'; for (let y = 140; y < 1000; y += 50) g.fillRect(x0, y, bw, 3);
+    const r = rand(seed);
+    for (let k = 0; k < 3; k++) { // tall arched windows, warmly lit
+      const x = x0 + 50 + k * (bw - 100) / 3, ww = (bw - 100) / 3 - 40;
+      for (const [y, hh] of [[180, 170], [420, 170]]) {
+        g.fillStyle = r() < 0.8 ? '#ffe0a0' : '#3a3450'; g.beginPath(); g.moveTo(x, y + hh); g.lineTo(x, y + ww / 2); g.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0); g.lineTo(x + ww, y + hh); g.closePath(); g.fill();
+        g.lineWidth = 6; g.strokeStyle = '#160f0c'; g.stroke();
+      }
+    }
+    inkRect(g, x0, 680, bw, 22, '#b8a888', 6);
+  };
+  limestone(0, 690, 21); limestone(1350, 698, 23);
+  // flags over the doors
+  [[220, '#b8302e'], [1600, '#2f4a8b']].forEach(([x, c]) => { g.fillStyle = '#160f0c'; g.fillRect(x, 560, 140, 6); g.fillStyle = c; g.fillRect(x + 30, 566, 100, 70); g.strokeRect(x + 30, 566, 100, 70); });
+  // canopies and the shop doors
+  inkRect(g, 90, 720, 500, 60, '#1a1a22'); g.fillStyle = '#e8c46a'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('MAISON', 340, 762);
+  inkRect(g, 1460, 720, 500, 60, '#1a1a22'); g.fillStyle = '#e8c46a'; g.fillText('ATELIER', 1710, 762);
+  inkRect(g, 0, 780, 690, 260, '#2a2630'); inkRect(g, 1350, 780, 698, 260, '#2a2630');
+  g.fillStyle = 'rgba(255,240,210,.95)'; g.fillRect(70, 810, 240, 160); g.fillRect(380, 810, 240, 160); g.fillRect(1430, 810, 240, 160); g.fillRect(1740, 810, 240, 160);
+  // trees with fairy lights
+  [780, 1270].forEach((x, i) => {
+    g.fillStyle = '#160f0c'; g.fillRect(x - 8, 620, 16, 400);
+    g.fillStyle = '#2e4a3a'; g.beginPath(); g.ellipse(x, 560, 120, 140, 0, 0, Math.PI * 2); g.fill(); g.lineWidth = 6; g.stroke();
+    const r = rand(31 + i); for (let k = 0; k < 40; k++) { g.fillStyle = '#fff2c0'; g.beginPath(); g.arc(x + (r() - 0.5) * 210, 560 + (r() - 0.5) * 240, 4, 0, Math.PI * 2); g.fill(); }
+  });
+  g.fillStyle = '#3c3842'; g.fillRect(0, 960, w, 64);
+}
 
 const $ = (id) => document.getElementById(id);
 // ---------- tool animations (first person; 1-3 s; a click skips; input is locked meanwhile) ----------
@@ -1096,7 +1323,7 @@ async function animate(fn) {
 }
 
 // ---------- UI ----------
-const LABEL = { loupe: 'Loupe', scale: 'Scale', acid: 'Acid / tester', hot: 'Hot sheet', crt: 'Supplier terminal', case: 'Display case', book: 'Design book', door: 'Workshop' };
+const LABEL = { loupe: 'Loupe', scale: 'Scale', acid: 'Acid / tester', hot: 'Hot sheet', crt: 'Supplier terminal', case: 'Display case', book: 'Design book', door: 'Workshop', lease: 'Shops for lease' };
 const APPRAISE = new Set(['loupe', 'scale', 'acid', 'hot']);
 const tagEls = {};
 Object.keys(tools).forEach((k) => { const el = document.createElement('div'); el.className = 'tag' + (APPRAISE.has(k) ? '' : ' nav'); el.textContent = LABEL[k]; $('tags').appendChild(el); tagEls[k] = el; });
@@ -1141,7 +1368,7 @@ function rememberDesignStones() {
 }
 function bestPieceFor(v) {
   let best = null, bs = 0;
-  casePieces().forEach((p) => { const s = pieceScore(v, pieceInfo(p)); if (s > bs) { bs = s; best = p; } });
+  shownPieces().forEach((p) => { const s = pieceScore(v, pieceInfo(p)); if (s > bs) { bs = s; best = p; } });
   return best;
 }
 function commissionMatch(c) {
@@ -1158,7 +1385,7 @@ const openCommissions = () => G.commissions.filter((c) => !c.status || c.status 
 // ---------- day flow ----------
 function startDay() {
   C = G.counter = {
-    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning'), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
+    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning', shopTier(G)), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
     catalogue: catalogueFor(G.day), termMsg: '', today: { cashStart: G.cash, repStart: G.rep, sales: [], supplies: [], walkins: [], risky: [] }, evening: null, snapshot: null,
   };
   C.snapshot = JSON.stringify({ ...G, counter: null });
@@ -1206,7 +1433,7 @@ async function openShop() {
   const pickups = openCommissions().map((c) => { const p = commissionMatch(c); return p && { type: 'pickup', who: c.courier ? 'mei' : c.clientId, commissionId: c.id, pieceId: p.id }; }).filter(Boolean);
   fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
   sfx('door');
-  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon')], qi: 0 });
+  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon', shopTier(G))], qi: 0 });
   enterVisitor('The shop is open. Buyers browse the case, some want something made.');
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }
@@ -1351,9 +1578,9 @@ function closeDay() {
   }
   for (const c of openCommissions()) if (c.due <= G.day) { c.status = 'expired'; G.rep -= 3; G.pieces.forEach((p) => { if (p.commissionId === c.id && p.status !== 'sold') { p.status = 'case'; delete p.commissionId; } }); notes.push(c.client + '’s ' + c.type + ' was due today and isn’t ready. They cancelled. Rep −3.'); }
   settleListings(T, notes);
-  G.cash -= RENT;
+  const rent = rentFor(G); G.cash -= rent;
   const sales = T.sales.reduce((a, s) => a + s.amount, 0), lost = losses.reduce((a, l) => a + l.amount, 0);
-  C.evening = { losses, notes, rent: RENT, sales, lost, spent: [...T.supplies, ...T.walkins].reduce((a, s) => a + s.cost, 0), profit: sales - RENT - lost, cashEnd: G.cash, rep: G.rep - T.repStart };
+  C.evening = { losses, notes, rent, sales, lost, spent: [...T.supplies, ...T.walkins].reduce((a, s) => a + s.cost, 0), profit: sales - rent - lost, cashEnd: G.cash, rep: G.rep - T.repStart };
 }
 function ledgerHTML() {
   const E = C.evening, T = C.today, sec = (t) => `<div class="sec">${t}</div>`;
@@ -1368,7 +1595,7 @@ function ledgerHTML() {
     + row('Rent & bills', '−' + money(E.rent), '#8e2a1a')
     + `<div class="total"><span>Profit (sales − rent − losses)</span><b style="color:${E.profit >= 0 ? '#1e5a3e' : '#8e2a1a'}">${E.profit >= 0 ? '+' : ''}${money(E.profit)}</b></div>`
     + `<div class="note">Cash ${money(T.cashStart)} → ${money(E.cashEnd)} · spent ${money(E.spent)} on stock · rep ${E.rep >= 0 ? '+' : ''}${E.rep}</div>`
-    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day →</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="menu">Main menu</button></div>`;
+    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day →</button><button type="button" data-act="lease">Bigger shops</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="menu">Main menu</button></div>`;
 }
 async function nextDay() {
   if (C.phase !== 'evening') return;
@@ -1387,9 +1614,9 @@ async function endDayOrNext() {
 async function restartDay() {
   if (termOpen) closeTerminal();
   if (C?.snapshot) { G = JSON.parse(C.snapshot); }
-  startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
+  closeLease(); applyShopLook(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }
-async function newGame() { if (termOpen) closeTerminal(); G = reset(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync(); }
+async function newGame() { if (termOpen) closeTerminal(); closeLease(); G = reset(); applyShopLook(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync(); }
 
 // ---------- supplier terminal ----------
 let termTab = 'bullion', camMoving = false;
@@ -1535,6 +1762,41 @@ function placeTerminal() { // lay the HTML terminal exactly over the CRT glass o
   if (!el.classList.contains('on')) { el.classList.add('on'); el.innerHTML = termHTML(); }
 }
 
+// ---------- moving to a bigger shop (shared/shop.js) ----------
+// The "For lease" flyer on the corkboard (and the ledger's Bigger shops button) opens the listings. You can sign at
+// midday or after closing, when nobody is at the window; the new shop is ready straight away.
+let leaseOpen = false;
+const canSignNow = () => C && (C.phase === 'midday' || C.phase === 'evening');
+function leaseHTML() {
+  const t = shopTier(G);
+  const cards = LOCATIONS.map((L, i) => {
+    const chk = leaseCheck(G, i), here = i === t, past = i < t;
+    const who = L.newCustomers.map((w) => `<b>${esc(CHARS[w].name)}</b>, ${CUSTOMER_BLURB[w]}`).join('; ');
+    const btn = here ? '<span class="ls-here">You are here</span>' : past ? '<span class="ls-past">Outgrown</span>'
+      : chk.ok && canSignNow() ? `<button type="button" data-act="sign" data-i="${i}">Sign the lease · ${money(L.cost)}</button>`
+      : `<span class="ls-lock">${chk.ok ? 'Sign at midday or after closing.' : chk.why}</span>`;
+    return `<div class="ls-card t${i}${here ? ' here' : ''}"><div class="ls-top"><div><div class="ls-name">${L.name}</div><div class="ls-street">${L.street}</div></div>`
+      + `<div class="ls-cost">${i ? money(L.cost) + ' to move in' : ''}${L.rep ? '<br>rep ' + L.rep + '+' : ''}</div></div>`
+      + `<div class="ls-blurb">${L.blurb}</div>`
+      + `<div class="ls-stats"><span>Shows <b>${L.slots}</b> pieces</span><span>Rent <b>${money(L.rent)}</b>/night</span></div>`
+      + (who ? `<div class="ls-who">New customers: ${who}.</div>` : '')
+      + `<div class="ls-act">${btn}</div></div>`;
+  }).join('');
+  return `<div class="ls-hd"><h2>Shops for lease</h2><button type="button" class="ls-x" data-act="closelease" aria-label="Close">×</button></div>`
+    + `<div class="ls-note">Cash ${money(G.cash)} · Rep ${G.rep} · ${casePieces().length} pieces in stock for the case</div>` + cards;
+}
+function openLease() { if (busy || termOpen) return; sfx('page'); leaseOpen = true; $('lease').innerHTML = leaseHTML(); $('lease').classList.add('on'); sync(); }
+function closeLease() { if (!leaseOpen) return; leaseOpen = false; $('lease').classList.remove('on'); if (C) sync(); }
+function signLease(i) {
+  if (!canSignNow() || busy) return;
+  const L = moveShop(G, i); if (!L) return;
+  sfx('cash'); sfx('stamp', { delay: 0.15 });
+  applyShopLook(); refreshCase();
+  C.log = 'Welcome to the ' + L.name + ' on ' + L.street + '! The display holds ' + L.slots + ' pieces now. Rent is ' + money(L.rent) + ' a night.';
+  toast('Moved to ' + L.street + '!');
+  closeLease(); save_(); sync();
+}
+
 // ---------- tutorial: tips as each part of the day comes up for the first time ----------
 const tutV = new THREE.Vector3(), tutBox = new THREE.Box3(), tutCentre = {};
 /** Screen point at the middle of a clickable prop (crt, case, book, door), for the tip's pointer ring. */
@@ -1549,7 +1811,7 @@ function teach() {
   const T = tutorial, v = cur(), ph = C.phase, left = (p) => () => C.phase !== p, gone = () => cur() !== v;
   // the card must never sit over a bench tool (the hot sheet hangs right where the top-left spot is)
   T.placeAt(ph === 'evening' ? [{ left: 14, bottom: 18 }] : [{ left: 14, top: 140 }, { left: 14, bottom: 76 }, { right: 14, top: 250 }, { center: true, top: 56 }],
-    () => [...APPRAISE].flatMap((k) => [tagEls[k], screenOf(k)]));
+    () => [...APPRAISE].flatMap((k) => [tagEls[k], screenOf(k)]).concat(screenOf('lease')));
   if (termOpen) { T.tip('terminalOpen', { at: '#term .tabs', stale: () => !termOpen }); return; }
   T.tip('welcome', { at: '#hud .ph' });
   if (v?.offer) {
@@ -1576,6 +1838,10 @@ function teach() {
   }
   if (openCommissions().length) T.tip('orders', { at: '#ddo-open' });
   if (ph === 'evening' && C.evening) T.tip('ledger', { at: '#ledger', stale: left('evening') });
+  if (leaseOpen) T.tip('leaseOpen', { at: '#lease .ls-card.t1', stale: () => !leaseOpen });
+  else if ((ph === 'midday' || ph === 'evening') && (G.day >= 5 || G.rep >= 20 || leaseCheck(G, shopTier(G) + 1).ok))
+    T.tip('lease', { at: ph === 'evening' ? '#ledger [data-act="lease"]' : () => screenOf('lease'), stale: left(ph) });
+  if (casePieces().length > displaySlots(G)) T.tip('caseFull', { at: () => screenOf('case') });
 }
 addEventListener('tutorial:on', () => { if (window.__ready) sync(); });
 
@@ -1586,7 +1852,7 @@ function sync() {
   const v = cur(), has = !!v, mt = metalTotals(G), ph = C.phase;
   const PHN = { morning: 'Morning · buy supplies', midday: 'Midday · design & craft', afternoon: 'Afternoon · sell', evening: 'Evening · ledger' };
   $('hud').innerHTML = `<span class="shop">${esc(G.shopName || 'Corner Counter')}</span><span>${dayName(G.day)} · Day ${G.day}</span><span class="ph">${PHN[ph]}</span><span>Cash <b>${money(G.cash)}</b></span><span>Rep ${G.rep}</span>`
-    + `<span title="metal in stock">Gold ${mt.gold.toFixed(1)}g · Silver ${mt.silver.toFixed(0)}g${mt.platinum ? ' · Pt ' + mt.platinum.toFixed(1) + 'g' : ''}</span><span>Stones ${G.stones.filter((s) => !s.melee).length}${G.stones.some((s) => s.melee) ? ' + melee' : ''}</span><span>Case ${casePieces().length}</span><span>Orders ${openCommissions().length}</span>`;
+    + `<span title="metal in stock">Gold ${mt.gold.toFixed(1)}g · Silver ${mt.silver.toFixed(0)}g${mt.platinum ? ' · Pt ' + mt.platinum.toFixed(1) + 'g' : ''}</span><span>Stones ${G.stones.filter((s) => !s.melee).length}${G.stones.some((s) => s.melee) ? ' + melee' : ''}</span><span title="pieces on display / display slots">Case ${shownPieces().length}/${displaySlots(G)}${casePieces().length > displaySlots(G) ? ' +' + (casePieces().length - displaySlots(G)) : ''}</span><span>Orders ${openCommissions().length}</span>`;
   const show = has && !termOpen;
   $('bubble').style.opacity = show ? 1 : 0;
   if (has) {
@@ -1619,13 +1885,14 @@ function sync() {
   if ($('term').classList.contains('on')) $('term').innerHTML = termHTML();
   const lg = $('ledger');
   if (ph === 'evening' && C.evening) { lg.innerHTML = ledgerHTML(); lg.style.display = 'flex'; } else lg.style.display = 'none';
+  if (leaseOpen) $('lease').innerHTML = leaseHTML();
   save_();
   teach();
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ACT = {
   buy, haggle, pass, askid: () => useTool('id'), open: openShop, design: () => go('bench.html?sketch'), bench: () => go('bench.html'), menu: () => go('menu.html'),
-  q0: () => quote(0), q1: () => quote(1), q2: () => quote(2), q3: () => quote(3), acc: acceptCounter, hold: holdFirm, cacc: acceptCommission, hand: handOver, nextday: nextDay,
+  q0: () => quote(0), q1: () => quote(1), q2: () => quote(2), q3: () => quote(3), acc: acceptCounter, hold: holdFirm, cacc: acceptCommission, hand: handOver, nextday: nextDay, lease: () => openLease(), closelease: () => closeLease(),
 };
 function go(url) { save_(); sfx('click'); setTimeout(() => { location.href = url; }, 120); }
 document.addEventListener('click', (e) => {
@@ -1638,9 +1905,11 @@ document.addEventListener('click', (e) => {
   if (a === 'list') return listStock(b.dataset);
   if (a === 'unlist') return unlist(b.dataset.id);
   if (a === 'exit') return closeTerminal();
+  if (a === 'sign') return signLease(+b.dataset.i);
   ACT[a]?.();
 });
 addEventListener('keydown', (e) => {
+  if (leaseOpen && e.key === 'Escape') { e.stopImmediatePropagation(); closeLease(); return; }
   if (lensMode && e.key === 'Escape') { e.stopImmediatePropagation(); lensClose?.(); return; }
   if (animating && e.key === 'Escape') { e.stopImmediatePropagation(); skipAnim = true; return; }
   if (!termOpen) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); closeTerminal(); } if (e.key === '1') { termTab = 'bullion'; sync(); } if (e.key === '2') { termTab = 'stones'; sync(); } if (e.key === '3') { termTab = 'sell'; sync(); } }, true);
@@ -1684,9 +1953,15 @@ function clickThing(k) {
   if (k === 'crt') return openTerminal();
   if (k === 'book') return go('bench.html?sketch'); // the design book opens the sketch pad at the workbench
   if (k === 'door') return go('bench.html');
-  if (k === 'case') { const ps = casePieces(); C.log = ps.length ? 'In the case: ' + ps.map((p) => p.name + ' ' + money(p.value)).join(' · ') : 'The case is empty. Design and craft something, or buy a walk-in’s piece.'; sync(); }
+  if (k === 'lease') return openLease();
+  if (k === 'case') {
+    const ps = shownPieces(), back = casePieces().length - ps.length;
+    C.log = ps.length ? 'On display (' + ps.length + '/' + displaySlots(G) + '): ' + ps.map((p) => p.name + ' ' + money(p.value)).join(' · ') : 'The case is empty. Design and craft something, or buy a walk-in’s piece.';
+    if (back > 0) C.log += ' · ' + back + ' more in the back room: no space on display. A bigger shop shows more.';
+    sync();
+  }
 }
-renderer.domElement.addEventListener('click', (e) => { if (termOpen || animating || lensMode) return; clickThing(pick(e)); });
+renderer.domElement.addEventListener('click', (e) => { if (termOpen || animating || lensMode || leaseOpen) return; clickThing(pick(e)); });
 
 // ---------- loop ----------
 let fadeTo = 1, fade = 1;
@@ -1739,6 +2014,7 @@ window.__game = {
   openShop: async () => { await openShop(); await settle(); },
   skipPhase: async () => { while (cur()) await pass(); await settle(); },
   nextDay: async () => { await nextDay(); await settle(); }, restartDay: async () => { await restartDay(); await settle(); }, newGame: async () => { await newGame(); await settle(); },
+  openLease: () => openLease(), closeLease: () => closeLease(), signLease: (i) => signLease(i), setShop: (i) => { G.tier = i; applyShopLook(); refreshCase(); sync(); }, // setShop: test hook, skips the lease
   seedPiece: (p) => { const x = { id: uid('p'), designId: null, grade: 'Standard', chipped: false, status: 'case', ...p }; G.pieces.push(x); refreshCase(); sync(); return x.id; },
 };
 
@@ -1749,6 +2025,7 @@ window.__game = {
   if (!G.counter || G.counter.day !== G.day) startDay(); else C = G.counter;
   if (!G.prevPrices) G.prevPrices = { ...G.prices };
   rememberDesignStones();
+  applyShopLook();
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); sync();
   $('loading').remove();
   window.__ready = true;
