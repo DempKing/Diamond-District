@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diamond District: the workbench</title>
-<meta name="claude:search" content="The crafting minigame of a cozy 3D jewelry-shop game: a lamp-lit jeweler's bench seen close up, looking down at the bench pin. Pick one of your own ring, pendant or jewelry designs from the sketch-pad cards, then shape the band with a chasing hammer, solder the seam with a mini torch, press the prongs over the stone and buff it to a mirror shine on a polishing motor. Each step is a timing strike on a paper gauge; your craftsmanship grade (Masterwork, Fine, Standard, Rough) multiplies the value of stones, metal and design, and a botched setting chips the stone.">
+<meta name="claude:search" content="The crafting minigame of a cozy 3D jewelry-shop game: a lamp-lit jeweler's bench seen close up, looking down at the bench pin. Sketch a new ring, pendant or other piece right at the bench, or pick one of your saved patterns from the pattern book, then shape the band with a chasing hammer, solder the seam with a mini torch, press the prongs over the stone and buff it to a mirror shine on a polishing motor. Each step is a timing strike on a paper gauge; your craftsmanship grade (Masterwork, Fine, Standard, Rough) multiplies the value of stones, metal and design, and a botched setting chips the stone.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -78,6 +78,13 @@
   .tab:hover { transform: none; } .tab.on { filter: none; transform: translateX(4px); }
   .tab:not([data-tab="all"]) { color: #fff; }
   .shut { position: absolute; right: -14px; bottom: -14px; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #160f0c; background: #fbf5e6; font: 900 16px Nunito; cursor: pointer; z-index: 2; }
+  /* the sketch pad: the design studio opened right over the bench (design.html?embed) */
+  .studio { position: fixed; inset: 0; z-index: 62; display: none; background: #120c09; }
+  .studio.on { display: block; animation: bookIn .2s ease-out; }
+  .studio iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .page .sketchnew { display: block; width: 100%; margin: 8px 0 4px; height: 40px; border-radius: 10px; border: 3px dashed #160f0c; background: #fff7df; font: 900 15px Nunito, sans-serif; color: #160f0c; cursor: pointer; }
+  .page .sketchnew:hover { background: #f6e7bf; border-style: solid; }
+  .page .btnrow { display: flex; gap: 8px; } .page .btnrow .craft { flex: 1; } .page .btnrow .edit { flex: none; width: auto; padding: 0 14px; background: #fbf5e6; }
   .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #f4ecd8; font-weight: 800; }
 </style>
 <script type="importmap">
@@ -95,10 +102,12 @@
 <div id="tags"></div>
 <div class="verdict" id="verdict"></div>
 <div class="actions" id="actions">
+  <button id="sketch" type="button">✏️ Design a new piece</button>
   <button class="go" id="act" type="button"></button>
 </div>
 <div class="card" id="card"></div>
 <div class="book" id="book"></div>
+<div class="studio" id="studio"></div>
 <script type="module" src="./bench.js"></script>
 </body>
 </html>

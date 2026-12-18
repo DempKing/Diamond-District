@@ -654,14 +654,15 @@ function renderBook() {
       + `<div class="brief">${escH(st.what)}${c.likes?.length ? ' · likes ' + escH(c.likes.join(', ')) : ''}</div>`
       + `<div class="lab">Still needed</div>` + st.needs.map((n) => `<div class="need${n.done ? ' done' : ''}"><b>${n.done ? '✓' : '○'}</b><span>${escH(n.label)}${n.note ? `<small>${escH(n.note)}</small>` : ''}</span></div>`).join('')
       + `<div class="lab">Patterns that fit</div>`;
-  } else left += `<h2>All patterns</h2><div class="brief">${list.length} pattern${list.length === 1 ? '' : 's'} · ${game.hoursLeft()} of ${BENCH_HOURS} bench hours left tonight</div><div class="lab">Pick one to make</div>`;
+  } else left += `<h2>All patterns</h2><div class="brief">${list.length} pattern${list.length === 1 ? '' : 's'} · ${game.hoursLeft()} of ${BENCH_HOURS} bench hours left tonight</div>`;
+  left += `<button type="button" class="sketchnew" data-sketch="${tab.order ? tab.order.id : ''}">✏️ ${tab.order ? 'Design one for ' + escH(tab.order.client) : 'Design a new piece'}</button>`;
+  if (!tab.order && list.length) left += `<div class="lab">Or pick a pattern to make</div>`;
   left += list.map((d) => {
     const chk = game.check(d.id), forC = d.commissionId && openOrders(game.s).find((c) => c.id === d.commissionId);
     return `<button type="button" class="pat${BK.sel === d.id ? ' on' : ''}" data-pat="${d.id}"><span class="nm">${escH(d.name)}</span>`
       + `<span class="meta">${escH(d.type)} · ${escH((METALS[d.metal]?.name ?? d.metal).replace('Sterling silver', 'silver'))} · ${chk.plan?.hours ?? '?'} h${forC ? ' · for ' + escH(forC.client) : ''}</span>`
       + `<span class="chip ${chk.ok ? 'ok' : 'no'}">${chk.ok ? 'ready' : 'missing'}</span></button>`;
-  }).join('') || `<div class="none">${tab.order ? 'No pattern fits this order yet.' : 'No patterns yet.'} <a href="design.html${tab.order ? '?for=' + tab.order.id : ''}">Sketch one in the design studio →</a></div>`;
-  if (tab.order && list.length) left += `<a class="more" href="design.html?for=${tab.order.id}">+ Sketch another for ${escH(tab.order.client)}</a>`;
+  }).join('') || `<div class="none">${tab.order ? 'No pattern fits this order yet. Design one above.' : 'No patterns yet. Design one above.'}</div>`;
   // right page: the selected pattern
   let right = '';
   const d = BK.sel && game.design(BK.sel);
@@ -684,8 +685,9 @@ function renderBook() {
       + `<div class="row"><span>Bench time</span><span>${plan.hours} h · difficulty ×${plan.difficulty}</span></div>`
       + `<div class="row big"><span>Base value</span><span>$${plan.baseValue}</span></div>`
       + (order ? `<div class="note">${escH(order.client)} pays the full $${order.budget} if the finished piece is worth at least $${Math.round(order.budget * 0.7)}.</div>` : '')
-      + `<button type="button" class="craft" id="bookCraft"${chk.ok ? '' : ' disabled'}>${chk.ok ? (order ? 'Craft for ' + escH(order.client) : 'Craft it') + ' · ' + plan.hours + ' h' : escH(chk.reason)}</button>`;
-  } else right += `<h2>&nbsp;</h2><div class="none">${list.length ? 'Pick a pattern on the left.' : tab.order ? 'Sketch a pattern for this order in the design studio, then come back.' : ''}</div>`;
+      + `<div class="btnrow"><button type="button" class="craft" id="bookCraft"${chk.ok ? '' : ' disabled'}>${chk.ok ? (order ? 'Craft for ' + escH(order.client) : 'Craft it') + ' · ' + plan.hours + ' h' : escH(chk.reason)}</button>`
+      + `<button type="button" class="craft edit" data-edit="${d.id}" title="Change this pattern on the sketch pad">✏️ Edit</button></div>`;
+  } else right += `<h2>&nbsp;</h2><div class="none">${list.length ? 'Pick a pattern on the left.' : tab.order ? 'Design a piece for this order on the left, and craft it right away.' : 'Design a piece on the left, and craft it right away.'}</div>`;
   bookEl.innerHTML = `<div class="spread"><button type="button" class="shut" id="bookShut" aria-label="Close the book">✕</button>`
     + `<div class="page l">${left}</div><div class="page r">${right}</div>`
     + `<div class="tabs">${tabs.map((t) => `<button type="button" class="tab${t.id === tab.id ? ' on' : ''}" data-tab="${t.id}" style="--c:${t.color}">${escH(t.label)}${t.sub ? `<small>${escH(t.sub)}</small>` : ''}</button>`).join('')}</div></div>`;
@@ -703,6 +705,9 @@ bookEl.addEventListener('click', (e) => {
   if (e.target === bookEl || e.target.closest('#bookShut')) return closeBook();
   if (t) { BK.tab = t.dataset.tab; BK.sel = null; play('page'); renderBook(); return; }
   if (p) { BK.sel = p.dataset.pat; picked = BK.sel; play('click'); renderBook(); syncUI(); return; }
+  const sk = e.target.closest('[data-sketch]'), ed = e.target.closest('[data-edit]');
+  if (sk) return openStudio({ for: sk.dataset.sketch || null });
+  if (ed) return openStudio({ design: ed.dataset.edit });
   if (e.target.closest('#bookDeliver')) {
     const r = deliverOrder(game.s, BK.tab); if (!r) return;
     save(game.s); play(r.happy ? 'good' : 'buy'); R().log = 'Delivered ' + r.c.client + '’s ' + r.c.type + '. Collected $' + r.bal + '.';
@@ -726,7 +731,7 @@ function drawTicket() {
     g.strokeStyle = '#cfe0ee'; g.lineWidth = 2; for (let y = 96; y < h; y += 46) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     g.strokeStyle = '#e8a8a0'; g.beginPath(); g.moveTo(56, 0); g.lineTo(56, h); g.stroke();
     g.fillStyle = '#22181a'; g.font = '46px ' + HAND;
-    if (!d || !r.plan) { g.fillText('Tonight’s bench', 66, 74); g.font = '34px ' + HAND; g.fillStyle = '#5a4a40'; ['Open the pattern book', 'and pick a pattern.', '', 'Hours left: ' + game.hoursLeft() + ' / ' + BENCH_HOURS, 'In the case: $' + game.caseValue()].forEach((t, k) => g.fillText(t, 66, 132 + k * 46)); return; }
+    if (!d || !r.plan) { g.fillText('Tonight’s bench', 66, 74); g.font = '34px ' + HAND; g.fillStyle = '#5a4a40'; ['Design a new piece,', 'or pick a pattern', 'from the book.', 'Hours left: ' + game.hoursLeft() + ' / ' + BENCH_HOURS, 'In the case: $' + game.caseValue()].forEach((t, k) => g.fillText(t, 66, 132 + k * 46)); return; }
     g.fillText(d.name, 66, 74);
     let y = 132;
     r.plan.stages.forEach((st, i) => {
@@ -972,6 +977,41 @@ function chipStone(st) {
   flash = 1;
 }
 const flying = [];
+// ---------- the sketch pad: design a piece right here at the bench, then craft it straight away ----------
+// The design studio runs in an overlay frame (design.html?embed). It saves into the shared save and posts back
+// { craft: id } to start crafting, { close: true } to put the pad down, or { saved: id } after each save.
+const studioEl = document.getElementById('studio');
+const ST = { open: false, saved: null, from: null };
+const studioOpen = () => ST.open;
+function openStudio({ design = null, for: forId = null } = {}) {
+  if (mode !== 'pick' || ST.open) return;
+  save(game.s); // the studio reads the save fresh
+  ST.from = BK.open ? BK.tab : null; ST.saved = null;
+  if (BK.open) { BK.open = false; bookEl.classList.remove('on'); }
+  const q = new URLSearchParams({ embed: '1' }); if (design) q.set('design', design); else if (forId) q.set('for', forId);
+  studioEl.innerHTML = `<iframe title="Sketch pad" src="design.html?${q}"></iframe>`;
+  ST.open = true; studioEl.classList.add('on'); play('page'); syncUI();
+}
+function closeStudio({ craft = null, commissionId = null } = {}) {
+  if (!ST.open) return;
+  ST.open = false; studioEl.classList.remove('on'); studioEl.innerHTML = '';
+  // pick up what the studio saved (new or changed patterns)
+  game.attach(load()); buildBookTabs();
+  if (craft) {
+    if (game.check(craft).ok) { picked = null; startPiece(craft, commissionId); return; }
+    BK.tab = 'all'; BK.sel = craft; openBook(); return; // can't make it tonight: show why in the book
+  }
+  if (ST.saved || ST.from !== null) { if (ST.saved) { BK.tab = ST.from || 'all'; BK.sel = ST.saved; } openBook(); } // back to the book, on what was just saved
+  else syncUI();
+}
+addEventListener('message', (e) => {
+  const m = e.data;
+  if (e.origin !== location.origin || !m || m.dd !== 'studio' || !ST.open) return;
+  if (m.saved) ST.saved = m.saved;
+  if (m.craft) closeStudio({ craft: m.craft, commissionId: m.commissionId || null });
+  else if (m.close) { play('click'); closeStudio(); }
+});
+
 let flash = 0;
 
 // ---------- flow ----------
@@ -1025,10 +1065,11 @@ function syncUI() {
   if (mode === 'live' || mode === 'intro') { act.style.display = ''; act.disabled = mode !== 'live'; act.innerHTML = game.stage().verb + '<kbd>Space</kbd>'; }
   else if (mode === 'pick' && !bookOpen()) { act.style.display = ''; act.disabled = false; act.innerHTML = '📖 Open the pattern book<kbd>Space</kbd>'; }
   else act.style.display = 'none';
+  $('sketch').style.display = mode === 'pick' && !bookOpen() && !studioOpen() ? '' : 'none';
   let log = r.log;
   if (mode === 'pick') {
     const any = game.designs().some((d) => game.check(d.id).ok);
-    log = bookOpen() ? 'Pick a pattern, or a commission tab to see what that order still needs.' : !game.designs().length ? 'No designs saved yet. Sketch one in the design studio.' : any ? r.log : 'Nothing you can make tonight with this stock. Back to the counter for supplies.';
+    log = bookOpen() ? 'Pick a pattern, or a commission tab to see what that order still needs.' : !game.designs().length ? 'No patterns yet. Design a piece right here, then craft it.' : any ? 'Design a new piece, or open the pattern book to make a saved one.' : 'Nothing saved can be made with this stock. Design something new, or get supplies at the counter.';
   } else if (mode === 'intro' || mode === 'live') { const st = game.stage(); log = st.how + (st.f > 1.05 ? ` (difficulty ×${st.f})` : ''); }
   $('log').textContent = log;
   if (bookOpen()) renderBook(); drawTicket();
@@ -1040,11 +1081,12 @@ function bookOnScreen() { bookG.getWorldPosition(tutV); tutV.y += BOOK.h; tutV.p
 function teach() {
   const T = tutorial, crafting = () => mode === 'intro' || mode === 'live' || mode === 'result';
   T.placeAt(bookOpen() ? [{ left: 14, bottom: 18 }, { right: 14, top: 96 }] : [{ left: 14, bottom: 18 }, { left: 14, top: 140 }]); // open book: bottom-left, clear of the Craft button
+  if (studioOpen()) return; // the sketch pad has its own tips
   if (mode === 'pick' && !bookOpen()) {
-    if (!game.designs().length) T.tip('benchEmpty', { at: '#ddm-open', stale: () => mode !== 'pick' || bookOpen() });
-    else T.tip('bench', { at: () => ['#act', bookOnScreen()], stale: () => mode !== 'pick' || bookOpen() });
+    if (!game.designs().length) T.tip('benchEmpty', { at: '#sketch', stale: () => mode !== 'pick' || bookOpen() || studioOpen() });
+    else T.tip('bench', { at: () => ['#sketch', '#act', bookOnScreen()], stale: () => mode !== 'pick' || bookOpen() || studioOpen() });
   }
-  if (mode === 'pick' && bookOpen()) T.tip('benchBook', { at: () => [bookEl.querySelector('.pat .chip'), bookEl.querySelector('.tabs')], stale: () => !bookOpen() });
+  if (mode === 'pick' && bookOpen()) T.tip('benchBook', { at: () => [bookEl.querySelector('.sketchnew'), bookEl.querySelector('.pat .chip'), bookEl.querySelector('.tabs')], stale: () => !bookOpen() });
   if (mode === 'intro' || mode === 'live') T.tip('benchStage', { at: '#act', stale: () => !crafting() });
   if (mode === 'done') T.tip('benchDone', { at: '#card', stale: () => mode !== 'done' });
 }
@@ -1074,12 +1116,13 @@ function renderCard() {
   $('backBtn').onclick = (e) => { e.stopPropagation(); play('click'); setTimeout(() => { location.href = 'index.html'; }, 120); };
   setTimeout(() => { if ($('stamp')) { $('stamp').classList.remove('pre'); play('stamp'); } }, 250);
 }
+$('sketch').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAudio(); openStudio(); };
 $('act').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAudio(); if (mode === 'live') onStrike(game.strike()); else if (mode === 'pick') openBook(); };
 
 // ---------- input ----------
 // shared in-game menu (top-left button + Esc); the camera never follows the mouse
 const menu = installMenu({ scene: 'bench', beforeLeave: () => save(game.s), getState: () => game.s });
-const menuOpen = () => (menu && menu.isOpen) || bookOpen() || tipPause();
+const menuOpen = () => (menu && menu.isOpen) || bookOpen() || studioOpen() || tipPause();
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function bookAt(e) { mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); return !!ray.intersectObjects(bookParts, false)[0]; }
 renderer.domElement.addEventListener('pointermove', (e) => { if (mode !== 'pick') { book3d.hover = false; renderer.domElement.style.cursor = mode === 'live' ? 'crosshair' : 'default'; return; } book3d.hover = bookAt(e); renderer.domElement.style.cursor = book3d.hover ? 'pointer' : 'default'; });
@@ -1091,6 +1134,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 addEventListener('keydown', (e) => {
   if (e.code !== 'Space' && e.code !== 'Enter') return;
+  if (studioOpen()) return;
   if (tipPause() && !(menu && menu.isOpen)) { e.preventDefault(); tutorial.dismiss(); return; } // Space closes the tip, then the next Space strikes
   if (menuOpen() || (e.target && e.target.closest && e.target.closest('button, a'))) return;
   e.preventDefault(); initAudio();
@@ -1146,7 +1190,7 @@ function frame() {
   if (work.visible) { tmpV.copy(work.position).add(V(-0.09, 0.1, 0)).project(camera); const v = $('verdict'); v.style.left = ((tmpV.x + 1) / 2) * innerWidth + 'px'; v.style.top = ((1 - tmpV.y) / 2) * innerHeight + 'px'; }
   camera.position.lerp(camGoal.pos, 1 - Math.exp(-dt * 3)); camLook.lerp(camGoal.look, 1 - Math.exp(-dt * 3)); camera.lookAt(camLook);
   lampLight.intensity = 9 + Math.sin(t * 7) * 0.08;
-  renderer.render(scene, camera);
+  if (!studioOpen()) renderer.render(scene, camera); // the sketch pad covers the bench: let it have the GPU
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); placeGauge(); });
@@ -1159,6 +1203,8 @@ window.__bench = {
   pick: (id) => { if (mode !== 'pick') return false; picked = BK.sel = id; syncUI(); return true; },
   start: (id, commissionId = null) => { if (mode !== 'pick') return false; startPiece(id, commissionId); return mode === 'intro'; },
   openBook: (tab) => { openBook(tab); return BK.open; },
+  openStudio: (o) => { openStudio(o); return ST.open; },
+  studio: () => ({ open: ST.open, saved: ST.saved }),
   closeBook: () => { closeBook(); return true; },
   book: () => ({ ...BK }),
   strike: (pos) => { if (mode !== 'live') return false; onStrike(game.strike(pos)); return true; },
@@ -1178,7 +1224,13 @@ window.__bench = {
   redraw(bookCoverTex, bookCoverTex.userData.draw); // now that the hand font is in
   buildBookTabs(); syncUI();
   $('loading').remove();
-  { const tab = new URLSearchParams(location.search).get('tab'); if (tab) openBook(tab); } // from the Orders list
+  { // from the Orders list (?tab=order), the counter's design book (?sketch, optionally &for=order) or a saved design (?design=id)
+    const q = new URLSearchParams(location.search), tab = q.get('tab'), d = q.get('design');
+    if (q.has('sketch')) openStudio({ for: q.get('for') });
+    else if (d && game.design(d)) { BK.sel = d; openBook('all'); }
+    else if (tab) openBook(tab);
+    if ([...q.keys()].length) history.replaceState(null, '', location.pathname);
+  }
   window.__ready = true;
   frame();
 })();

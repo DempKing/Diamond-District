@@ -76,7 +76,7 @@ export function orderStatus(s, c) {
   const needs = [];
   // 1. a design
   needs.push({ key: 'design', label: 'A design: ' + label(c), done: !!piece || designs.length > 0,
-    note: piece ? 'Made.' : designs.length ? designs.map((d) => d.name).join(', ') : 'Sketch one in the design studio.' });
+    note: piece ? 'Made.' : designs.length ? designs.map((d) => d.name).join(', ') : 'Design one at the workbench.' });
   // 2. the stone
   if (c.stone) {
     const n = (s.stones || []).filter((x) => !x.melee && !x.uncut && !x.away && believedKind(x) === c.stone).length;
@@ -182,7 +182,7 @@ export function installOrders({ scene = 'counter', getState = load, onDeliver = 
       + (list.length ? list.map((o) => {
         const span = Math.max(1, o.c.due - (o.c.taken ?? o.c.due - 3)), left = Math.max(0, o.daysLeft);
         const needs = o.needs.map((n) => `<div class="ddo-need${n.done ? ' done' : ''}"><b>${n.done ? '✓' : '○'}</b><span>${esc(n.label)}${n.note ? `<small>${esc(n.note)}</small>` : ''}</span></div>`).join('');
-        const acts = o.ready ? `<div class="ddo-acts"><a href="#" class="go" data-deliver="${o.c.id}">🎁 Deliver to ${esc(o.c.client)} · collect $${(orderPay(o.c, o.piece) - o.c.deposit).toLocaleString()}</a></div>` : `<div class="ddo-acts"><a href="design.html?for=${o.c.id}">✏️ Sketch a design for it</a>${o.designs.length ? `<a href="bench.html?tab=${o.c.id}">📖 Its page in the pattern book</a>` : ''}</div>`;
+        const acts = o.ready ? `<div class="ddo-acts"><a href="#" class="go" data-deliver="${o.c.id}">🎁 Deliver to ${esc(o.c.client)} · collect $${(orderPay(o.c, o.piece) - o.c.deposit).toLocaleString()}</a></div>` : `<div class="ddo-acts"><a href="bench.html?sketch&for=${o.c.id}">✏️ Design it at the bench</a>${o.designs.length ? `<a href="bench.html?tab=${o.c.id}">📖 Its page in the pattern book</a>` : ''}</div>`;
         return `<div class="ddo-ord${o.urgent ? ' urgent' : ''}"><div class="ddo-top"><div class="ddo-name">${esc(o.title)}</div><div class="ddo-due">${o.ready ? '✓ ready · ' : ''}${esc(o.due)}</div></div>
           <div class="ddo-what">${esc(o.what)} · budget $${o.c.budget.toLocaleString()} · deposit $${o.c.deposit}</div>
           <div class="ddo-bar"><i style="width:${Math.round(100 * left / span)}%"></i></div>${needs}${acts}</div>`;

@@ -1,4 +1,4 @@
-// In-game menu shared by every scene (counter, design studio, workbench).
+// In-game menu shared by every scene (counter, workbench, mine; the design studio now opens inside the workbench).
 // Usage in a scene:
 //   import { installMenu } from './shared/menu.js';
 //   installMenu({ scene: 'counter', onRestartDay: () => ..., beforeLeave: () => save(G) });
@@ -11,7 +11,6 @@ import { installLapidary } from './lapidary.js';
 
 const SCENES = {
   counter: { label: 'Shop counter', href: 'index.html', icon: '🛎️' },
-  design: { label: 'Design studio', href: 'design.html', icon: '✏️' },
   bench: { label: 'Workbench', href: 'bench.html', icon: '🔨' },
   mine: { label: 'Mine', href: 'mine.html', icon: '⛏️' },
 };
