@@ -269,7 +269,7 @@ const SELLERS = [
 ];
 
 /** The visitor list for a day and phase (plain data, safe to store in the save). */
-export function visitorsFor(day, phase) {
+function baseVisitors(day, phase) {
   if (SCRIPT[day]) return JSON.parse(JSON.stringify(SCRIPT[day][phase]));
   const r = seeded(day * 104729 + (phase === 'morning' ? 1 : 2));
   if (phase === 'morning') {
@@ -294,4 +294,71 @@ export function catalogueFor(day) {
   ['sapphire', 'ruby', 'emerald', 'garnet', 'amethyst', 'topaz', 'pearl'].sort(() => r() - 0.5).slice(0, 5).forEach((k) => items.push(C(k, rCarat(r, 0.5, 1.5), pick(r, GRADES))));
   const { id, claimed, checked, ...pack } = meleePack('diamond', 20, 0.02); items.push(pack); // accents for halo / pavé / channel
   return items.map((s, i) => ({ ...s, cert: 'DDL-' + (day * 1000 + i * 37 + 211), price: stoneValue(s), sold: false }));
+}
+
+// ---------- shop upgrades: customers who only come to bigger shops (see shared/shop.js) ----------
+// They are added on top of the usual visitors with their own random stream, so a corner-counter day rolls exactly as before.
+Object.assign(CHARS, {
+  hale: { name: 'Ms. Hale', expr: 'neutral', tier: 1 }, // antique collector
+  dev: { name: 'Dev', expr: 'happy', tier: 1 }, // tech money
+  sterling: { name: 'Victoria Sterling', expr: 'neutral', tier: 2 }, // Wall Street banker
+  adler: { name: 'Mr. Adler', expr: 'neutral', tier: 2 }, // estate-auction broker (an honest morning dealer)
+  orlova: { name: 'Countess Orlova', expr: 'proud', tier: 3 }, // socialite
+  rex: { name: 'Rex Calloway', expr: 'happy', tier: 3 }, // movie star
+});
+/** What each uptown customer is, for the lease listings. */
+export const CUSTOMER_BLURB = {
+  hale: 'an antique collector who pays well for vintage and fine work',
+  dev: 'tech money that likes clean platinum and white gold',
+  sterling: 'a Wall Street banker with a big budget who wants diamonds',
+  adler: 'an estate-auction broker selling honest high-end pieces in the morning',
+  orlova: 'a socialite who only buys masterwork diamonds and emeralds',
+  rex: 'a movie star who wants loud, flashy red-carpet pieces',
+};
+const UPTOWN_BUYERS = {
+  hale: { tier: 1, budget: [1200, 3500], likes: ['vintage', 'classic', 'gold', 'pearl', 'emerald'], minGrade: 'Fine', say: 'I collect old-world pieces. Show me something made the way they used to.' },
+  dev: { tier: 1, budget: [900, 2800], likes: ['minimal', 'white', 'platinum', 'diamond'], say: 'Hey! Something clean and modern? Platinum, ideally. Nothing too loud.' },
+  sterling: { tier: 2, budget: [3000, 9000], likes: ['diamond', 'white', 'classic', 'flashy'], minGrade: 'Fine', say: 'I have twenty minutes between meetings. Diamonds. Your best.' },
+  orlova: { tier: 3, budget: [8000, 25000], likes: ['diamond', 'emerald', 'classic', 'vintage', 'flashy'], minGrade: 'Masterwork', say: 'Darling, I don’t look at anything ordinary. Show me the piece you’re proudest of.' },
+  rex: { tier: 3, budget: [5000, 18000], likes: ['flashy', 'bold', 'diamond', 'gold'], minGrade: 'Fine', say: 'Premiere’s Saturday. I need something the cameras can see from the back row!' },
+};
+const UPTOWN_COMMS = [
+  [1, 'hale', 'ring', 'emerald', 2600, 'An emerald ring in the old style, in yellow gold. Take your time and do it properly.'],
+  [1, 'dev', 'ring', 'diamond', 3800, 'I’m proposing! A platinum diamond ring. Modern, nothing fussy.'],
+  [2, 'sterling', 'earrings', 'diamond', 6500, 'Diamond earrings for the partners’ dinner. Big ones.'],
+  [3, 'orlova', 'necklace', 'emerald', 16000, 'An emerald necklace for the winter gala. Masterwork, or don’t bother.'],
+  [3, 'rex', 'bracelet', 'diamond', 11000, 'A diamond bracelet for the premiere. It has to sparkle on camera.'],
+];
+/** Mr. Adler: an estate broker who brings honest, high-value pieces at a fair (not cheap) price. */
+function adlerDealer(r) {
+  const st = r() < 0.55 ? D(rCarat(r, 0.9, 1.8), pick(r, ['D', 'E', 'F', 'G']), pick(r, ['IF', 'VVS1', 'VVS2', 'VS1']), pick(r, ['Excellent', 'Very good']))
+    : C(pick(r, ['sapphire', 'ruby', 'emerald']), rCarat(r, 1.5, 3.2), pick(r, ['AA', 'AAA']));
+  const o = ringO(st, pick(r, ['platinum', 'gold18y', 'gold14w']), Math.round((4.5 + r() * 2.5) * 10) / 10, null, null, { idText: 'Auction-house card, matches', tags: ['classic', 'vintage', st.kind, 'ring'] });
+  return dealer('adler', o, 0.84 + r() * 0.06, 'From the Hollis estate sale: ' + o.name + '. Papers in order. {ask}.');
+}
+/** Extra visitors a bigger shop draws in. */
+function withUptown(list, day, phase, tier) {
+  const r = seeded(day * 7919 + tier * 613 + (phase === 'morning' ? 3 : 4));
+  const insert = (v) => list.splice(Math.floor(r() * (list.length + 1)), 0, v);
+  if (phase === 'morning') {
+    if (tier >= 2 && r() < 0.65) insert(adlerDealer(r));
+    return list;
+  }
+  const names = Object.keys(UPTOWN_BUYERS).filter((w) => UPTOWN_BUYERS[w].tier <= tier).sort(() => r() - 0.5);
+  names.slice(0, tier >= 2 ? 2 : 1).forEach((w) => {
+    if (r() < 0.25) return;
+    const b = UPTOWN_BUYERS[w];
+    insert({ type: 'buyer', who: w, budget: round5(b.budget[0] + r() * (b.budget[1] - b.budget[0])), likes: b.likes, minGrade: b.minGrade, say: b.say });
+  });
+  const comms = UPTOWN_COMMS.filter((c) => c[0] <= tier);
+  if (comms.length && r() < 0.35 + 0.1 * tier) {
+    const [, who, ctype, stone, base, say] = pick(r, comms), budget = round5(base * (0.8 + r() * 0.5));
+    insert({ type: 'commission', who, ctype, stone, likes: [ctype, stone, 'classic'].filter(Boolean), budget, dueIn: 3 + Math.floor(r() * 3), say: say + ' Budget about {budget}.' });
+  }
+  return list;
+}
+/** The visitor list for a day and phase (plain data, safe to store in the save). `tier` = shop location (shared/shop.js). */
+export function visitorsFor(day, phase, tier = 0) {
+  const list = baseVisitors(day, phase);
+  return tier > 0 && !SCRIPT[day] ? withUptown(list, day, phase, tier) : list;
 }
