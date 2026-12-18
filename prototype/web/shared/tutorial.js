@@ -31,7 +31,7 @@ const TIPS = {
   commission: { title: 'A commission', text: 'They want something made to order. Accepting pays a <b>20% deposit</b> now and +1 rep. Make it before the due day, or they cancel and you lose rep.' },
   orders: { title: 'Your orders', text: 'Open commissions live under <b>Orders</b>. It shows what each one still needs and takes you to the studio or the bench to finish it.' },
   pickup: { title: 'A pickup', text: 'Their piece is ready. <b>Hand it over</b> to collect the rest of the price. If it’s worth less than 70% of their budget, they pay less.' },
-  walkin: { title: 'A walk-in seller', text: 'Members of the public sell too. Use the same tools, and <b>Ask for ID</b>: a name or photo that doesn’t match is a warning sign. Stolen goods get seized, with no refund.' },
+  walkin: { title: 'A walk-in seller', text: 'Members of the public sell too. Use the same tools, and <b>Ask for ID</b>: a name or photo that doesn’t match is a warning sign. Anyone can turn up with something stolen or fake, even a friendly regular, so the <b>hot sheet</b> is the only sure check. Stolen goods get seized, with no refund.' },
   ledger: { title: 'The ledger', text: 'Your day in numbers: sales, what you bought, any losses from fakes or stolen goods, and <b>$50 rent</b> every night. Press <b>Next day</b> to open up again, or visit the workbench first.' },
   // design studio
   studio: { title: 'The design studio', text: 'Sketch a piece on the pad: pick the type, metal, band, setting and the <b>stones you own</b>. Drag the piece to turn it, scroll to zoom.' },

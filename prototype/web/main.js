@@ -1157,8 +1157,9 @@ const openCommissions = () => G.commissions.filter((c) => !c.status || c.status 
 
 // ---------- day flow ----------
 function startDay() {
+  if (!G.seed) G.seed = 1 + Math.floor(Math.random() * 1e9); // per-save roll of who brings what (counter-data.js visitorsFor)
   C = G.counter = {
-    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning'), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
+    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning', G.seed || 0), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
     catalogue: catalogueFor(G.day), termMsg: '', today: { cashStart: G.cash, repStart: G.rep, sales: [], supplies: [], walkins: [], risky: [] }, evening: null, snapshot: null,
   };
   C.snapshot = JSON.stringify({ ...G, counter: null });
@@ -1170,7 +1171,7 @@ function enterVisitor(log) {
   if (!v) { C.line = ''; return; }
   sfx('door', { delay: 0.25 });
   if (v.offer) {
-    C.offer = v.type === 'dealer' ? round5(v.askF * offerValue(v.offer, 'claim', G.prices)) : v.ask;
+    C.offer = v.askF ? round5(v.askF * offerValue(v.offer, 'claim', G.prices)) : v.ask;
     C.line = fmt(v.say, v);
     if (!log) C.log = 'Click a tool on the bench to check it. Each check takes 10 minutes.';
   } else if (v.type === 'buyer') {
@@ -1206,7 +1207,7 @@ async function openShop() {
   const pickups = openCommissions().map((c) => { const p = commissionMatch(c); return p && { type: 'pickup', who: c.courier ? 'mei' : c.clientId, commissionId: c.id, pieceId: p.id }; }).filter(Boolean);
   fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
   sfx('door');
-  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon')], qi: 0 });
+  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon', G.seed || 0)], qi: 0 });
   enterVisitor('The shop is open. Buyers browse the case, some want something made.');
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }
@@ -1227,8 +1228,8 @@ async function useTool(k) {
   if (o.lie && !v.exposed && CATCH[o.lie].includes(k)) {
     sfx('caught'); v.exposed = true; C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55));
     C.line = fmt(CONFESS[o.lie], v); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
-  } else if (k === 'hot' && o.hot) { sfx('caught'); C.line = 'Whatever, man. ' + money(C.offer) + '. Last chance.'; react('nervous'); }
-  else if (k === 'id' && o.hot) { C.line = 'It’s… my cousin’s. Look, do you want it or not?'; react('annoyed'); }
+  } else if (k === 'hot' && o.hot) { sfx('caught'); C.line = fmt(v.hotLine || 'Whatever, man. {ask}. Last chance.', v); react('nervous'); }
+  else if (k === 'id' && o.hot && (v.idLine || !v.hotLine)) { C.line = v.idLine || 'It’s… my cousin’s. Look, do you want it or not?'; react('annoyed'); }
   else react(CHARS[v.who].expr);
   sync();
 }

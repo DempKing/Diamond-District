@@ -8,7 +8,7 @@ export const CHARS = {
   rosa: { name: 'Rosa', expr: 'happy' }, // estate jewelry dealer, always honest
   tarrow: { name: 'Benny Tarrow', expr: 'proud' }, // rival pawnbroker, sometimes shady
   lou: { name: 'Big Lou', expr: 'neutral' }, // gold chain dealer
-  hood: { name: 'Man in a hood', expr: 'shifty' }, // stolen goods
+  hood: { name: 'Man in a hood', expr: 'shifty' }, // looks shady; stolen goods only some days (see troubled())
   priya: { name: 'Priya', expr: 'happy' },
   gerald: { name: 'Gerald', expr: 'surprised' },
   mei: { name: 'Mei', expr: 'annoyed' },
@@ -239,7 +239,7 @@ function poolDealer(who, r) {
     return dealer('lou', chainO(metal, grams, lie, { realGrams: Math.round(grams * 0.78 * 10) / 10, idText: 'Dealer license, matches' }), 0.78 + r() * 0.06,
       grams + ' grams of ' + METALS[metal].name.toLowerCase() + ' chain. Spot’s {spot}/g. {ask}.', { tells: lie === 'short' ? ['Weighed it “at home”'] : [] });
   }
-  return dealer('hood', ringO(rDiamond(r), pick(r, ['gold14w', 'gold14y', 'platinum']), Math.round((3 + r() * 2) * 10) / 10, null, null, { hot: true, idText: '“John Smith”? Photo MISMATCH' }), 0.35, 'Diamond ring. {ask}. Cash. Don’t ask.', { tells: ['Keeps watching the door', 'Wants cash fast'] });
+  return hoodDealer(r);
 }
 const BUYERS = {
   gerald: { budget: [300, 700], likes: ['gold', 'bold'], say: 'Howdy! A souvenir with real gold in it, maybe?' },
@@ -260,18 +260,89 @@ const COMMS = [
   ['jayden', 'necklace', 'diamond', 'A chain with ice on it. Big.'],
   ['mateo', 'pendant', 'amethyst', 'A tiny amethyst pendant? Prom’s coming.'],
 ];
-const SELLERS = [
-  (r) => seller('okafor', { kind: 'piece', model: 'ring_gold', type: 'ring', name: 'Old sapphire ring', real: { metal: 'gold14y', grams: 4, stone: C('sapphire', 0.6, 'A') }, claim: { metal: 'gold14y', grams: 4, stone: C('sapphire', 0.6, 'A') }, lie: null, hot: false, idText: 'License, matches', tags: ['vintage', 'gold', 'sapphire'] }, 220, 'Clearing out the drawers. {ask}?'),
-  (r) => seller('jayden', { kind: 'piece', model: 'chain', type: 'necklace', name: '“14k” rope chain', real: { metal: 'brass', grams: 18, stone: null }, claim: { metal: 'gold14y', grams: 18, stone: null }, lie: 'plated', hot: false, idText: 'School ID', tags: ['bold', 'gold'] }, 260, 'Solid gold, bro. {ask}.', { tells: ['Talks fast'] }),
-  (r) => seller('lindqvist', { kind: 'piece', model: 'solitaire', type: 'ring', name: 'Solitaire ring', real: { metal: 'gold14w', grams: 3.6, stone: C('cz', 1.0) }, claim: { metal: 'gold14w', grams: 3.6, stone: D(1.0, 'H', 'VS2', 'Very good') }, lie: 'cz', hot: false, idText: 'License, matches', tags: ['classic', 'white', 'diamond'] }, 600, 'My late husband said it was a full carat, dear. {ask}, please.'),
-  (r) => seller('hood', { kind: 'piece', model: 'tennis_bracelet', type: 'bracelet', name: 'Diamond tennis bracelet', real: { metal: 'gold14w', grams: 14, stone: D(0.1, 'G', 'VS2', 'Good') }, claim: { metal: 'gold14w', grams: 14, stone: D(0.1, 'G', 'VS2', 'Good') }, lie: null, hot: true, idText: '“John Smith”? Photo MISMATCH', tags: ['flashy', 'diamond', 'white'], fixedValue: 2400 }, 900, '{ask}. Cash. Now, man.', { tells: ['Keeps watching the door'] }),
-  (r) => seller('mateo', chainO('silver925', 30, null, { idText: 'School ID, matches', name: 'Grandma’s silver chain' }), 25, 'My grandma’s old silver chain? Thirty grams. {ask}?'),
-];
+
+// ---------- stolen and fake goods (day 4+) ----------
+// Who brings trouble is rolled per visit, so no walk-in is "the one with stolen stuff". The signature dealers keep their
+// habits (Rosa is always straight, Benny Tarrow is often shady, Big Lou sometimes shorts or plates a chain); everyone
+// else can turn up honest, with a fake, or with something stolen. The hooded man leans shady but is clean about half
+// the time, and an honest-looking customer can carry a stolen piece without knowing it.
+const FATE = { hood: { hot: 0.4, fake: 0.15 }, jayden: { hot: 0.2, fake: 0.3 } };
+const FATE_DEFAULT = { hot: 0.16, fake: 0.22 };
+const SHADY = new Set(['hood', 'jayden']); // more likely to know a piece is hot (and to lie about the ID)
+const WALKINS = ['okafor', 'lindqvist', 'jayden', 'mateo', 'mei', 'gerald', 'priya', 'hood', 'hood'];
+const TELLS = ['Keeps watching the door', 'Wants cash fast', 'Won’t say where it’s from', 'Talks fast', 'Story keeps changing', 'Avoids eye contact'];
+const VOICE = {
+  okafor: ['Clearing out the drawers. A {item}. {ask}?', 'My late brother’s {item}. I could let it go for {ask}.'],
+  lindqvist: ['I don’t wear this {item} any more, dear. {ask}, please.', 'A {item}. My husband said it was a good one. {ask}?'],
+  jayden: ['Yo, {item}. Real deal, bro. {ask}.', 'Got this {item}, need it gone. {ask}, no haggling.'],
+  mateo: ['Um. I need rent money. It’s a {item}? {ask}?', 'It was my grandma’s {item}. Is {ask} OK?'],
+  mei: ['On my break. Selling this {item}. {ask}.', 'Ex gave me this {item}. Don’t want it. {ask}.'],
+  gerald: ['Picked up this {item} at a yard sale back home! {ask}?', 'The wife says I have to sell this {item}. {ask}?'],
+  priya: ['My aunt left me this {item}. {ask}, maybe?', 'It’s a {item}, not really my style. {ask}?'],
+  hood: ['{item}. {ask}. Cash. Don’t ask.', '{item}. {ask}. Cash. Now, man.', 'Got a {item}. {ask}, quick.'],
+};
+const HOT_KNOWING = ['Whatever, man. {ask}. Last chance.', 'That list’s wrong. {ask}, and I’m gone.'];
+const HOT_UNAWARE = ['Stolen?! I bought it from a friend! I… {ask}, then?', 'Oh no. I had no idea. Is {ask} all right?'];
+const SHARP_ID = ['“John Smith”? Photo MISMATCH', 'Expired ID, name doesn’t match', 'No ID, “left it at home”'];
+const ID_LINES = ['It’s… my cousin’s. Look, do you want it or not?', 'Look, my wallet got stolen, OK?'];
+
+/** A piece of jewelry and how it lies (if it does). Walk-ins never sell loose stones or metal. */
+function walkInPiece(r, fake) {
+  const shape = pick(r, fake ? ['ring', 'solitaire', 'chain'] : ['ring', 'solitaire', 'chain', 'bracelet']);
+  const grams = Math.round((3 + r() * 2) * 10) / 10;
+  if (shape === 'ring') {
+    const kind = pick(r, COLOURS.filter((k) => k !== 'pearl')), metal = pick(r, ['gold14y', 'gold14y', 'gold18y', 'silver925']);
+    const lie = !fake ? null : kind === 'ruby' && r() < 0.6 ? 'glassRuby' : metal === 'silver925' ? null : 'plated';
+    if (fake && !lie) return walkInPiece(r, fake); // sterling can't be "plated" into a lie; roll again
+    const st = C(kind, rCarat(r, 0.5, 1.5), pick(r, GRADES));
+    return ringO(st, metal, grams, lie, lie === 'glassRuby' ? C('glassRuby', st.carat) : null);
+  }
+  if (shape === 'solitaire') {
+    const lie = fake ? pick(r, ['cz', 'cz', 'moissanite', 'misgrade', 'plated']) : null, metal = pick(r, ['gold14w', 'gold14y', 'platinum']);
+    const claim = lie === 'misgrade' ? D(rCarat(r, 0.4, 1.1), pick(r, ['E', 'F', 'G']), pick(r, ['VVS2', 'VS1']), 'Excellent') : rDiamond(r); // a misgrade claims better than it is
+    const real = lie === 'cz' ? C('cz', claim.carat) : lie === 'moissanite' ? C('moissanite', claim.carat) : lie === 'misgrade' ? D(claim.carat, pick(r, ['J', 'K']), pick(r, ['SI2', 'I1']), 'Good') : null;
+    return ringO(claim, lie === 'plated' && metal === 'platinum' ? 'gold14y' : metal, grams, lie, real);
+  }
+  if (shape === 'chain') {
+    const metal = pick(r, ['gold14y', 'gold14y', 'gold18y', 'gold14w']), g = Math.round(12 + r() * 18);
+    const lie = fake ? pick(r, ['plated', 'plated', 'short']) : null;
+    return chainO(metal, g, lie, { realGrams: Math.round(g * (0.72 + r() * 0.1) * 10) / 10 });
+  }
+  const val = round5(1600 + r() * 1800);
+  return { kind: 'piece', model: 'tennis_bracelet', type: 'bracelet', name: 'Diamond tennis bracelet', real: { metal: 'gold14w', grams: 14, stone: D(0.1, 'G', 'VS2', 'Good') }, claim: { metal: 'gold14w', grams: 14, stone: D(0.1, 'G', 'VS2', 'Good') },
+    lie: null, hot: false, tags: ['flashy', 'diamond', 'white', 'classic'], hotText: 'Tennis bracelet, 14k white, 40 dia', fixedValue: val };
+}
+/** Roll whether this visit is honest, fake or stolen, and dress the visitor to match (ID, tells, lines). */
+function troubled(type, who, r) {
+  const f = FATE[who] || FATE_DEFAULT, x = r();
+  const fate = x < f.hot ? 'hot' : x < f.hot + f.fake ? 'fake' : 'clean';
+  const o = walkInPiece(r, fate === 'fake');
+  const knows = fate === 'hot' && r() < (SHADY.has(who) ? 0.85 : 0.25);
+  o.hot = fate === 'hot';
+  const badId = knows && r() < 0.7;
+  o.idText = badId ? pick(r, SHARP_ID) : who === 'jayden' || who === 'mateo' ? 'School ID, matches' : 'License, matches';
+  const tells = [];
+  if (fate !== 'clean' ? r() < 0.6 : r() < (SHADY.has(who) ? 0.5 : 0.2)) tells.push(pick(r, TELLS)); // honest people get nervous too
+  if (o.lie === 'short' && r() < 0.5) tells.push('Weighed it “at home”');
+  const askF = fate === 'hot' ? 0.3 + r() * 0.3 : 0.5 + r() * 0.25; // a cheap price is a hint, not a rule
+  const item = o.name.charAt(0).toLowerCase() + o.name.slice(1);
+  const extra = { tells, askF, hotLine: o.hot ? pick(r, knows ? HOT_KNOWING : HOT_UNAWARE) : undefined, idLine: badId ? pick(r, ID_LINES) : undefined };
+  return type === 'dealer' ? dealer(who, o, askF, pick(r, VOICE[who] || VOICE.hood).replace('{item}', item.charAt(0).toUpperCase() + item.slice(1)), extra)
+    : seller(who, o, 0, pick(r, VOICE[who]).replace('{item}', item), extra);
+}
+/** The hooded man at the morning window: shifty every time, stolen goods only some of the time. */
+const hoodDealer = (r) => troubled('dealer', 'hood', r);
+/** An afternoon walk-in selling one piece of jewelry; anyone not already in today's queue. */
+function walkInSeller(r, busy = []) {
+  const who = pick(r, WALKINS.filter((w) => !busy.includes(w)));
+  return troubled('seller', who, r);
+}
+export const __walkins = { walkInSeller, hoodDealer, troubled };
 
 /** The visitor list for a day and phase (plain data, safe to store in the save). */
-export function visitorsFor(day, phase) {
+export function visitorsFor(day, phase, salt = 0) {
   if (SCRIPT[day]) return JSON.parse(JSON.stringify(SCRIPT[day][phase]));
-  const r = seeded(day * 104729 + (phase === 'morning' ? 1 : 2));
+  const r = seeded(day * 104729 + (phase === 'morning' ? 1 : 2) + (salt % 1000003) * 7919); // salt: each save rolls its own days
   if (phase === 'morning') {
     const who = ['rosa', 'tarrow', 'lou'];
     if (r() < 0.3) who.push('hood');
@@ -283,7 +354,7 @@ export function visitorsFor(day, phase) {
   out.push({ type: 'commission', who: cw, ctype, stone, likes: [ctype, stone, 'classic'].filter(Boolean), budget: round5((stone === 'diamond' ? 2500 : stone ? 900 : 1200) * (0.7 + r() * 0.8)), dueIn: 2 + Math.floor(r() * 3), say: say + ' Budget about {budget}.' });
   const names = Object.keys(BUYERS).sort(() => r() - 0.5).slice(0, 2 + (r() < 0.5 ? 1 : 0));
   names.forEach((w) => { const b = BUYERS[w]; out.push({ type: 'buyer', who: w, budget: round5(b.budget[0] + r() * (b.budget[1] - b.budget[0])), likes: b.likes, minGrade: b.minGrade, say: b.say }); });
-  if (r() < 0.6) out.push(pick(r, SELLERS)(r));
+  if (r() < 0.6) out.push(walkInSeller(r, out.map((v) => v.who)));
   return out.sort(() => r() - 0.5);
 }
 
