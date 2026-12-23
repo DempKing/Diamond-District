@@ -66,8 +66,8 @@ const matTex = canvasTex(1024, 560, (g, w, h) => {
   g.fillStyle = 'rgba(240,208,138,.7)'; for (let x = 72; x < w - 60; x += 8) g.fillRect(x, h - 46, 1.5, (x - 72) % 40 === 0 ? -16 : -8);
 });
 
-// ---------- customer portrait (2D comic cut-out) ----------
-// Art comes from the illustration tool: assets/customers/<id>_<expr>.png, shrunk by make_game_art.py into customers_game/*.webp
+// ---------- customer portrait ----------
+// Sculpted and rendered by tools/characters (see its README): assets/customers_game/<id>_<expr>.webp, one per mood
 const custCanvas = document.createElement('canvas'); custCanvas.width = 832; custCanvas.height = 1024;
 const custTex = new THREE.CanvasTexture(custCanvas); custTex.colorSpace = THREE.SRGBColorSpace; custTex.anisotropy = 4;
 const artCache = {};
@@ -378,8 +378,8 @@ const sideR = put(box(0.12, 3.2, 3.2, M.planks, 0), 1.95, 1.6, 0.2);
 const ceiling = put(box(4, 0.1, 3.2, M.wall, 0), 0, 3.1, 0.2);
 const street = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), new THREE.MeshBasicMaterial({ map: streetTex, fog: false }));
 put(street, 0, 1.75, -3.4);
-const customer = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 1.28), new THREE.MeshBasicMaterial({ map: custTex, transparent: true, alphaTest: 0.05, color: 0xf2e2d4, fog: false }));
-put(customer, 0, 1.42, -1.75);
+const customer = new THREE.Mesh(new THREE.PlaneGeometry(1.165, 1.434), new THREE.MeshBasicMaterial({ map: custTex, transparent: true, alphaTest: 0.05, color: 0xf2e2d4, fog: false }));
+const CUSTOMER_Y = 1.497; put(customer, 0, CUSTOMER_Y, -1.75);
 
 // ---------- bench ----------
 put(box(3.8, 0.08, 1.4, M.bench, 0.02), 0, 0.86, 0.1);
@@ -2087,7 +2087,7 @@ function frame() {
   const raw = clk.getDelta(), dt = Math.min(raw, 0.05), t = clk.elapsedTime;
   frames++;
   fade += (fadeTo - fade) * Math.min(1, dt * 8);
-  customer.material.opacity = fade; customer.position.y = 1.42 - (1 - fade) * 0.15 + Math.sin(t * 1.6) * 0.004;
+  customer.material.opacity = fade; customer.position.y = CUSTOMER_Y - (1 - fade) * 0.15 + Math.sin(t * 1.6) * 0.004;
   if (!piece.userData.anim) piece.rotation.y = piece.userData.still ? 0 : Math.sin(t * 0.5) * 0.9;
   piece.visible = fade > 0.05;
   caseSlots.children.forEach((s, i) => { s.userData.j.rotation.y = (i % 2 ? -0.5 : 0.5) + Math.sin(t * 0.4 + i) * 0.35; s.userData.j.position.y = s.userData.pid === C?.pickId ? 0.006 + Math.sin(t * 3) * 0.003 : 0; });

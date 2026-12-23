@@ -19,4 +19,5 @@ Hosting: GitHub Pages, Settings → Pages → Deploy from a branch → `claude/g
 - `prototype/tests/` – Playwright runs: `play.cjs` (scripted days at the counter), `bench_shot.cjs` (workbench crafts), `e2e.cjs` (all scenes load, menu works). They expect a local three.js copy, since they serve a local build.
 
 - `tools/blender/` – Blender prop pipeline (bpy 5.0.1): builds every prop as GLB (`build_props.py` for the counter, `build_bench.py` for the workbench); `glb2json.cjs` converts them for the web prototype.
-- `tools/illustrate/` – 2D customer illustration rig: `editor.html` (character editor) and `render.cjs` (batch renders a cast × 7 expressions to PNG). The game uses 520×640 WebP copies in `prototype/web/assets/customers_game/`.
+- `tools/characters/` – the customers: sculpted in code and rendered with Blender (bpy 5.3.1) into transparent cut-outs, 18 people × 7 moods. `cast.py` describes each person; `render.py` then `pack.py` write `prototype/web/assets/customers_game/`.
+- `tools/illustrate/` – the earlier 2D customer illustrator, no longer used by the game.

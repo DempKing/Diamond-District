@@ -1,5 +1,7 @@
 # Diamond District character illustrator
 
+> The game no longer uses these drawings. Its customers now come from [`../characters`](../characters/README.md).
+
 Turns a character spec (JSON) into a layered comic-caricature SVG: thick ink silhouette, thinner inner lines, one flat shadow tone per material lit from the upper left, a warm lamp rim on the right edge, small highlights, and optional paper grain. Characters are drawn in the same 260 x 320 frame as the customer plane in `site/main.js`. The window sill hides everything below y ≈ 265, so faces, items and hands are kept above that line.
 
 ```
