@@ -6,7 +6,7 @@ import stage as S
 from sdf import *
 from face import Head, MOODS, rgb, merge
 import hair as Hr
-from body import Body, Hand, region_front
+from body import Body, Hand, HELD, region_front
 
 PIV = v(0, 0.16, -0.95)
 GOLD, SILVER = (0.83, 0.52, 0.16), (0.80, 0.82, 0.84)
@@ -49,7 +49,8 @@ class Person:
         self.R = rot(x=m['nod'] + spec.get('nod', 0), y=m['tilt'] * (1 if turn >= 0 else -1) + spec.get('tilt', 0), z=turn)
         self.gaze = (look - turn * 0.75, m['look'][1] - m['nod'] * 0.6)
         self.Rb = rot(z=turn * 0.45, y=spec.get('lean', 0))
-        self.body = Body(spec['body'], spec.get('pose', 'down'))
+        held = next((a['kind'] for a in spec.get('acc', []) if a['kind'] in HELD), None)
+        self.body = Body(spec['body'], spec.get('pose', 'down'), held, 1.12 * spec.get('hand', 1.0))
         self.root = S.empty('root', (spec.get('x', 0), 0, spec.get('up', 0)))
         k = spec.get('scale', 1.0); self.root.scale = (k, k, k)
         self.hp = S.empty('headspace'); self.hp.parent = self.root
@@ -540,17 +541,19 @@ class Person:
             'rest': [(0, L + v(0.05, -0.05, 0.02), (0.90, -0.30, 0.10), (0.05, 0.85, -0.50), 'relax'), (1, Rr + v(-0.05, 0.03, -0.02), (-0.92, -0.10, 0.06), (0, 0.85, -0.5), 'relax')],
             'hold': [(0, L + v(0.02, -0.02, 0.06), (0.34, -0.10, 0.93), (0.72, -0.62, 0.0), s.get('grip', 'pinch'))],
             'holdR': [(1, Rr + v(-0.02, -0.02, 0.06), (-0.34, -0.10, 0.93), (-0.72, -0.62, 0.0), s.get('grip', 'pinch'))],
-            'present': [(0, L + v(0.02, -0.05, 0.0), (0.88, -0.42, 0.10), (0.10, -0.42, 0.90), 'cup'), (1, Rr + v(-0.02, -0.05, 0.0), (-0.88, -0.42, 0.10), (-0.10, -0.42, 0.90), 'cup')],
+            'present': [(0, L, (0.12, -1.0, 0.10), (0.80, 0.10, 0.60), 'wrap'), (1, Rr, (-0.12, -1.0, 0.10), (-0.80, 0.10, 0.60), 'wrap')],
+            'camera': [(0, L + v(0.02, -0.02, 0.02), (0.95, -0.02, 0.30), (0.0, 1.0, 0.0), 'relax'), (1, Rr + v(0, -0.03, 0.06), (-0.10, -0.12, 1.0), (-0.12, -1.0, 0.0), 'open')],
             'wave': [(1, Rr + v(0, -0.03, 0.06), (-0.10, -0.12, 1.0), (-0.12, -1.0, 0.0), 'open')],
             'chin': [(0, L + v(0.02, -0.03, 0.02), (0.92, -0.22, 0.10), (0.05, 0.85, -0.50), 'relax'), (1, Rr + v(-0.0, 0.0, 0.06), (-0.42, 0.10, 0.90), (-0.35, 0.90, -0.2), 'pinch')],
         }[pose]
         self.hands = []
+        bare = bool(s['outfit'].get('short')) or s['outfit']['type'] == 'dress'
         for i, w, f, n, grip in sets:
-            h = Hand(grip, 1.12 * size, slim, mirror=bool(i))
             R = aim(f, n).astype(F)
+            h = Hand(grip, 1.12 * size, slim, bool(i), self.forearm(i, R, w, bare))
             e = S.empty('hand'); e.parent = self.bp; e.matrix_basis = m4(R, w)
-            k = 0.95 * size
-            V, T = mesh(h.sdf, (-.55, -.65, -.30), (.55, .3, 1.05), 0.0125 / self.q)
+            pts = np.vstack([h.arm[0], [(-.45, -.50, -.10), (.45, .15, 1.0)]])
+            V, T = mesh(h.sdf, pts.min(0) - 0.12 - 0.25 * bare, pts.max(0) + 0.12 + 0.25 * bare, 0.0105 / self.q)
             S.add_mesh('hand', V, T, self.mat('skin'), h.paint(V, None, s['face']['skin'], s.get('polish')), e)
             self.hands.append((h, R, w, e))
             for j, (fi, kind, c) in enumerate(s.get('rings', [])):
@@ -560,10 +563,22 @@ class Person:
                     ct = ct * h.k
                     up = np.array([0, d[2], -d[1]]); up /= np.linalg.norm(up)
                     M = np.stack([np.cross(d, up), d, up], 1).astype(F)
-                    rr = 0.062 * h.k * slim
+                    rr = 0.050 * h.k * slim
                     self.part('band', lambda p: torus((p - v(*ct)) @ M, (0, 0, 0), rr, 0.016), ct - .16, ct + .16, 0.0085, 'metal', kind, e)
                     if c:
                         self.gem(ct + up * (rr + 0.022), 0.040, c, e, M)
+
+    def forearm(self, i, R, w, bare):
+        """The arm behind the wrist in the hand's space: a short piece that ends inside a sleeve, or the whole arm when it is bare."""
+        S0, E, W = self.body.arms[i]
+        k = 1.12 * self.s.get('hand', 1.0) * (0.45 + 0.55 * self.s.get('slim', 1.0))
+        t = lambda a: E + (w - E) * a
+        if not bare:
+            P, r = [w, t(0.80), t(0.62)], [0.088 * k, 0.100 * k, 0.115 * k]
+        else:
+            b = self.body.arm * 0.68
+            P, r = [w, t(0.82), t(0.45), t(0.15), E, (S0 + E) / 2, S0], [0.088 * k, 0.100 * k, b * 0.92, b, b * 0.95, b * 1.08, b * 1.15]
+        return (np.array(P, F) - w) @ R, r
 
     def gem(self, c, r, color, parent, M=None, stretch=(1, 1, 1)):
         """A faceted stone, crown up along local z."""

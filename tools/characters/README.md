@@ -37,7 +37,7 @@ To use all cores, run one process per character with `--threads 1`.
 Copy an entry in `cast.py`, give it a new `id`, render it, pack it, then add the same `id` to `CHARS` in `prototype/web/counter-data.js`.
 Keep everything on the figure above z = -2.9 if it should be seen over the display case.
 
-Useful keys: `turn` (degrees, + faces the viewer's right), `pose` (`down`, `rest`, `hold`, `holdR`, `present`, `wave`, `chin`),
+Useful keys: `turn` (degrees, + faces the viewer's right), `pose` (`down`, `rest`, `hold`, `holdR`, `present`, `wave`, `camera`, `chin`),
 `hair.style` (`bald`, `fringe`, `crop`, `slick`, `sidepart`, `quiff`, `messy`, `bob`, `waves`, `curly`, `afro`, `updo`, `braid`),
 `outfit.type` (`suit`, `coat`, `cardigan`, `jacket`, `puffer`, `hoodie`, `shirt`, `blouse`, `dress`).
 `moods={'happy': dict(...)}` on a person overrides that mood for them alone.

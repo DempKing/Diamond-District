@@ -70,7 +70,7 @@ CAST = [
          hair=dict(style='bob', color='#120F14', end=-0.92, tuck=0.8, bangs=0.36, part=0.0, body=0.13, shine=0.9, rough=0.22, n=30000, vary=0.12), brows=dict(color='#120F14', thick=0.95, y=-0.02),
          body=dict(build='average', neck=0.30), outfit=dict(type='jacket', color='#1E6A6C', trim='#D8622C', yoke='#D8622C', shirt='#EFE2C8', collar='crew', zip=-2.2, mat='nylon'),
          acc=[dict(kind='strap', color='#241A18', side=1), dict(kind='earrings', style='stud', gem='#E86A3A'), dict(kind='parcel')]),
-    dict(id='gerald', name='Gerald', turn=14, pose='wave', hand=1.08, slim=1.1,
+    dict(id='gerald', name='Gerald', turn=14, pose='camera', hand=1.08, slim=1.1,
          face=dict(skin='#DE9474', w=1.06, jaw=1.04, chin=0.205, cheek=1.0, jowl=0.6, age=0.4, brow=0.4, ears=1.1, blush=1.0, blushc='#E0503E',
                    nose=dict(w=1.1, tip=1.25, len=0.88, up=0.2), eye=dict(color='#3E86B8', r=0.222), lips=dict(up=0.045, lo=0.075, w=0.27)),
          hair=dict(style='crop', color='#C89A54'), brows=dict(color='#C08E48', thick=1.05, bushy=1), moustache=dict(style='handlebar', color='#C8964E'),
