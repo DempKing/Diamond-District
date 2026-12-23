@@ -21,7 +21,7 @@ def node_mat(name, build):
     return m
 
 
-def principled(name, rough=0.6, metal=0.0, coat=0.0, sheen=0.0, sss=0.0, spec=0.5, bump=None, color=None, alpha=1.0, emit=0.0, trans=0.0):
+def principled(name, rough=0.6, metal=0.0, coat=0.0, sheen=0.0, sss=0.0, spec=0.5, bump=None, color=None, alpha=1.0, emit=0.0, trans=0.0, uneven=0.0, fibre=0.0):
     """A material that takes its colour from the vertex colour 'col' unless given one. bump: (scale, strength, kind)."""
     def build(nt, b):
         if color is None:
@@ -44,6 +44,14 @@ def principled(name, rough=0.6, metal=0.0, coat=0.0, sheen=0.0, sss=0.0, spec=0.
             b.inputs['Subsurface Weight'].default_value = sss
             b.inputs['Subsurface Radius'].default_value = (1.0, 0.36, 0.2)
             b.inputs['Subsurface Scale'].default_value = 0.09
+        if uneven or fibre:
+            tc = nt.nodes.new('ShaderNodeTexCoord'); t = nt.nodes.new('ShaderNodeTexNoise'); t.inputs['Scale'].default_value = 7 if uneven else 85; t.inputs['Detail'].default_value = 5
+            nt.links.new(tc.outputs['Object'], t.inputs['Vector']); r = nt.nodes.new('ShaderNodeMapRange'); nt.links.new(t.outputs[0], r.inputs[0]); r.inputs[1].default_value = 0.3; r.inputs[2].default_value = 0.7
+            if uneven:
+                r.inputs[3].default_value = rough - uneven; r.inputs[4].default_value = rough + uneven; nt.links.new(r.outputs[0], b.inputs['Roughness'])
+            elif color is None:
+                r.inputs[3].default_value = 1 - fibre; r.inputs[4].default_value = 1 + fibre
+                m = nt.nodes.new('ShaderNodeVectorMath'); m.operation = 'SCALE'; nt.links.new(a.outputs['Color'], m.inputs[0]); nt.links.new(r.outputs[0], m.inputs['Scale']); nt.links.new(m.outputs[0], b.inputs['Base Color'])
         if bump:
             sc, st, kind = bump
             tc = nt.nodes.new('ShaderNodeTexCoord')
@@ -142,8 +150,8 @@ def studio(scale=1.0, samples=48, crop=None):
     cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 24
     cam.lens = 24 * dist / (H / UNIT)
     # warm shop lamp from the upper left, cool street light behind on both edges, green-grey bounce from the counter
-    light('key', (-3.6, -4.6, 3.6), (0, -0.4, -0.3), 2.2, 500, (1.0, 0.89, 0.75))
-    light('fill', (4.5, -5.0, 0.2), (0, 0, -0.8), 5.0, 150, (0.66, 0.86, 0.95), False)
+    light('key', (-3.6, -4.6, 3.6), (0, -0.4, -0.3), 1.3, 620, (1.0, 0.89, 0.75))
+    light('fill', (4.5, -5.0, 0.2), (0, 0, -0.8), 5.0, 115, (0.66, 0.86, 0.95), False)
     light('rimR', (3.4, 2.8, 2.4), (0, 0, -0.4), 1.6, 520, (1.0, 0.72, 0.42))
     light('rimL', (-3.8, 3.0, 1.6), (0, 0, -0.6), 1.8, 260, (0.60, 0.85, 1.0))
     light('desk', (0.4, -3.4, -4.2), (0, -0.4, -1.2), 2.5, 40, (1.0, 0.66, 0.45), False)

@@ -68,11 +68,11 @@ class Person:
         key = (kind, tuple(sorted(k.items())))
         if key not in self.mats:
             base = dict(
-                skin=dict(rough=0.54, sss=0.20, spec=0.32, bump=(34, 0.05, 'n')), eye=dict(rough=0.06, coat=1.0), lip=dict(rough=0.3),
-                cloth=dict(rough=0.85, sheen=0.25, spec=0.2, bump=(120, 0.10, 'weave')), wool=dict(rough=0.95, sheen=0.5, spec=0.1, bump=(70, 0.35, 'n')),
-                knit=dict(rough=0.95, sheen=0.45, spec=0.1, bump=(26, 0.55, 'weave')), silk=dict(rough=0.45, sheen=0.3, spec=0.4), nylon=dict(rough=0.55, spec=0.35, sheen=0.1, bump=(18, 0.10, 'n')),
+                skin=dict(rough=0.46, sss=0.07, spec=0.45, bump=(60, 0.16, 'n'), uneven=0.16), eye=dict(rough=0.06, coat=1.0), lip=dict(rough=0.3),
+                cloth=dict(rough=0.92, sheen=0.35, spec=0.12, bump=(70, 0.45, 'n'), fibre=0.22), wool=dict(rough=0.97, sheen=0.5, spec=0.08, bump=(60, 0.8, 'n'), fibre=0.35),
+                knit=dict(fibre=0.25, rough=0.95, sheen=0.45, spec=0.1, bump=(26, 0.55, 'weave')), silk=dict(rough=0.45, sheen=0.3, spec=0.4), satin=dict(rough=0.62, sheen=0.25, spec=0.25, bump=(60, 0.4, 'n'), fibre=0.16), nylon=dict(rough=0.48, spec=0.45, sheen=0.0, bump=(16, 0.45, 'n'), fibre=0.08),
                 leather=dict(rough=0.42, spec=0.5, coat=0.15, bump=(45, 0.18, 'n')), plastic=dict(rough=0.28, coat=0.4), metal=dict(rough=0.2, metal=1.0), gem=dict(rough=0.03, spec=0.9, coat=1.0, emit=0.12),
-                pearl=dict(rough=0.18, coat=0.8, sheen=0.3), teeth=dict(rough=0.18, coat=0.5, sss=0.0), paper=dict(rough=0.8), felt=dict(rough=0.95, sheen=0.6, spec=0.1, bump=(60, 0.2, 'n')),
+                pearl=dict(rough=0.18, coat=0.8, sheen=0.3), teeth=dict(rough=0.18, coat=0.5, sss=0.0), paper=dict(rough=0.8), felt=dict(rough=0.97, sheen=0.5, spec=0.08, bump=(60, 0.6, 'n'), fibre=0.30),
                 glass=dict(rough=0.03, alpha=0.05, spec=1.0), dark=dict(rough=0.05, alpha=0.88, coat=1.0))[kind]
             self.mats[key] = S.principled(kind, **{**base, **k})
         return self.mats[key]
