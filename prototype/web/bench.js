@@ -513,6 +513,7 @@ function placeGauge() {
   const d = 0.25, halfH = d * Math.tan(THREE.MathUtils.degToRad(c.fov / 2));
   gauge.position.copy(V(0, -halfH + GH / 2 + 0.016, -d).applyMatrix4(c.matrixWorld));
   gauge.quaternion.copy(c.quaternion);
+  gauge.scale.setScalar(Math.min(1, 2 * halfH * camera.aspect * 0.94 / (GW + 0.045))); // an upright iPad is narrower than the strip
 }
 let stripState = '';
 function drawStrip(st, pos, struck) {
@@ -662,7 +663,7 @@ function renderBook() {
       + `<div class="row"><span>Stones</span><span>${stones.length ? escH(stones.filter(Boolean).slice(0, 2).map(stoneLine).join(', ')) + (stones.length > 2 ? ' +' + (stones.length - 2) : '') + (stones.some((x) => !x) ? ' <em>(missing)</em>' : '') : 'none'}</span></div>`
       + `<div class="row"><span>Steps</span><span>${escH(plan.stages.map((x) => x.label).join(', '))}</span></div>`
       + `<div class="row"><span>Bench time</span><span>${plan.hours} h · difficulty ×${plan.difficulty}</span></div>`
-      + `<div class="row big"><span>Base value</span><span>$${plan.baseValue}</span></div>`
+      + `<div class="row big"><span>Base value</span><span>$${plan.baseValue.toLocaleString()}</span></div>`
       + (order ? `<div class="note">${escH(order.client)} pays the full $${order.budget} if the finished piece is worth at least $${Math.round(order.budget * 0.7)}.</div>` : '')
       + `<div class="btnrow"><button type="button" class="craft" id="bookCraft"${chk.ok ? '' : ' disabled'}>${chk.ok ? (order ? 'Craft for ' + escH(order.client) : 'Craft it') + ' · ' + plan.hours + ' h' : escH(chk.reason)}</button>`
       + `<button type="button" class="craft edit" data-edit="${d.id}" title="Change this pattern on the sketch pad">${icon('pencil', 18)}Edit</button></div>`;

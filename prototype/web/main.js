@@ -1825,7 +1825,7 @@ function teach() {
   if (!C || busy || animating || lensMode || camMoving) return;
   const T = tutorial, v = cur(), ph = C.phase, left = (p) => () => C.phase !== p, gone = () => cur() !== v;
   // the card must never sit over a bench tool (the hot sheet hangs right where the top-left spot is)
-  T.placeAt(ph === 'evening' ? [{ left: 14, bottom: 18 }] : [{ left: 14, below: 14 }, { left: 14, bottom: 110 }, { right: 14, top: 250 }, { center: true, below: 12 }],
+  T.placeAt(ph === 'evening' ? [{ left: 14, bottom: 18 }] : [...(innerHeight > innerWidth ? [{ left: 14, bottom: 170 }] : []), { left: 14, below: 14 }, { left: 14, bottom: 110 }, { right: 14, top: 250 }, { center: true, below: 12 }],
     () => [...APPRAISE].flatMap((k) => [tagEls[k], screenOf(k)]).concat(screenOf('lease')));
   if (termOpen) { T.tip('terminalOpen', { at: '#term .tabs', stale: () => !termOpen }); return; }
   T.tip('welcome', { at: '#hud .ph' });

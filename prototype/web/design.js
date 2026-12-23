@@ -791,7 +791,7 @@ function buildChain(group, d, curve, normalAt) {
 }
 
 // ---------- displays ----------
-const velvet = new THREE.MeshPhysicalMaterial({ color: 0x021a17, roughness: 0.97, sheen: 0.3, sheenColor: new THREE.Color(0x0a4a40), sheenRoughness: 0.45 });
+const velvet = new THREE.MeshPhysicalMaterial({ color: 0x02241f, roughness: 0.97, specularIntensity: 0.15, sheen: 0.3, sheenColor: new THREE.Color(0x0a4a40), sheenRoughness: 0.45 });
 const velvetDark = new THREE.MeshPhysicalMaterial({ color: 0x1d1a22, roughness: 0.95, sheen: 0.6, sheenColor: new THREE.Color(0x6a6474), sheenRoughness: 0.5 });
 const walnut = new THREE.MeshStandardMaterial({ map: woodTex('#53301c', '30,14,6', 21, 1), roughness: 0.38 });
 /** Bust surface (mm): lathe radius r(y) with chest depth squash sz(y). theta = 0 faces +Z. */
@@ -994,7 +994,7 @@ function frameCamera(reset = true) {
   const [az, el, k] = DEFAULTS[display] || DEFAULTS.cushion;
   const close = VIEW.close && focus.h, c = close ? focus.h : focus.c, r = close ? focus.hr : focus.r;
   VIEW.local = c.clone();
-  VIEW.base = (r * 0.001) / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * k);
+  VIEW.base = (r * 0.001) / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * k * (innerHeight > innerWidth ? 0.67 : 1)); // the panels take the lower half when upright
   if (reset || VIEW.az === undefined) Object.assign(VIEW, { az, el, distK: 1 });
 }
 function applyCamera() {
@@ -1003,7 +1003,7 @@ function applyCamera() {
   camera.position.set(VIEW.target.x + Math.sin(VIEW.az) * ce * dist, VIEW.target.y + Math.sin(VIEW.el) * dist, VIEW.target.z + Math.cos(VIEW.az) * ce * dist);
   camera.lookAt(VIEW.target);
   // keep the piece centred in the space the panels leave: between them, or above them on an upright iPad
-  const W = innerWidth, H = innerHeight, tall = W <= H, offX = tall ? 0 : 16, offY = tall ? H * 0.19 : -18;
+  const W = innerWidth, H = innerHeight, tall = W <= H, offX = tall ? 0 : 16, offY = tall ? H * 0.17 : -18;
   camera.setViewOffset(W, H, -offX, offY, W, H);
 }
 let drag = null;
@@ -1195,7 +1195,7 @@ function frame() {
   fx.render(scene, camera);
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fx.resize(); });
+addEventListener('resize', () => { frameCamera(false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fx.resize(); });
 
 // ---------- test hook ----------
 window.__design = {
