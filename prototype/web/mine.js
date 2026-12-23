@@ -1,8 +1,9 @@
 // Diamond District: the mine under the back room. A lantern-lit rock face; click it to swing the pick.
 // Rules (swings per day, what turns up, levels) live in shared/lapidary.js; this file is rendering, animation and input.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { load, save, GEMS, seeded, dayName } from './shared/state.js';
+import { woodTex, roomMapped, rockMaps, shopEnvironment, dustMotes, createFx } from './shared/look.js';
+import { icon } from './shared/icons.js';
 import { installMenu } from './shared/menu.js';
 import { music, sfx, synth, preload } from './shared/audio.js';
 import { LEVELS, pickW, SWINGS_PER_DAY, mineToday, swingsLeft, swing, levelOpen, storyChapter, CHAPTERS, describeRough, roughValue } from './shared/lapidary.js';
@@ -13,12 +14,11 @@ const $ = (id) => document.getElementById(id);
 const money = (v) => '$' + Math.round(v).toLocaleString();
 
 // ---------- renderer ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const fx = createFx(renderer, { bloom: 0.75, threshold: 0.8, vignette: 0.55, lift: 0x0c1a24 }); // bloom, grade and vignette (shared/look.js)
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.25;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('stage').appendChild(renderer.domElement);
@@ -27,8 +27,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0807);
 scene.fog = new THREE.Fog(0x0b0807, 2.5, 7);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.12;
+scene.environment = shopEnvironment(pmrem);
+scene.environmentIntensity = 0.16;
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.03, 30);
 const CAM = { pos: new THREE.Vector3(0, 1.45, 1.35), look: new THREE.Vector3(0, 1.2, -0.7) };
@@ -44,20 +44,11 @@ function canvasTex(w, h, draw, repeat) {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
   return t;
 }
-function rockTex(base, seed) {
-  return canvasTex(512, 512, (g, w, h) => {
-    const r = seeded(seed);
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { const v = Math.floor(r() * 60) - 30; g.fillStyle = `rgba(${v > 0 ? '255,240,220' : '0,0,0'},${Math.abs(v) / 300})`; const s = 2 + r() * 14; g.fillRect(r() * w, r() * h, s, s * (0.4 + r())); }
-    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2;
-    for (let i = 0; i < 40; i++) { g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 60; y += r() * 30; g.lineTo(x, y); } g.stroke(); }
-  }, [3, 2]);
-}
-const LEVEL_LOOK = [ // rock colour per level
-  { rock: '#6b5644', tint: 0xb89a7c, fog: 0x0b0807 },
-  { rock: '#5a5048', tint: 0xa09080, fog: 0x0a0807 },
-  { rock: '#3a4048', tint: 0x7c8896, fog: 0x07080a },
-  { rock: '#4a3430', tint: 0x9c6a58, fog: 0x0c0605 },
+const LEVEL_LOOK = [ // rock colour, air colour and the cool light from deeper in the tunnel, per level
+  { tint: 0xd9b48c, fog: 0x0d0f10, deep: 0x5f8fa0 },
+  { tint: 0xb9a893, fog: 0x0a0f12, deep: 0x4f8f8a },
+  { tint: 0x8fa9c4, fog: 0x070d16, deep: 0x4f78d8 },
+  { tint: 0xc98873, fog: 0x120808, deep: 0xb0485a },
 ];
 
 // ---------- the cave ----------
@@ -71,7 +62,7 @@ function smooth(x, y, z) {
 }
 const fbm = (x, y, z) => smooth(x, y, z) * 0.6 + smooth(x * 2.3, y * 2.3, z * 2.3) * 0.3 + smooth(x * 5.1, y * 5.1, z * 5.1) * 0.1;
 
-const rockMat = new THREE.MeshStandardMaterial({ color: 0xb89a7c, roughness: 0.95, metalness: 0, map: rockTex(LEVEL_LOOK[0].rock, 3) });
+const rockMat = new THREE.MeshStandardMaterial({ color: LEVEL_LOOK[0].tint, roughness: 0.9, metalness: 0, ...rockMaps([2, 1.4]), normalScale: new THREE.Vector2(1.3, 1.3) });
 // tunnel shell: a squashed, lumpy sphere seen from inside, with a gap in the roof where the ladder comes down
 {
   let geo = new THREE.IcosahedronGeometry(1, 5).toNonIndexed();
@@ -93,14 +84,15 @@ const rockMat = new THREE.MeshStandardMaterial({ color: 0xb89a7c, roughness: 0.9
   }
   geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
   // planar-ish UVs so the rock texture wraps
-  const uv = []; for (let i = 0; i < keep.length; i += 3) uv.push(Math.atan2(keep[i], keep[i + 2]) * 1.2, keep[i + 1] * 0.8);
+  const uv = []; for (let i = 0; i < keep.length; i += 3) uv.push(Math.atan2(keep[i], keep[i + 2]) * 4 / Math.PI, keep[i + 1] * 0.8); // 8 repeats round, so the seam tiles
+  for (let i = 0; i < uv.length; i += 6) for (const k of [2, 4]) { const d = uv[i + k] - uv[i]; if (Math.abs(d) > 4) uv[i + k] -= Math.sign(d) * 8; }
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.computeVertexNormals();
   const shell = new THREE.Mesh(geo, rockMat.clone()); shell.material.side = THREE.BackSide; shell.receiveShadow = true;
   scene.add(shell);
 }
 // floor: packed dirt with a few loose stones
-const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 40), new THREE.MeshStandardMaterial({ color: 0x8a7058, roughness: 1, map: rockTex('#4a3a2c', 9) }));
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 40), new THREE.MeshStandardMaterial({ color: 0x8f7a64, roughness: 0.95, ...rockMaps([3, 3]) }));
 floor.rotation.x = -Math.PI / 2; floor.position.y = 0.005; floor.receiveShadow = true; scene.add(floor);
 {
   const r = seeded(41), g = new THREE.DodecahedronGeometry(1, 0);
@@ -117,14 +109,14 @@ const faceH = (x, y) => (fbm(x * 1.6 + 11, y * 1.6, 3) - 0.5) * 0.32 + (fbm(x * 
 const faceGeo = new THREE.PlaneGeometry(FACE.w, FACE.h, 90, 70);
 {
   const p = faceGeo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); const edge = Math.max(Math.abs(x) / (FACE.w / 2), Math.abs(y) / (FACE.h / 2)); p.setZ(i, faceH(x, y) - Math.pow(edge, 4) * 0.5); }
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); const edge = Math.max(Math.abs(x) / (FACE.w / 2), Math.abs(y) / (FACE.h / 2)); p.setZ(i, faceH(x, y) - Math.pow(edge, 5) * 1.5); }
   faceGeo.computeVertexNormals();
 }
 const face = new THREE.Mesh(faceGeo, rockMat); face.position.set(0, FACE.y0 + FACE.h / 2, FACE.z); face.receiveShadow = face.castShadow = true; scene.add(face);
 const faceZ = (x, y) => FACE.z + faceH(x, y - FACE.y0 - FACE.h / 2);
 
 // ---------- ladder, the hole, the lantern ----------
-const wood = new THREE.MeshStandardMaterial({ color: 0x6a4428, roughness: 0.85 });
+const wood = new THREE.MeshStandardMaterial({ map: woodTex('#7a5232', '40,20,8', 9, 1, 512, 128, { figure: 0.8 }), roughness: 0.8 });
 const ladder = new THREE.Group(); ladder.position.set(HOLE.x, 0, HOLE.z); ladder.rotation.set(-0.16, 0.5, 0); scene.add(ladder);
 for (const x of [-0.19, 0.19]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.0, 0.05), wood); rail.position.set(x, 1.5, 0); rail.castShadow = true; ladder.add(rail); }
 for (let i = 0; i < 9; i++) { const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.4, 8), wood); rung.rotation.z = Math.PI / 2; rung.position.set(0, 0.25 + i * 0.3, 0); rung.castShadow = true; ladder.add(rung); }
@@ -138,6 +130,16 @@ const skylight = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), new THREE.Mes
 skylight.rotation.x = Math.PI / 2; skylight.position.set(HOLE.x, 2.86, HOLE.z); scene.add(skylight);
 const holeLight = new THREE.SpotLight(0xffd2a0, 6, 5, 0.6, 0.7, 1.3); holeLight.position.set(HOLE.x, 2.85, HOLE.z); holeLight.target.position.set(HOLE.x + 0.3, 0, HOLE.z - 0.2); scene.add(holeLight, holeLight.target);
 
+// pit props: two posts and a crossbeam that frame the rock face, and a stretch of old cart track in front of it
+const beamMat = roomMapped(new THREE.MeshStandardMaterial({ map: woodTex('#6b4a30', '36,18,8', 23, 1, 512, 256, { figure: 0.95 }), roughness: 0.86 }), [0.9, 0.3]);
+const postMat = roomMapped(new THREE.MeshStandardMaterial({ map: beamMat.map, roughness: 0.86 }), [0.9, 0.3], true);
+const ironMat = new THREE.MeshStandardMaterial({ color: 0x5a4a42, roughness: 0.55, metalness: 0.8 });
+const timber = (w, h, d, x, y, z, rz = 0, mt = beamMat) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+timber(0.17, 2.2, 0.17, -1.22, 1.05, -0.42, 0.05, postMat); timber(0.17, 2.2, 0.17, 1.24, 1.05, -0.42, -0.04, postMat); timber(2.8, 0.18, 0.2, 0, 2.12, -0.42, 0.015);
+timber(0.09, 0.6, 0.09, -0.98, 1.87, -0.42, -0.75, postMat); timber(0.09, 0.6, 0.09, 1.0, 1.87, -0.42, 0.75, postMat);
+for (let i = 0; i < 6; i++) timber(0.72, 0.04, 0.1, 0.35, 0.02, -0.42 + i * 0.27, 0).rotation.y = 0.05 * Math.sin(i * 5);
+for (const x of [0.12, 0.58]) timber(0.03, 0.045, 1.7, x, 0.06, 0.22, 0, ironMat);
+
 // lantern on a nail by the face: the main light, with a flicker
 const lanternG = new THREE.Group(); lanternG.position.set(0.95, 1.75, -0.35); scene.add(lanternG);
 const brass = new THREE.MeshStandardMaterial({ color: 0x8a6a30, roughness: 0.4, metalness: 0.9 });
@@ -145,11 +147,12 @@ const at = (m, y) => { m.position.y = y; lanternG.add(m); return m; };
 at(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.02, 16), brass), -0.1);
 at(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.06, 16), brass), 0.1);
 at(new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 16), brass), 0.15);
-const glassM = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.18, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.85, fog: false }));
+const glassM = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.18, 16, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb050).multiplyScalar(2.4), transparent: true, opacity: 0.9, fog: false }));
 lanternG.add(glassM);
-const lantern = new THREE.PointLight(0xffb060, 5, 6, 1.5); lantern.castShadow = true; lantern.shadow.mapSize.set(1024, 1024); lantern.shadow.bias = -0.003; lanternG.add(lantern);
-const fillL = new THREE.PointLight(0xffa860, 1.2, 4, 1.8); fillL.position.set(-0.2, 1.9, 1.2); scene.add(fillL);
-scene.add(new THREE.HemisphereLight(0x8a7060, 0x100806, 0.35));
+const lantern = new THREE.PointLight(0xffb060, 5, 6, 1.5); lantern.castShadow = true; lantern.shadow.mapSize.set(1024, 1024); lantern.shadow.bias = -0.012; lantern.shadow.normalBias = 0.07; lanternG.add(lantern);
+const fillL = new THREE.PointLight(0x5f8fa0, 1.5, 4.5, 1.6); fillL.position.set(-0.2, 1.9, 1.2); scene.add(fillL);
+const motes = dustMotes({ n: 80, box: [1.2, 0.9, 0.9], at: [0.2, 1.3, 0.1], size: 0.007, opacity: 0.5 }); scene.add(motes);
+scene.add(new THREE.HemisphereLight(0x7a98a4, 0x140c08, 0.45));
 
 // ---------- ore spots ----------
 // a glint is a little cluster of crystals poking out of the rock; the colour hints at what's in it
@@ -181,8 +184,8 @@ function buildSpots() {
 }
 function applyLevelLook() {
   const lk = LEVEL_LOOK[mineToday(S).level] || LEVEL_LOOK[0];
-  rockMat.map = rockTex(lk.rock, 3 + mineToday(S).level); rockMat.color.set(lk.tint); rockMat.needsUpdate = true;
-  scene.traverse((o) => { if (o.isMesh && o.material !== rockMat && o.material.map && o.material.side === THREE.BackSide) { o.material.map = rockMat.map; o.material.color.set(lk.tint); o.material.needsUpdate = true; } });
+  rockMat.color.set(lk.tint); fillL.color.set(lk.deep);
+  scene.traverse((o) => { if (o.isMesh && o.material.side === THREE.BackSide) o.material.color.set(lk.tint); });
   scene.fog.color.set(lk.fog); scene.background.set(lk.fog);
 }
 
@@ -229,12 +232,13 @@ let busy = false;
 // ---------- HUD ----------
 function hud() {
   const m = mineToday(S), left = swingsLeft(S);
-  const pips = '⛏'.repeat(Math.max(0, left)) + '<i>' + '⛏'.repeat(SWINGS_PER_DAY - Math.max(0, left)) + '</i>';
-  $('hud').innerHTML = `<span>${dayName(S.day)} · Day ${S.day}</span><span>${LEVELS[m.level].name}</span><span class="pips" title="${left} swings left today">${pips}</span><span>Found today <b>${m.today.length}</b></span><span>Cash <b>${money(S.cash)}</b></span>`;
+  const st = (v, l, c = '') => `<span class="st ${c}"><b>${v}</b><i>${l}</i></span>`;
+  const pips = [...Array(SWINGS_PER_DAY)].map((_, i) => `<i${i < left ? '' : ' class="off"'}></i>`).join('');
+  $('hud').innerHTML = `<span class="st"><span class="shop">${LEVELS[m.level].name}</span><i>${dayName(S.day)}, day ${S.day}</i></span><span class="st"><span class="pips">${pips}</span><i>${left} swings left today</i></span>` + st(m.today.length, 'found today') + st(money(S.cash), 'cash', 'cash');
   const ch = storyChapter(S);
-  $('levels').innerHTML = '<div class="t">Levels · chapter ' + ch + '</div>' + LEVELS.map((L, i) => {
+  $('levels').innerHTML = '<div class="t">The shaft<span>chapter ' + ch + '</span></div>' + LEVELS.map((L, i) => {
     const open = levelOpen(S, i);
-    return `<button class="lvl${i === m.level ? ' on' : ''}" data-l="${i}" ${open ? '' : 'disabled'} type="button"><b>${open ? '' : '🔒 '}${L.name}</b><span>${open ? L.blurb : 'Opens in chapter ' + L.chapter + ' (rep ' + CHAPTERS[L.chapter].rep + ', from day ' + CHAPTERS[L.chapter].day + ')'}</span></button>`;
+    return `<button class="lvl${i === m.level ? ' on' : ''}" data-l="${i}" ${open ? '' : 'disabled'} type="button"><b>${open ? '' : icon('lock', 17)}${L.name}</b><span>${open ? L.blurb : 'Opens in chapter ' + L.chapter + ' (rep ' + CHAPTERS[L.chapter].rep + ', from day ' + CHAPTERS[L.chapter].day + ')'}</span></button>`;
   }).join('');
 }
 function say(t) { $('log').textContent = t; }
@@ -335,10 +339,11 @@ function frame() {
   }
   if (shown) { shown.rotation.y += dt * 1.6; shown.rotation.x = Math.sin(t) * 0.3; if ((shown.userData.t -= dt) <= 0) { camera.remove(shown); shown = null; } }
   if (findT > 0 && (findT -= dt) <= 0) $('find').classList.remove('on');
-  renderer.render(scene, camera);
+  motes.userData.update(t);
+  fx.render(scene, camera);
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fx.resize(); });
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
 // ---------- start ----------

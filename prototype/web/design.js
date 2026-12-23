@@ -3,10 +3,11 @@
 // Jewelry is generated in millimetres inside a group scaled 0.001 (the room is in metres).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load, save, uid, METALS, GEMS, SETTINGS, PIECE_TYPES } from './shared/state.js';
+import { canvasTex, woodTex, shopEnvironment, createFx, fontsReady } from './shared/look.js';
+import { icon } from './shared/icons.js';
 import { installMenu } from './shared/menu.js';
 import { tutorial } from './shared/tutorial.js';
 import { settable } from './shared/lapidary.js';
@@ -43,9 +44,8 @@ let savedSnapshot = design.id ? JSON.stringify(design) : '';
 
 // ---------- renderer (matches the counter: ACES, soft shadows, RoomEnvironment PMREM) ----------
 const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const fx = createFx(renderer, { bloom: 0.42, threshold: 1.1, vignette: 0.55 }); // bloom, grade and vignette (shared/look.js)
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -54,42 +54,16 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x120c09);
-scene.fog = new THREE.Fog(0x1a110c, 0.6, 2.2);
+scene.background = new THREE.Color(0x0b1210);
+scene.fog = new THREE.Fog(0x0f1916, 0.8, 2.6);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
+scene.environment = shopEnvironment(pmrem);
+scene.environmentIntensity = 0.5;
 const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.004, 6);
 
 // ---------- canvas helpers ----------
-function canvasTex(w, h, draw, opts = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); draw(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = opts.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 8;
-  if (opts.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...opts.repeat); }
-  t.userData = { canvas: c, g, draw };
-  return t;
-}
 function redraw(t, draw) { const { canvas, g } = t.userData; g.clearRect(0, 0, canvas.width, canvas.height); draw(g, canvas.width, canvas.height); t.needsUpdate = true; }
 function rand(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
-function woodTex(base, dark, seed, planks = 6, w = 512, h = 512) {
-  return canvasTex(w, h, (g) => {
-    const r = rand(seed);
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    const ph = h / planks;
-    for (let p = 0; p < planks; p++) {
-      const y0 = p * ph;
-      g.fillStyle = `rgba(0,0,0,${0.05 + r() * 0.12})`; g.fillRect(0, y0, w, ph);
-      for (let k = 0; k < 14; k++) {
-        g.strokeStyle = `rgba(${dark},${0.08 + r() * 0.18})`; g.lineWidth = 1 + r() * 2.5;
-        g.beginPath(); const yy = y0 + r() * ph; g.moveTo(0, yy);
-        for (let x = 0; x <= w; x += 32) g.lineTo(x, yy + Math.sin(x * 0.02 + r() * 6) * 3 * r());
-        g.stroke();
-      }
-      g.fillStyle = 'rgba(10,5,2,.65)'; g.fillRect(0, y0, w, 3);
-    }
-  });
-}
 const HAND = '"Patrick Hand", cursive';
 
 // ---------- gems (the counter's light box + gemify + star glints) ----------
@@ -817,9 +791,9 @@ function buildChain(group, d, curve, normalAt) {
 }
 
 // ---------- displays ----------
-const velvet = new THREE.MeshPhysicalMaterial({ color: 0x24060e, roughness: 0.95, sheen: 0.35, sheenColor: new THREE.Color(0x6a2030), sheenRoughness: 0.6 });
+const velvet = new THREE.MeshPhysicalMaterial({ color: 0x021a17, roughness: 0.97, sheen: 0.3, sheenColor: new THREE.Color(0x0a4a40), sheenRoughness: 0.45 });
 const velvetDark = new THREE.MeshPhysicalMaterial({ color: 0x1d1a22, roughness: 0.95, sheen: 0.6, sheenColor: new THREE.Color(0x6a6474), sheenRoughness: 0.5 });
-const walnut = new THREE.MeshStandardMaterial({ map: woodTex('#5a3420', '30,14,6', 21, 3, 256, 256), roughness: 0.45 });
+const walnut = new THREE.MeshStandardMaterial({ map: woodTex('#53301c', '30,14,6', 21, 1), roughness: 0.38 });
 /** Bust surface (mm): lathe radius r(y) with chest depth squash sz(y). theta = 0 faces +Z. */
 const BUST = [[0, 0], [92, 0], [97, 5], [100, 30], [101, 60], [97, 92], [86, 116], [66, 134], [50, 146], [42, 158], [39, 175], [38.5, 235], [34, 250], [18, 258], [0, 260]];
 const bustR = (y) => { for (let i = 1; i < BUST.length; i++) if (y <= BUST[i][1]) { const [r0, y0] = BUST[i - 1], [r1, y1] = BUST[i]; return r0 + (r1 - r0) * ((y - y0) / (y1 - y0 || 1)); } return 0; };
@@ -846,10 +820,18 @@ function drapePath(lengthMm, cr) {
 // ---------- the scene ----------
 const root = new THREE.Group(); root.scale.setScalar(0.001); scene.add(root); // mm space, bench top at y = 0
 const spin = new THREE.Group(); root.add(spin);
-const benchMat = new THREE.MeshStandardMaterial({ map: woodTex('#8a5634', '50,24,8', 11, 5, 1024, 512), roughness: 0.55 });
+const benchMat = new THREE.MeshStandardMaterial({ map: woodTex('#5e3821', '30,14,5', 11, 3, 1024, 512, { figure: 0.6 }), color: 0xa09a80, roughness: 0.55, envMapIntensity: 0.35 });
 benchMat.map.wrapS = benchMat.map.wrapT = THREE.RepeatWrapping;
 const benchTop = new THREE.Mesh(new RoundedBoxGeometry(1.3, 0.05, 0.8, 2, 0.008), benchMat); benchTop.position.set(0, -0.025, -0.1); benchTop.receiveShadow = true; scene.add(benchTop);
-const wall = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.4), new THREE.MeshStandardMaterial({ map: woodTex('#3a2a20', '20,10,4', 7, 10), roughness: 0.85 })); wall.position.set(0, 0.6, -0.5); wall.receiveShadow = true; scene.add(wall);
+// behind the piece: the shop at night, far out of focus, so the jewelry is the only sharp thing in the picture
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.4), new THREE.MeshBasicMaterial({ fog: false, map: canvasTex(1024, 600, (g, w, h) => {
+  const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#0c1f1a'); s.addColorStop(0.55, '#173a30'); s.addColorStop(1, '#1a120c'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+  const r = rand(311); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 46; i++) {
+    const x = r() * w, y = h * (0.12 + r() * 0.62), q = 10 + r() * 34, a = 0.05 + r() * 0.2, c = r() < 0.7 ? '255,196,112' : r() < 0.5 ? '255,120,110' : '120,210,190';
+    const b = g.createRadialGradient(x, y, q * 0.2, x, y, q); b.addColorStop(0, `rgba(${c},${a * 0.75})`); b.addColorStop(0.82, `rgba(${c},${a})`); b.addColorStop(1, `rgba(${c},0)`); g.fillStyle = b; g.fillRect(x - q, y - q, q * 2, q * 2);
+  }
+}) })); wall.position.set(0, 0.55, -0.62); scene.add(wall);
 let PROPS = {};
 {
   const gltf = new GLTFLoader();
@@ -866,14 +848,14 @@ const padTex = canvasTex(512, 640, () => {});
 const pad3d = place('sketch_pad', -0.2, -0.06, 0.35);
 if (pad3d) { const p = pad3d.getObjectByName('paper'); if (p) { padTex.flipY = false; p.material = new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.9 }); } }
 // lights
-scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2a1a10, 0.45));
+scene.add(new THREE.HemisphereLight(0xc8dcd8, 0x2a1a10, 0.42));
 const lampLight = new THREE.SpotLight(0xffc98a, 7, 1.4, 0.55, 0.6, 1.2);
 lampLight.position.set(0.14, 0.34, 0.06);
-if (lampG) { lampG.updateMatrixWorld(true); const bulb = lampG.getObjectByName('bulb'); if (bulb) { bulb.getWorldPosition(lampLight.position); bulb.material = new THREE.MeshBasicMaterial({ color: 0xffe2b0 }); } lampG.traverse((o) => { if (o.isMesh && /^(bulb|shade|cap|spring|knuckle)/.test(o.name)) o.castShadow = false; }); }
+if (lampG) { lampG.updateMatrixWorld(true); const bulb = lampG.getObjectByName('bulb'); if (bulb) { bulb.getWorldPosition(lampLight.position); bulb.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd890).multiplyScalar(2.6) }); } lampG.traverse((o) => { if (o.isMesh && /^(bulb|shade|cap|spring|knuckle)/.test(o.name)) o.castShadow = false; }); }
 lampLight.target.position.set(0, 0.01, 0); lampLight.castShadow = true; lampLight.shadow.mapSize.set(2048, 2048); lampLight.shadow.bias = -0.00015; lampLight.shadow.normalBias = 0.0004;
 lampLight.shadow.camera.near = 0.08; lampLight.shadow.camera.far = 1.0; lampLight.shadow.radius = 3;
 scene.add(lampLight, lampLight.target);
-const rim = new THREE.DirectionalLight(0x9ab4ff, 0.7); rim.position.set(-0.4, 0.35, -0.5); scene.add(rim);
+const rim = new THREE.DirectionalLight(0xd4dcd0, 0.3); rim.position.set(-0.4, 0.35, -0.5); scene.add(rim);
 const front = new THREE.PointLight(0xffe0c0, 0.25, 1.2, 2); front.position.set(-0.05, 0.12, 0.3); scene.add(front);
 
 // ---------- build the piece ----------
@@ -1020,9 +1002,9 @@ function applyCamera() {
   const dist = VIEW.base * VIEW.distK, ce = Math.cos(VIEW.el);
   camera.position.set(VIEW.target.x + Math.sin(VIEW.az) * ce * dist, VIEW.target.y + Math.sin(VIEW.el) * dist, VIEW.target.z + Math.cos(VIEW.az) * ce * dist);
   camera.lookAt(VIEW.target);
-  // keep the piece centred between the two paper panels
-  const W = innerWidth, H = innerHeight, offX = (W > 900 ? (350 - 314) / 2 : 0);
-  camera.setViewOffset(W, H, -offX, 0, W, H);
+  // keep the piece centred in the space the panels leave: between them, or above them on an upright iPad
+  const W = innerWidth, H = innerHeight, tall = W <= H, offX = tall ? 0 : 16, offY = tall ? H * 0.19 : -18;
+  camera.setViewOffset(W, H, -offX, offY, W, H);
 }
 let drag = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, az: VIEW.az, el: VIEW.el }; renderer.domElement.setPointerCapture(e.pointerId); VIEW.auto = false; });
@@ -1062,8 +1044,8 @@ function renderPad() {
       rows.push(`<select data-slot="${sl.key}" data-i="${i}"><option value="">${sl.melee ? '— no pack —' : '— empty —'}</option>${opts}</select>`);
     }
     const note = sl.melee ? ` <i>${L.accent} stones</i>` : '';
-    return `<div class="slot"><div class="lab" style="font-size:16px;color:#5a4a40">${sl.label}${note}</div>${rows.join('')}</div>`;
-  }).join('') || '<div style="font-size:16px;color:#5a4a40">No stones in this setting.</div>';
+    return `<div class="slot"><div class="lab">${sl.label}${note}</div>${rows.join('')}</div>`;
+  }).join('') || '<div>No stones in this setting.</div>';
   const saved = (state.designs || []).map((x) => `<button type="button" data-load="${x.id}" class="${x.id === d.id ? 'on' : ''}">${esc(x.name)} · ${TYPE_NAME[x.type] || x.type}</button>`).join('');
   $('pad').innerHTML = `
     <h1>Sketch pad</h1>
@@ -1082,7 +1064,7 @@ function renderPad() {
     <div class="sec"><div class="lab">Stones from stock</div>${slotHtml}</div>
     <div class="sec"><div class="lab">Finish</div><div class="chips">${Object.entries(FINISHES).map(([k, f]) => chip('finish', k, f.name, d.finish === k)).join('')}</div></div>
     ${band || (d.type === 'pendant' && d.setting === 'none') ? `<div class="sec"><div class="lab">Engraving</div><input class="txt" id="engr" maxlength="28" placeholder="${band ? 'inside the band' : 'on the disc'}" value="${esc(d.engraving)}"></div>` : ''}
-    <div class="sec"><div class="lab">Saved designs</div><div class="saved">${saved || '<span style="font-size:16px;color:#8a7a6a">None yet.</span>'}</div></div>`;
+    <div class="sec"><div class="lab">Saved designs</div><div class="saved">${saved || '<span style="font-size:16px;color:var(--ink-2)">None yet.</span>'}</div></div>`;
   $('pad').scrollTop = sc;
 }
 const HAMMER = (on) => `<svg width="18" height="18" viewBox="0 0 24 24"><g fill="${on ? '#3a2a20' : 'none'}" stroke="#3a2a20" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="12" height="6" rx="1.2" transform="rotate(-30 9 6)"/><path d="M10.5 9.5 L19 20" stroke-width="3" stroke-linecap="round"/></g></svg>`;
@@ -1094,21 +1076,22 @@ function renderTicket() {
   $('ticket').innerHTML = `
     <h2>${esc(design.name)}</h2>
     <div class="sub">${TYPE_NAME[design.type]} · ${SETTINGS[design.setting].name} · ${FINISHES[design.finish].name.toLowerCase()}</div>
-    <div class="row"><span class="k">Metal</span><span class="v ${short ? 'bad' : 'ok'}">${p.metalGrams} g <span style="color:#5a4a40">/ ${p.metalHave} g in stock</span></span></div>
-    <div class="row"><span class="k">Materials</span><span class="v">$${p.materialCost} <span style="color:#5a4a40;font-size:14px">(metal $${p.metalCost} + stones $${p.stoneCost})</span></span></div>
+    <div class="row"><span class="k">Metal</span><span class="v ${short ? 'bad' : 'ok'}">${p.metalGrams} g <span style="color:var(--ink-2)">/ ${p.metalHave} g in stock</span></span></div>
+    <div class="row"><span class="k">Materials</span><span class="v">$${p.materialCost.toLocaleString()} <span style="color:var(--ink-2);font-size:15px">(metal $${p.metalCost.toLocaleString()} + stones $${p.stoneCost.toLocaleString()})</span></span></div>
     <div class="row"><span class="k">Bench</span><span class="v">${p.hours} h · <span class="hammers" title="Difficulty ${p.hammers} of 5">${[1, 2, 3, 4, 5].map((i) => HAMMER(i <= p.hammers)).join('')}</span></span></div>
-    <div style="font-size:14px;color:#5a4a40;margin:2px 0 4px">${esc(stg)}</div>
-    <div class="k" style="color:#5a4a40">Worth when finished</div>
-    <div class="vals">${p.values.map((v) => `<div><span>${v.grade}</span><b>$${v.value}</b></div>`).join('')}</div>
+    <div style="font-size:15px;color:var(--ink-2);margin:2px 0 4px">${esc(stg)}</div>
+    <div class="k" style="color:var(--ink-2)">Worth when finished</div>
+    <div class="vals">${p.values.map((v) => `<div><span>${v.grade}</span><b>$${v.value.toLocaleString()}</b></div>`).join('')}</div>
     <div class="tags">${p.tags.map((t) => `<span>${t}</span>`).join('') || '<span style="background:#eee4cc">no clear style</span>'}</div>
     ${p.warnings.length ? `<ul class="warns">${p.warnings.map((w) => `<li class="${w.level === 'bad' ? 'bad' : 'warn'}">${esc(w.text)}</li>`).join('')}</ul>` : '<div class="ok" style="font-size:15px">Everything you need is in stock.</div>'}`;
   const forOrder = design.commissionId && (state.commissions || []).find((c) => c.id === design.commissionId);
-  $('hud').innerHTML = `${EMBED ? 'Sketch pad · The Workbench' : 'Design Studio'} · Day ${state.day} <span>Cash <b>$${state.cash}</b></span><span>Stones ${state.stones.length}</span><span>Designs ${(state.designs || []).length}</span>`
-    + (forOrder ? `<span>For <b>${forOrder.client}</b>: ${forOrder.type}${forOrder.stone ? ' · ' + forOrder.stone : ''} · budget <b>$${forOrder.budget}</b> · ${daysLeftText(state, forOrder).toLowerCase()}</span>` : '');
+  const st = (v, l, c = '') => `<span class="st ${c}"><b>${v}</b><i>${l}</i></span>`;
+  $('hud').innerHTML = `<span class="st"><span class="shop">Sketch pad</span><i>day ${state.day}</i></span>` + (forOrder ? `<span class="st"><b>For ${esc(forOrder.client)}: ${esc(forOrder.type)}${forOrder.stone ? ', ' + esc(forOrder.stone) : ''}</b><i>${daysLeftText(state, forOrder).toLowerCase()}</i></span>` + st('$' + forOrder.budget.toLocaleString(), 'budget') : '')
+    + st(state.stones.length, 'stones') + st((state.designs || []).length, 'designs') + st('$' + Math.round(state.cash).toLocaleString(), 'cash', 'cash');
   const tb = $('tobench');
-  if (EMBED) { tb.innerHTML = `🔨 Craft it now · ${p.hours} h`; tb.classList.toggle('off', !p.ok); tb.title = p.ok ? '' : 'Something on the ticket is missing'; }
+  if (EMBED) { tb.innerHTML = `${icon('hammer')}Craft it · ${p.hours} h`; tb.classList.toggle('off', !p.ok); tb.title = p.ok ? '' : 'Something on the ticket is missing'; }
   else { tb.href = design.id ? 'bench.html?design=' + design.id : 'bench.html'; tb.classList.toggle('off', !design.id); tb.title = design.id ? '' : 'Save the design first'; }
-  $('save').textContent = design.id && JSON.stringify(design) === savedSnapshot ? 'Saved ✓' : design.id ? 'Save changes' : 'Save design';
+  $('save').textContent = design.id && JSON.stringify(design) === savedSnapshot ? 'Saved' : design.id ? 'Save changes' : 'Save design';
   teach(forOrder);
 }
 // tutorial tips for the studio, in the order a new player needs them
@@ -1195,7 +1178,7 @@ if (EMBED) {
   document.querySelector('.hint').textContent = 'Drag to turn the piece · scroll to zoom · Esc puts the pad down';
   $('tobench').removeAttribute('href');
   $('tobench').onclick = (e) => { e.preventDefault(); if (!planDesign(design, state, planCraft).ok) return; const id = saveDesign(true); toBench({ craft: id, commissionId: design.commissionId || null }); };
-  $('back').removeAttribute('href'); $('back').textContent = '← Back to the bench';
+  $('back').removeAttribute('href'); $('back').textContent = 'Back to the bench';
   $('back').onclick = (e) => { e.preventDefault(); sfx('click'); toBench({ close: true }); };
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !tutorial.current) { e.preventDefault(); toBench({ close: true }); } });
 }
@@ -1209,10 +1192,10 @@ function frame() {
   if (!frozen && VIEW.auto) spin.rotation.y += dt * 0.22;
   glintMat.uniforms.uTime.value = frozen ? 1.3 : t; glintMat.uniforms.uViewH.value = renderer.domElement.height;
   applyCamera();
-  renderer.render(scene, camera);
+  fx.render(scene, camera);
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fx.resize(); });
 
 // ---------- test hook ----------
 window.__design = {
@@ -1227,10 +1210,11 @@ window.__design = {
 };
 
 (async () => {
-  try { await Promise.all([document.fonts.load('30px "Patrick Hand"'), document.fonts.load('900 30px Nunito')]); } catch (e) { /* fonts optional */ }
+  try { await fontsReady(); } catch (e) { /* fonts optional */ }
   redraw(benchMat.map, benchMat.map.userData.draw);
   update(); buildPiece(); frameCamera(true);
-  if (!EMBED) installMenu({ scene: 'design', beforeLeave: () => save(state), getState: () => state });
+  if (EMBED) { const b = document.createElement('header'); b.className = 'dd-top'; b.append($('hud')); document.body.append(b); document.documentElement.style.setProperty('--top', b.offsetHeight + 'px'); }
+  else installMenu({ scene: 'design', beforeLeave: () => save(state), getState: () => state });
   $('loading').remove();
   frame();
   window.__ready = true;

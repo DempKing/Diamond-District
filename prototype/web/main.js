@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { canvasTex, woodTex, beadboardTex, roomMapped, leatherMat, shopEnvironment, easeDaylight, dustMotes, createFx, fontsReady } from './shared/look.js';
+import { icon } from './shared/icons.js';
 import { installMenu } from './shared/menu.js';
 import { tutorial } from './shared/tutorial.js';
 import { installShopCat } from './cat-scene.js';
@@ -726,7 +727,7 @@ const doorG = new THREE.Group(); put(doorG, 1.885, 0, -0.62); doorG.rotation.y =
 put(box(0.62, 2.12, 0.05, M.trim, 0.01), 0, 1.06, 0, doorG);
 const doorPanel = put(box(0.54, 2.02, 0.04, new THREE.MeshStandardMaterial({ map: woodTex('#5a3420', '30,14,4', 21, 1), roughness: 0.65 }), 0.008), 0, 1.03, 0.018, doorG);
 put(cyl(0.022, 0.022, 0.03, M.brass, 20), -0.21, 1.02, 0.055, doorG).rotation.x = Math.PI / 2;
-const signTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#160f0c'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#7a2e1e'; g.font = '800 40px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('WORKSHOP', w / 2, 62); g.fillStyle = '#22181a'; g.font = '30px ' + PH; g.fillText('the bench →', w / 2, 102); });
+const signTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#160f0c'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#7a2e1e'; g.font = '700 34px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('WORKSHOP', w / 2, 62); g.fillStyle = '#22181a'; g.font = '30px ' + PH; g.fillText('the bench →', w / 2, 102); });
 put(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 })), 0, 1.62, 0.045, doorG);
 
 tool('crt', crt, 0.56); tool('case', caseG, -0.005); tool('book', bookG, 0.07); tool('door', doorG, 1.9); tool('lease', leaseG, 0.14);
@@ -1305,7 +1306,7 @@ function renderLens() {
 let drag = null;
 addEventListener('pointerdown', (e) => {
   if (lensMode) { clearTimeout(lensTimer); drag = { x: e.clientX, y: e.clientY, moved: 0 }; return; }
-  if (animating && !e.target.closest?.('#ddm-veil, .ddm-btn')) skipAnim = true;
+  if (animating && !e.target.closest?.('#ddm-veil, .dd-top')) skipAnim = true;
 }, true);
 addEventListener('pointermove', (e) => {
   if (!lensMode || !drag) return;
@@ -1588,7 +1589,7 @@ function closeDay() {
 }
 function ledgerHTML() {
   const E = C.evening, T = C.today, sec = (t) => `<div class="sec">${t}</div>`;
-  const row = (l, a, col, note = '') => `<div class="row"><div><div>${l}</div>${note ? `<div class="note" style="color:${col}">${note}</div>` : ''}</div><div style="color:${col};font-size:20px">${a}</div></div>`;
+  const row = (l, a, col, note = '') => `<div class="row"><div><div>${l}</div>${note ? `<div class="note" style="color:${col}">${note}</div>` : ''}</div><div style="color:${col}">${a}</div></div>`;
   const none = (t) => `<div class="note">${t}</div>`;
   return `<h2>${dayName(G.day)} ledger · day ${G.day}</h2>`
     + sec('Sales') + (T.sales.map((s) => row(s.label, '+' + money(s.amount), '#1e5a3e')).join('') || none('No sales today.'))
@@ -1599,7 +1600,7 @@ function ledgerHTML() {
     + row('Rent & bills', '−' + money(E.rent), '#8e2a1a')
     + `<div class="total"><span>Profit (sales − rent − losses)</span><b style="color:${E.profit >= 0 ? '#1e5a3e' : '#8e2a1a'}">${E.profit >= 0 ? '+' : ''}${money(E.profit)}</b></div>`
     + `<div class="note">Cash ${money(T.cashStart)} → ${money(E.cashEnd)} · spent ${money(E.spent)} on stock · rep ${E.rep >= 0 ? '+' : ''}${E.rep}</div>`
-    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day →</button><button type="button" data-act="lease">Bigger shops</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="menu">Main menu</button></div>`;
+    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day</button><button type="button" data-act="lease">Bigger shops</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="menu">Main menu</button></div>`;
 }
 async function nextDay() {
   if (C.phase !== 'evening') return;
@@ -1771,6 +1772,16 @@ function placeTerminal() { // lay the HTML terminal exactly over the CRT glass o
 // midday or after closing, when nobody is at the window; the new shop is ready straight away.
 let leaseOpen = false;
 const canSignNow = () => C && (C.phase === 'midday' || C.phase === 'evening');
+/** A little drawing of each location's shopfront for the lease cards: a stand, then ever grander stores. */
+function facade(i) {
+  const [wall, trim, awn, w, floors] = [['#8c4f3c', '#4a2c1b', '#96283a', 62, 0], ['#d9c7a4', '#2e5a44', '#2e5a44', 84, 1], ['#4d5a66', '#143229', '#b98d3c', 104, 2], ['#e6dabf', '#b98d3c', '#1b1a22', 124, 3]][i];
+  const x = (132 - w) / 2, top = 74 - 18 * floors, n = Math.max(1, Math.round(w / 30)), bays = [...Array(n)].map((_, k) => x + 5 + k * (w - 10) / n), bw = (w - 10) / n - 3;
+  return `<svg viewBox="0 0 132 118" aria-hidden="true"><rect width="132" height="118" fill="#cfe0da"/><path d="M0 60h18V34h16v26h64V26h18v34h16v58H0z" fill="#a9c4bc"/><rect y="108" width="132" height="10" fill="#8d8478"/>`
+    + `<rect x="${x}" y="${top}" width="${w}" height="${108 - top}" fill="${wall}"/><rect x="${x - 3}" y="${top - 4}" width="${w + 6}" height="5" fill="${trim}"/>`
+    + [...Array(floors)].map((_, f) => bays.map((bx) => `<rect x="${bx + 3}" y="${top + 5 + f * 17}" width="${bw - 5}" height="10" fill="#ffe3a4"/>`).join('')).join('')
+    + `<rect x="${x}" y="78" width="${w}" height="30" fill="${trim}"/>` + bays.map((bx, k) => `<rect x="${bx + 1}" y="86" width="${bw}" height="${k === Math.floor(n / 2) && i ? 22 : 15}" fill="${k === Math.floor(n / 2) && i ? '#7a4a2c' : '#fff0c4'}"/>`).join('')
+    + `<path d="M${x - 2} 74h${w + 4}l3 10H${x - 5}z" fill="${awn}"/><path d="M${66 - 5} ${76}l5-3 5 3-5 6z" fill="#f0d08a"/></svg>`;
+}
 function leaseHTML() {
   const t = shopTier(G);
   const cards = LOCATIONS.map((L, i) => {
@@ -1779,14 +1790,14 @@ function leaseHTML() {
     const btn = here ? '<span class="ls-here">You are here</span>' : past ? '<span class="ls-past">Outgrown</span>'
       : chk.ok && canSignNow() ? `<button type="button" data-act="sign" data-i="${i}">Sign the lease · ${money(L.cost)}</button>`
       : `<span class="ls-lock">${chk.ok ? 'Sign at midday or after closing.' : chk.why}</span>`;
-    return `<div class="ls-card t${i}${here ? ' here' : ''}"><div class="ls-top"><div><div class="ls-name">${L.name}</div><div class="ls-street">${L.street}</div></div>`
+    return `<div class="ls-card t${i}${here ? ' here' : ''}"><div class="ls-pic">${facade(i)}</div><div><div class="ls-top"><div><div class="ls-name">${L.name}</div><div class="ls-street">${L.street}</div></div>`
       + `<div class="ls-cost">${i ? money(L.cost) + ' to move in' : ''}${L.rep ? '<br>rep ' + L.rep + '+' : ''}</div></div>`
       + `<div class="ls-blurb">${L.blurb}</div>`
       + `<div class="ls-stats"><span>Shows <b>${L.slots}</b> pieces</span><span>Rent <b>${money(L.rent)}</b>/night</span></div>`
       + (who ? `<div class="ls-who">New customers: ${who}.</div>` : '')
-      + `<div class="ls-act">${btn}</div></div>`;
+      + `<div class="ls-act">${btn}</div></div></div>`;
   }).join('');
-  return `<div class="ls-hd"><h2>Shops for lease</h2><button type="button" class="ls-x" data-act="closelease" aria-label="Close">×</button></div>`
+  return `<div class="ls-hd"><h2>Shops for lease</h2><button type="button" class="ls-x" data-act="closelease" aria-label="Close">${icon('close')}</button></div>`
     + `<div class="ls-note">Cash ${money(G.cash)} · Rep ${G.rep} · ${casePieces().length} pieces in stock for the case</div>` + cards;
 }
 function openLease() { if (busy || termOpen) return; sfx('page'); leaseOpen = true; $('lease').innerHTML = leaseHTML(); $('lease').classList.add('on'); sync(); }
@@ -1814,7 +1825,7 @@ function teach() {
   if (!C || busy || animating || lensMode || camMoving) return;
   const T = tutorial, v = cur(), ph = C.phase, left = (p) => () => C.phase !== p, gone = () => cur() !== v;
   // the card must never sit over a bench tool (the hot sheet hangs right where the top-left spot is)
-  T.placeAt(ph === 'evening' ? [{ left: 14, bottom: 18 }] : [{ left: 14, top: 140 }, { left: 14, bottom: 76 }, { right: 14, top: 250 }, { center: true, top: 56 }],
+  T.placeAt(ph === 'evening' ? [{ left: 14, bottom: 18 }] : [{ left: 14, below: 14 }, { left: 14, bottom: 110 }, { right: 14, top: 250 }, { center: true, below: 12 }],
     () => [...APPRAISE].flatMap((k) => [tagEls[k], screenOf(k)]).concat(screenOf('lease')));
   if (termOpen) { T.tip('terminalOpen', { at: '#term .tabs', stale: () => !termOpen }); return; }
   T.tip('welcome', { at: '#hud .ph' });
@@ -1854,20 +1865,26 @@ const PHASE_MUSIC = { morning: 'morning', midday: 'morning', afternoon: 'afterno
 function sync() {
   if (C) music(PHASE_MUSIC[C.phase]);
   const v = cur(), has = !!v, mt = metalTotals(G), ph = C.phase;
-  const PHN = { morning: 'Morning · buy supplies', midday: 'Midday · design & craft', afternoon: 'Afternoon · sell', evening: 'Evening · ledger' };
-  $('hud').innerHTML = `<span class="shop">${esc(G.shopName || 'Corner Counter')}</span><span>${dayName(G.day)} · Day ${G.day}</span><span class="ph">${PHN[ph]}</span><span>Cash <b>${money(G.cash)}</b></span><span>Rep ${G.rep}</span>`
-    + `<span title="metal in stock">Gold ${mt.gold.toFixed(1)}g · Silver ${mt.silver.toFixed(0)}g${mt.platinum ? ' · Pt ' + mt.platinum.toFixed(1) + 'g' : ''}</span><span>Stones ${G.stones.filter((s) => !s.melee).length}${G.stones.some((s) => s.melee) ? ' + melee' : ''}</span><span title="pieces on display / display slots">Case ${shownPieces().length}/${displaySlots(G)}${casePieces().length > displaySlots(G) ? ' +' + (casePieces().length - displaySlots(G)) : ''}</span><span>Orders ${openCommissions().length}</span>`;
+  const PH4 = [['morning', 'Buy', 'sunrise'], ['midday', 'Craft', 'hammer'], ['afternoon', 'Sell', 'shop'], ['evening', 'Ledger', 'moon']], at = PH4.findIndex(([k]) => k === ph);
+  const st = (v, l, t = '', c = '') => `<span class="st ${c}"${t ? ` title="${t}"` : ''}><b>${v}</b><i>${l}</i></span>`, bar = (c, g) => `<span class="mt" style="--c:${c}">${g}g</span>`;
+  const loose = G.stones.filter((x) => !x.melee).length, over = casePieces().length - displaySlots(G);
+  $('hud').innerHTML = `<span class="st"><span class="shop">${esc(G.shopName || 'Corner Counter')}</span><i>${dayName(G.day)}, day ${G.day}</i></span>`
+    + `<span class="phases">${PH4.map(([, l, ic], i) => `<span class="ph${i === at ? ' on' : i < at ? ' was' : ''}" title="${l}">${icon(ic, 18)}${i === at ? l : ''}</span>`).join('')}</span>`
+    + st(money(G.cash), 'cash', '', 'cash') + st(G.rep, 'reputation')
+    + st(bar('#e6b43c', mt.gold.toFixed(1)) + bar('#c9d0d4', mt.silver.toFixed(0)) + (mt.platinum ? bar('#9fb4c4', mt.platinum.toFixed(1)) : ''), 'gold, silver' + (mt.platinum ? ', platinum' : ''), 'metal in stock')
+    + st(loose, 'stones', 'loose stones in stock') + st(shownPieces().length + '/' + displaySlots(G) + (over > 0 ? ' +' + over : ''), 'on display', 'pieces on display / display slots');
   const show = has && !termOpen;
   $('bubble').style.opacity = show ? 1 : 0;
   if (has) {
     const left = (v.patience ?? (v.who === 'hood' || v.who === 'jayden' ? 1 : 2)) - C.haggles;
-    $('who').textContent = CHARS[v.who].name + (v.offer ? ' · ' + (v.type === 'dealer' ? 'dealer' : 'selling') + ' · patience ' + (left > 0 ? '●'.repeat(left) : 'gone') : v.type === 'commission' ? ' · commission' : v.type === 'pickup' ? ' · pickup' : ' · buying');
+    const role = v.offer ? (v.type === 'dealer' ? 'dealer' : 'selling') : v.type === 'commission' ? 'wants something made' : v.type === 'pickup' ? 'picking up' : 'buying';
+    $('who').innerHTML = `<b>${esc(CHARS[v.who].name)}</b><span>${role}</span>` + (v.offer ? `<span>patience ${left > 0 ? `<span class="pat8">${'<i></i>'.repeat(left)}</span>` : 'gone'}</span>` : '');
     $('line').textContent = C.line;
   }
   $('log').textContent = termOpen ? '' : C.log;
   const A = [];
   if (!termOpen && !lensMode) {
-    if (ph === 'midday') A.push(['Open the shop →', 'open', 'buy'], ['Design & craft at the bench', 'bench']);
+    if (ph === 'midday') A.push(['Open the shop', 'open', 'buy'], ['Design & craft at the bench', 'bench']);
     else if (v?.offer) A.push(['Buy for ' + money(C.offer), 'buy', 'buy'], ['Haggle to ' + money(round5(C.offer * 0.85)), 'haggle'], ['Ask for ID', 'askid', '', !!C.used.id || late()], ['Pass', 'pass', 'pass']);
     else if (v?.type === 'buyer') {
       const p = G.pieces.find((x) => x.id === C.pickId);
@@ -1879,9 +1896,10 @@ function sync() {
   }
   $('actions').innerHTML = A.map(([l, a, cls = '', dis]) => `<button type="button" data-act="${a}" class="${cls}" ${dis || busy ? 'disabled' : ''}>${l}</button>`).join('');
   $('actions').style.display = A.length ? 'flex' : 'none';
+  $('dock').classList.toggle('empty', !A.length && !$('log').textContent);
   Object.entries(tagEls).forEach(([k, el]) => {
     const done = APPRAISE.has(k) && has && C.used[k];
-    el.textContent = LABEL[k] + (done ? ' ✓' : '');
+    el.innerHTML = (done ? icon('check', 15) : '') + LABEL[k];
     el.className = 'tag' + (APPRAISE.has(k) ? '' : ' nav') + (done ? ' done' : '') + (usable(k) || done ? '' : ' off');
     el.style.display = termOpen || animating ? 'none' : '';
   });
@@ -1994,7 +2012,7 @@ function frame() {
   easeDaylight(day, C?.phase, Math.min(1, dt * 0.9));
   street.material.color.copy(day.street); customer.material.color.setRGB(0.98, 0.93, 0.88).lerp(day.street, 0.22);
   dusk.color.copy(day.sun); dusk.intensity = day.sunK; hemi.color.copy(day.sky); hemi.intensity = lookFor(shopTier(G)).hemi * (day.skyK / 0.6);
-  neon.intensity = 1.2 * day.neon; lampLight.intensity = 6.5 * day.lamp;
+  neon.intensity = 1.2 * day.neon; lampLight.intensity = 4.6 * day.lamp;
   pendant.intensity = (3.4 + Math.sin(t * 7) * 0.04) * day.lamp; motes.userData.update(t);
   glintMat.uniforms.uTime.value = t; glintMat.uniforms.uViewH.value = renderer.domElement.height;
   if (lensObj) { lensObj.getWorldPosition(tmp); tmp.y += 0.009; tmp.project(camera); lensU.uLensC.value.set((tmp.x + 1) / 2, (tmp.y + 1) / 2); }
