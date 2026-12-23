@@ -1088,8 +1088,8 @@ function renderCard() {
   const col = { Masterwork: '#1e5a3e', Fine: '#2f5fb8', Standard: '#7a5a20', Rough: '#a8221a' }[f.grade];
   const rows = plan.stages.map((st, i) => { const x = r.results[i]; return `<div class="row"><span>${st.label}${x.overheat ? ' <span style="color:#a8221a">(melted)</span>' : x.chipped ? ' <span style="color:#a8221a">(chipped)</span>' : ''}</span><span style="color:${x.p >= 2 ? '#1e5a3e' : '#a8221a'}">${PTS[x.p]} · ${x.p}</span></div>`; }).join('');
   const mname = (METALS[d.metal]?.name ?? d.metal).toLowerCase();
-  const math = `<div>Stones $${plan.stoneValue} + ${mname} ${plan.metalGrams} g $${plan.metalValue} + design $${plan.premium} = <u>$${plan.baseValue}</u></div>`
-    + `<div>$${plan.baseValue} × ${f.grade} ×${f.mult}` + (f.chipped ? ` × chipped ×${CHIP_MULT}` : '') + ` ≈ <b>$${f.value}</b></div>`;
+  const math = `<div>Stones $${plan.stoneValue.toLocaleString()} + ${mname} ${plan.metalGrams} g $${plan.metalValue.toLocaleString()} + design $${plan.premium.toLocaleString()} = <u>$${plan.baseValue.toLocaleString()}</u></div>`
+    + `<div>$${plan.baseValue.toLocaleString()} × ${f.grade} ×${f.mult}` + (f.chipped ? ` × chipped ×${CHIP_MULT}` : '') + ` ≈ <b>$${f.value.toLocaleString()}</b></div>`;
   card.innerHTML = `<h2>${d.name}</h2><div class="sub">Craftsmanship ${Math.round(f.q * 100)}% · ${r.results.reduce((a, x) => a + x.p, 0)} of ${3 * r.results.length} points</div>
     <div class="stamp pre" id="stamp" style="color:${col}">${f.grade}</div>${rows}
     <div class="math">${math}</div>

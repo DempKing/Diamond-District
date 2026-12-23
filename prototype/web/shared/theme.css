@@ -44,7 +44,7 @@ button { touch-action: manipulation; }
 .actions button:active, .actions a:active, .ledger-btns button:active, .ls-act button:active, .card button:active, .page .craft:active, .intro button:active, .ddm-list button:active, .ddo-acts a:active, .ddg-acts button:active, .ddt-btns button:active, .ddc-bar button:active, .ddc-btns button:active, .backbtn:active, .menu button:active { transform: translateY(1px) scale(.985); filter: brightness(.95); }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--brass-2); outline-offset: 2px; }
 .actions .buy, .actions .go, .actions .save, .ledger-btns .go, .ls-act button, .card .go, .page .craft, .intro button, .ddm-list .primary, .ddo-acts .go, .ddt-btns button, .ddc-bar .go, .ddc-btns .go, .menu .primary { border-image-source: var(--f-gold); color: #2a1a05; font-weight: 700; }
-.actions .pass, .card .back, .ddm-list .danger, .menu .danger { border-image-source: var(--f-red); color: #fbe9dc; }
+.actions .pass, .ddm-list .danger, .menu .danger { border-image-source: var(--f-red); color: #fbe9dc; }
 .backbtn, .actions .bench { border-image-source: var(--f-green); color: #f3e7c8; }
 button:disabled, .off:is(a) { cursor: default; opacity: .5; }
 
