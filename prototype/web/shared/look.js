@@ -163,8 +163,8 @@ export function dustMotes({ n = 90, box = [1.6, 1, 1.2], at = [0, 1.4, 0], size 
 const QUAD = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 /**
  * Draws the scene through a soft bloom, a warm grade and a vignette. Use fx.render(scene, camera) instead of
- * renderer.render, and fx.resize() on window resize. Watches the frame rate and steps quality down (then back
- * off for good) on slower tablets, so the look never costs smoothness.
+ * renderer.render, and fx.resize() on window resize. Watches the frame rate and steps quality down (never back up
+ * within a visit) on slower tablets, so the look never costs smoothness.
  */
 export function createFx(renderer, { bloom = 0.55, threshold = 0.92, vignette = 0.42, lift = 0x0b1f1a, warmth = 0.05 } = {}) {
   const dpr = Math.min(devicePixelRatio || 1, 2);

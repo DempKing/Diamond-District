@@ -99,10 +99,10 @@ function drawCanalStreet(g, w, h) {
   };
   const grad = (k, y0, y1, ...cs) => { const s = k.createLinearGradient(0, y0, 0, y1); cs.forEach((c, i) => s.addColorStop(i / (cs.length - 1), c)); return s; };
   soft(5, (k) => { // sky and the far end of the avenue
-    k.fillStyle = grad(k, 0, h * 0.85, '#7fa6bd', '#c3cdc4', '#f6d9a6', '#f7bf86'); k.fillRect(0, 0, w, h);
+    k.fillStyle = grad(k, 0, h * 0.85, '#4f86a8', '#8fb3b8', '#f0cf98', '#f2a868'); k.fillRect(0, 0, w, h);
     const sun = k.createRadialGradient(1060, 560, 10, 1060, 560, 520); sun.addColorStop(0, 'rgba(255,246,214,.95)'); sun.addColorStop(0.25, 'rgba(255,224,160,.5)'); sun.addColorStop(1, 'rgba(255,210,150,0)'); k.fillStyle = sun; k.fillRect(0, 0, w, h);
-    [['#a9b7b4', 700, 330, 110], ['#9dacab', 800, 230, 90], ['#b3bdb5', 905, 400, 90], ['#a3b0ac', 1120, 300, 100], ['#97a7a6', 1215, 210, 90], ['#8fa09f', 1300, 350, 120]].forEach(([c, x, y, bw]) => { k.fillStyle = grad(k, y, 900, c, '#e6cfa6'); k.fillRect(x, y, bw, h - y); });
-    k.fillStyle = '#93a4a2'; k.fillRect(838, 170, 14, 80); k.fillRect(1252, 150, 16, 70); // water tanks and spires
+    [['#7f9aa2', 700, 330, 110], ['#6f8c96', 800, 230, 90], ['#8fa7a8', 905, 400, 90], ['#86a0a4', 1120, 300, 100], ['#6c8892', 1215, 210, 90], ['#64808a', 1300, 350, 120]].forEach(([c, x, y, bw]) => { k.fillStyle = grad(k, y, 900, c, '#e8bd8a'); k.fillRect(x, y, bw, h - y); });
+    k.fillStyle = '#6c8892'; k.fillRect(838, 170, 14, 80); k.fillRect(1252, 150, 16, 70); // water tanks and spires
     k.beginPath(); k.moveTo(1240, 160); k.lineTo(1260, 90); k.lineTo(1280, 160); k.fill();
   });
   const block = (k, x, y, bw, cols, rows, brick, cornice, seed) => { // a brick tenement front with sash windows and a cornice
