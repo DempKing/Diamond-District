@@ -748,7 +748,7 @@ const pendant = new THREE.PointLight(0xffc27a, 3.2, 5, 1.5); pendant.position.se
 const bulb = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd890).multiplyScalar(3.2) })), 0, 2.38, 0.15);
 const shade = put(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide })), 0, 2.46, 0.15);
 put(cyl(0.006, 0.006, 0.6, M.black, 8), 0, 2.8, 0.15);
-const lampLight = new THREE.SpotLight(0xffc98a, 6, 2.5, 0.9, 0.6, 1.4); lampLight.position.set(1.5, 1.22, -0.43); lampLight.target.position.set(0.55, 0.9, 0.12); lampLight.castShadow = true; lamp.updateMatrixWorld(true); named(lampModel, 'bulb').getWorldPosition(lampLight.position); lampLight.position.y -= 0.02; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
+const lampLight = new THREE.SpotLight(0xdaab75, 6, 2.5, 0.9, 0.6, 1.4); lampLight.position.set(1.5, 1.22, -0.43); lampLight.target.position.set(0.55, 0.9, 0.12); lampLight.castShadow = true; lamp.updateMatrixWorld(true); named(lampModel, 'bulb').getWorldPosition(lampLight.position); lampLight.position.y -= 0.02; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
 const neon = new THREE.PointLight(0xff5a92, 1.2, 3, 2); neon.position.set(0.7, 1.9, -1.6); scene.add(neon);
 const fill = new THREE.PointLight(0x7fa8c0, 0.7, 5, 2); fill.position.set(-1.4, 2.2, 0.8); scene.add(fill);
 const motes = dustMotes({ at: [0, 1.5, -0.1] }); scene.add(motes);
@@ -2012,7 +2012,7 @@ function frame() {
   easeDaylight(day, C?.phase, Math.min(1, dt * 0.9));
   street.material.color.copy(day.street); customer.material.color.setRGB(0.98, 0.93, 0.88).lerp(day.street, 0.22);
   dusk.color.copy(day.sun); dusk.intensity = day.sunK; hemi.color.copy(day.sky); hemi.intensity = lookFor(shopTier(G)).hemi * (day.skyK / 0.6);
-  neon.intensity = 1.2 * day.neon; lampLight.intensity = 4.6 * day.lamp;
+  neon.intensity = 1.2 * day.neon; lampLight.intensity = 6.5 * day.lamp;
   pendant.intensity = (3.4 + Math.sin(t * 7) * 0.04) * day.lamp; motes.userData.update(t);
   glintMat.uniforms.uTime.value = t; glintMat.uniforms.uViewH.value = renderer.domElement.height;
   if (lensObj) { lensObj.getWorldPosition(tmp); tmp.y += 0.009; tmp.project(camera); lensU.uLensC.value.set((tmp.x + 1) / 2, (tmp.y + 1) / 2); }
