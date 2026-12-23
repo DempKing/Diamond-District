@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { canvasTex, woodTex, beadboardTex, roomMapped, leatherMat, shopEnvironment, easeDaylight, dustMotes, createFx, fontsReady } from './shared/look.js';
 import { installMenu } from './shared/menu.js';
 import { tutorial } from './shared/tutorial.js';
 import { installShopCat } from './cat-scene.js';
@@ -25,22 +25,21 @@ const cur = () => (C && (C.phase === 'morning' || C.phase === 'afternoon') ? C.q
 
 // ---------- renderer ----------
 const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const fx = createFx(renderer); // bloom, grade and vignette; also owns the canvas size (shared/look.js)
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x120c09);
-scene.fog = new THREE.Fog(0x1a110c, 6, 14);
+scene.background = new THREE.Color(0x0b1210);
+scene.fog = new THREE.Fog(0x101a17, 6, 14);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
+scene.environment = shopEnvironment(pmrem);
+scene.environmentIntensity = 0.5;
 
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.05, 40);
 const CAM_BASE = new THREE.Vector3(0, 1.5, 1.62);
@@ -49,48 +48,21 @@ camera.position.copy(CAM_BASE);
 camera.lookAt(LOOK);
 
 // ---------- canvas texture helpers ----------
-function canvasTex(w, h, draw, opts = {}) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  draw(g, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  if (opts.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...opts.repeat); }
-  t.userData = { canvas: c, g, draw };
-  return t;
-}
 function redraw(t, draw) { const { canvas, g } = t.userData; g.clearRect(0, 0, canvas.width, canvas.height); draw(g, canvas.width, canvas.height); t.needsUpdate = true; }
 function rand(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
-function woodTex(base, dark, seed, planks = 6, w = 512, h = 512) {
-  return canvasTex(w, h, (g) => {
-    const r = rand(seed);
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    const ph = h / planks;
-    for (let p = 0; p < planks; p++) {
-      const y0 = p * ph;
-      g.fillStyle = `rgba(0,0,0,${0.05 + r() * 0.12})`; g.fillRect(0, y0, w, ph);
-      for (let k = 0; k < 14; k++) {
-        g.strokeStyle = `rgba(${dark},${0.08 + r() * 0.18})`; g.lineWidth = 1 + r() * 2.5;
-        g.beginPath(); const yy = y0 + r() * ph; g.moveTo(0, yy);
-        for (let x = 0; x <= w; x += 32) g.lineTo(x, yy + Math.sin(x * 0.02 + r() * 6) * 3 * r());
-        g.stroke();
-      }
-      g.fillStyle = 'rgba(10,5,2,.65)'; g.fillRect(0, y0, w, 3);
-    }
-  });
-}
+// the desk pad: oxblood leather with a gold-tooled border and a centimetre grid for measuring
 const matTex = canvasTex(1024, 560, (g, w, h) => {
-  g.fillStyle = '#245a40'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(190,235,205,.20)'; g.lineWidth = 2;
-  for (let x = 0; x < w; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-  for (let y = 0; y < h; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-  g.strokeStyle = 'rgba(190,235,205,.5)'; g.lineWidth = 3; g.strokeRect(30, 30, w - 60, h - 60);
-  g.fillStyle = 'rgba(190,235,205,.55)';
-  for (let x = 30; x < w - 30; x += 10) g.fillRect(x, h - 30, 2, x % 50 === 0 ? 18 : 9);
-  g.font = 'bold 22px Nunito, sans-serif'; g.fillText('BENCH MAT · CM', 44, 62);
+  const c = g.createRadialGradient(w / 2, h * 0.45, 60, w / 2, h / 2, w * 0.62); c.addColorStop(0, '#7a2733'); c.addColorStop(1, '#4c141d');
+  g.fillStyle = c; g.fillRect(0, 0, w, h);
+  const r = rand(19); for (let k = 0; k < 9000; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,190,170'},${r() * 0.05})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+  g.strokeStyle = 'rgba(240,208,138,.10)'; g.lineWidth = 1.5;
+  for (let x = 72; x < w - 60; x += 40) { g.beginPath(); g.moveTo(x, 60); g.lineTo(x, h - 60); g.stroke(); }
+  for (let y = 60; y < h - 50; y += 40) { g.beginPath(); g.moveTo(60, y); g.lineTo(w - 60, y); g.stroke(); }
+  const cut = (i, k) => { g.beginPath(); g.moveTo(i + k, i); g.lineTo(w - i - k, i); g.lineTo(w - i, i + k); g.lineTo(w - i, h - i - k); g.lineTo(w - i - k, h - i); g.lineTo(i + k, h - i); g.lineTo(i, h - i - k); g.lineTo(i, i + k); g.closePath(); g.stroke(); };
+  g.strokeStyle = '#d8ae58'; g.lineWidth = 5; cut(28, 34); g.lineWidth = 1.5; cut(40, 32);
+  g.setLineDash([9, 7]); g.strokeStyle = 'rgba(240,215,170,.45)'; g.lineWidth = 2; g.strokeRect(11, 11, w - 22, h - 22); g.setLineDash([]); // stitching
+  g.fillStyle = 'rgba(240,208,138,.7)'; for (let x = 72; x < w - 60; x += 8) g.fillRect(x, h - 46, 1.5, (x - 72) % 40 === 0 ? -16 : -8);
 });
 
 // ---------- customer portrait (2D comic cut-out) ----------
@@ -119,68 +91,85 @@ async function paintCustomer(id, expr) {
 function react(expr) { const v = cur(); if (v) paintCustomer(v.who, expr); }
 
 // ---------- street backdrop ----------
+// Canal Street from the counter: a deep, hazy avenue with lit shops on both sides. The painter works in daylight colours;
+// frame() tints it for the time of day. Everything far away is painted small and enlarged so it reads as out of focus.
 function drawCanalStreet(g, w, h) {
-  const sky = g.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#f2a65a'); sky.addColorStop(0.45, '#d9796a'); sky.addColorStop(1, '#6e5384');
-  g.fillStyle = sky; g.fillRect(0, 0, w, h);
-  g.fillStyle = 'rgba(255,226,160,.85)'; g.beginPath(); g.arc(1080, 250, 70, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(126,106,154,.75)';
-  [[700, 380, 160, 650], [880, 300, 110, 730], [1010, 420, 150, 610], [1180, 340, 120, 690], [1320, 460, 140, 570]].forEach(([x, y, bw, bh]) => g.fillRect(x, y, bw, bh));
-  const ink = (f) => { g.lineWidth = 8; g.strokeStyle = '#160f0c'; f(); };
-  // left brownstone
-  g.fillStyle = '#8a4e3a'; g.fillRect(0, 120, 680, 904); ink(() => g.strokeRect(0, 120, 680, 904));
-  g.fillStyle = '#6e3a2a'; g.fillRect(0, 120, 680, 40);
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
-    const lit = (r * 4 + k) % 3 !== 1;
-    g.fillStyle = lit ? '#ffd58a' : '#3a2c3e'; const x = 50 + k * 160, y = 200 + r * 150;
-    g.fillRect(x, y, 90, 110); ink(() => g.strokeRect(x, y, 90, 110));
-    g.fillStyle = '#160f0c'; g.fillRect(x + 43, y, 4, 110); g.fillRect(x, y + 53, 90, 4);
-  }
-  for (let k = 0; k < 7; k++) { g.fillStyle = k % 2 ? '#f4ecd8' : '#2f6b4f'; g.fillRect(k * 100, 650, 100, 90); }
-  ink(() => g.strokeRect(0, 650, 680, 90));
-  g.fillStyle = '#f4ecd8'; g.fillRect(150, 672, 380, 48); ink(() => g.strokeRect(150, 672, 380, 48));
-  g.fillStyle = '#160f0c'; g.font = '900 38px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('GOLD · SILVER', 340, 710);
-  g.fillStyle = '#2a1e20'; g.fillRect(0, 740, 680, 284);
-  g.fillStyle = 'rgba(255,213,138,.9)'; g.fillRect(80, 780, 200, 180); g.fillRect(400, 780, 200, 180);
-  // right building
-  g.fillStyle = '#5e4a6a'; g.fillRect(1460, 200, 588, 824); ink(() => g.strokeRect(1460, 200, 588, 824));
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
-    const x = 1520 + k * 170, y = 420 + r * 160; g.fillStyle = (r + k) % 2 ? '#ffd58a' : '#2e2438';
-    g.fillRect(x, y, 100, 110); ink(() => g.strokeRect(x, y, 100, 110));
-  }
-  g.save(); g.shadowColor = '#ff3d7f'; g.shadowBlur = 40; g.fillStyle = '#ffe0ea'; g.font = '900 64px Nunito, sans-serif'; g.fillText('WATCH REPAIR', 1754, 340); g.restore();
-  g.strokeStyle = '#ff6fa0'; g.lineWidth = 6; g.strokeRect(1530, 278, 448, 86);
-  // lamp post + fire escape
-  g.fillStyle = '#160f0c'; g.fillRect(1400, 200, 14, 824);
-  g.fillStyle = '#ffe2a0'; g.beginPath(); g.ellipse(1407, 200, 46, 22, 0, 0, Math.PI * 2); g.fill(); ink(() => g.stroke());
-  g.strokeStyle = '#160f0c'; g.lineWidth = 6;
-  for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(560, 330 + r * 150); g.lineTo(680, 330 + r * 150); g.stroke(); }
-  // sidewalk
-  g.fillStyle = '#4a3a4a'; g.fillRect(0, 960, w, 64);
+  const r = rand(2024), soft = (scale, paint) => { // paint at a fraction of the size, then enlarge: a blur Safari can do
+    const c = document.createElement('canvas'); c.width = w / scale; c.height = h / scale; const k = c.getContext('2d'); k.scale(1 / scale, 1 / scale); paint(k); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w, h);
+  };
+  const grad = (k, y0, y1, ...cs) => { const s = k.createLinearGradient(0, y0, 0, y1); cs.forEach((c, i) => s.addColorStop(i / (cs.length - 1), c)); return s; };
+  soft(5, (k) => { // sky and the far end of the avenue
+    k.fillStyle = grad(k, 0, h * 0.85, '#7fa6bd', '#c3cdc4', '#f6d9a6', '#f7bf86'); k.fillRect(0, 0, w, h);
+    const sun = k.createRadialGradient(1060, 560, 10, 1060, 560, 520); sun.addColorStop(0, 'rgba(255,246,214,.95)'); sun.addColorStop(0.25, 'rgba(255,224,160,.5)'); sun.addColorStop(1, 'rgba(255,210,150,0)'); k.fillStyle = sun; k.fillRect(0, 0, w, h);
+    [['#a9b7b4', 700, 330, 110], ['#9dacab', 800, 230, 90], ['#b3bdb5', 905, 400, 90], ['#a3b0ac', 1120, 300, 100], ['#97a7a6', 1215, 210, 90], ['#8fa09f', 1300, 350, 120]].forEach(([c, x, y, bw]) => { k.fillStyle = grad(k, y, 900, c, '#e6cfa6'); k.fillRect(x, y, bw, h - y); });
+    k.fillStyle = '#93a4a2'; k.fillRect(838, 170, 14, 80); k.fillRect(1252, 150, 16, 70); // water tanks and spires
+    k.beginPath(); k.moveTo(1240, 160); k.lineTo(1260, 90); k.lineTo(1280, 160); k.fill();
+  });
+  const block = (k, x, y, bw, cols, rows, brick, cornice, seed) => { // a brick tenement front with sash windows and a cornice
+    const q = rand(seed), cw = bw / cols, ch = (700 - y - 50) / rows;
+    k.fillStyle = grad(k, y, 720, brick[0], brick[1]); k.fillRect(x, y, bw, h - y);
+    k.fillStyle = 'rgba(40,18,10,.10)'; for (let yy = y + 60; yy < 700; yy += 13) for (let xx = x + ((yy / 13) % 2) * 13; xx < x + bw; xx += 26) if (q() < 0.5) k.fillRect(xx, yy, 24, 11);
+    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+      const ww = cw * 0.52, wh = ch * 0.66, wx = x + j * cw + (cw - ww) / 2, wy = y + 62 + i * ch;
+      k.fillStyle = '#d9c7a4'; k.fillRect(wx - 8, wy - 14, ww + 16, 12); k.fillRect(wx - 8, wy + wh, ww + 16, 10);
+      k.fillStyle = 'rgba(20,10,8,.55)'; k.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      k.fillStyle = q() < 0.4 ? grad(k, wy, wy + wh, '#ffe3a4', '#f3b768') : grad(k, wy, wy + wh, '#8fb0b8', '#3f5a62'); k.fillRect(wx, wy, ww, wh);
+      k.fillStyle = 'rgba(255,255,255,.22)'; k.beginPath(); k.moveTo(wx, wy + wh * 0.5); k.lineTo(wx + ww * 0.6, wy); k.lineTo(wx + ww * 0.85, wy); k.lineTo(wx, wy + wh * 0.8); k.fill();
+      k.fillStyle = '#efe3c8'; k.fillRect(wx, wy + wh / 2 - 3, ww, 6); k.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+    }
+    k.fillStyle = cornice; k.fillRect(x - 10, y, bw + 20, 34); k.fillStyle = 'rgba(0,0,0,.3)'; k.fillRect(x - 10, y + 34, bw + 20, 9);
+    k.fillStyle = 'rgba(255,255,255,.18)'; k.fillRect(x - 10, y, bw + 20, 6); for (let j = 0; j < bw / 26; j++) { k.fillStyle = 'rgba(0,0,0,.28)'; k.fillRect(x + j * 26, y + 18, 9, 16); }
+  };
+  const shopfront = (k, x, bw, awn, name, signC, textC) => {
+    k.fillStyle = '#1c2a26'; k.fillRect(x, 700, bw, 330);
+    k.fillStyle = signC; k.fillRect(x + 12, 704, bw - 24, 62); k.strokeStyle = '#d8ae58'; k.lineWidth = 3; k.strokeRect(x + 18, 710, bw - 36, 50);
+    k.fillStyle = textC; k.font = '40px Limelight, Georgia, serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(name, x + bw / 2, 737); k.textBaseline = 'alphabetic';
+    const n = 2, pw = (bw - 60) / n; for (let i = 0; i < n; i++) { const wx = x + 20 + i * (pw + 20); k.fillStyle = grad(k, 800, 980, '#fff0c4', '#f2b662'); k.fillRect(wx, 800, pw, 170);
+      for (let j = 0; j < 5; j++) { k.fillStyle = ['#6d1f2b', '#2b5f50', '#caa04c', '#3a4a6b'][Math.floor(r() * 4)]; const bx = wx + 14 + j * (pw - 28) / 5; k.beginPath(); k.ellipse(bx + 16, 962, 15, 12 + r() * 26, 0, 0, Math.PI * 2); k.fill(); } }
+    for (let j = 0; j < bw / 38; j++) { k.fillStyle = j % 2 ? awn : '#f2e6cc'; k.beginPath(); k.moveTo(x + j * 38, 768); k.lineTo(x + (j + 1) * 38, 768); k.lineTo(x + (j + 1) * 38 + 5, 838); k.arc(x + j * 38 + 21, 838, 19, 0, Math.PI); k.fill(); }
+    k.fillStyle = grad(k, 768, 850, 'rgba(0,0,0,0)', 'rgba(0,0,0,.28)'); k.fillRect(x, 768, bw + 8, 84);
+  };
+  soft(2.2, (k) => {
+    block(k, 470, 250, 270, 3, 4, ['#a8705a', '#7c4a3a'], '#5a6a5c', 5); block(k, 1330, 190, 250, 3, 5, ['#c0a07a', '#94714f'], '#6a5040', 6);
+    shopfront(k, 480, 250, '#a8443a', 'PEARLS', '#1f3f35', '#f0d08a'); shopfront(k, 1340, 240, '#2f6b55', 'WATCHES', '#5a1c26', '#f0d08a');
+    k.fillStyle = grad(k, 930, 1024, '#8d8478', '#5e584f'); k.fillRect(0, 985, w, 60);
+    // people passing: soft coats and hats
+    [[840, '#3a4a52'], [905, '#6d3a30'], [1150, '#2f4238'], [1235, '#7a6a4c']].forEach(([x, c]) => { k.fillStyle = c; k.beginPath(); k.ellipse(x, 960, 24, 62, 0, 0, Math.PI * 2); k.fill(); k.beginPath(); k.arc(x, 885, 15, 0, Math.PI * 2); k.fill(); k.fillRect(x - 21, 870, 42, 6); });
+  });
+  soft(1.4, (k) => {
+    block(k, -60, 90, 520, 4, 4, ['#8c4f3c', '#633327'], '#33493f', 8); block(k, 1590, 60, 520, 4, 4, ['#7a6052', '#54403a'], '#7d5b3a', 9);
+    shopfront(k, 0, 450, '#8a2a34', 'GOLD & SILVER', '#143229', '#f0d08a'); shopfront(k, 1600, 460, '#1f5a49', 'WATCH REPAIR', '#2a1712', '#f0d08a');
+    k.strokeStyle = '#1b2220'; k.lineWidth = 7; for (let i = 0; i < 3; i++) { const y = 300 + i * 145; k.beginPath(); k.moveTo(300, y); k.lineTo(470, y); k.stroke(); k.lineWidth = 3; for (let j = 0; j < 9; j++) { k.beginPath(); k.moveTo(305 + j * 20, y); k.lineTo(305 + j * 20, y - 44); k.stroke(); } k.beginPath(); k.moveTo(300, y - 44); k.lineTo(470, y - 44); k.stroke(); k.lineWidth = 6; k.beginPath(); k.moveTo(320, y); k.lineTo(450, y + 145); k.stroke(); }
+    // lamp post with a warm globe
+    k.fillStyle = '#17211e'; k.fillRect(1418, 330, 12, 700); k.fillRect(1408, 960, 32, 70); k.beginPath(); k.arc(1424, 330, 15, 0, Math.PI * 2); k.fill();
+    const gl = k.createRadialGradient(1424, 292, 4, 1424, 292, 95); gl.addColorStop(0, 'rgba(255,248,220,1)'); gl.addColorStop(0.28, 'rgba(255,232,170,.95)'); gl.addColorStop(0.34, 'rgba(255,220,150,.35)'); gl.addColorStop(1, 'rgba(255,220,150,0)'); k.fillStyle = gl; k.fillRect(1320, 190, 210, 210);
+  });
+  const haze = g.createLinearGradient(0, h * 0.35, 0, h); haze.addColorStop(0, 'rgba(255,226,176,0)'); haze.addColorStop(0.7, 'rgba(255,220,168,.16)'); haze.addColorStop(1, 'rgba(120,90,60,.25)'); g.fillStyle = haze; g.fillRect(0, 0, w, h);
 }
 // the view out of the window depends on where the shop is (painters in the shop-look section below)
 const streetTex = canvasTex(2048, 1024, (g, w, h) => [drawCanalStreet, drawMottStreet, drawDiamondRow, drawFifthAvenue][shopTier(G)](g, w, h));
 
 // ---------- materials ----------
 const M = {
-  planks: new THREE.MeshStandardMaterial({ map: woodTex('#3a2a20', '20,10,4', 7, 10), roughness: 0.85 }),
-  trim: new THREE.MeshStandardMaterial({ map: woodTex('#7a4a2c', '40,20,8', 3, 4), roughness: 0.7 }),
-  bench: new THREE.MeshStandardMaterial({ map: woodTex('#8a5634', '50,24,8', 11, 5, 1024, 512), roughness: 0.55 }),
-  shelf: new THREE.MeshStandardMaterial({ map: woodTex('#6e4328', '40,20,8', 5, 3), roughness: 0.7 }),
-  mat: new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.9 }),
+  // planks, trim, bench and shelf are textured by their place in the room (roomMapped), so boards keep one size everywhere
+  planks: roomMapped(new THREE.MeshStandardMaterial({ map: beadboardTex('#2c6152', 7, 8), roughness: 0.62 }), [0.96, 0.96]),
+  trim: roomMapped(new THREE.MeshStandardMaterial({ map: woodTex('#5e3820', '30,12,4', 3, 1), roughness: 0.42 }), [1.3, 0.42]),
+  bench: roomMapped(new THREE.MeshPhysicalMaterial({ map: woodTex('#70452a', '36,16,5', 11, 3, 1024, 512, { figure: 0.62, seam: 0.45 }), roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.28 }), [2.1, 1.05]),
+  shelf: roomMapped(new THREE.MeshStandardMaterial({ map: woodTex('#573420', '30,12,4', 5, 1), roughness: 0.46 }), [1.1, 0.4]),
+  mat: new THREE.MeshPhysicalMaterial({ map: matTex, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xe8b83e, metalness: 1, roughness: 0.22, envMapIntensity: 2.2 }),
   brass: new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 1, roughness: 0.35, envMapIntensity: 1.6 }),
   steel: new THREE.MeshStandardMaterial({ color: 0xc8cdd2, metalness: 0.9, roughness: 0.3, envMapIntensity: 1.6 }),
   black: new THREE.MeshStandardMaterial({ color: 0x1c1816, roughness: 0.5 }),
   beige: new THREE.MeshStandardMaterial({ color: 0xd8cdb4, roughness: 0.6 }),
-  velvetR: new THREE.MeshStandardMaterial({ color: 0x7a2e3e, roughness: 1 }),
+  velvetR: new THREE.MeshStandardMaterial({ color: 0x6d1f2b, roughness: 1 }),
   velvetB: new THREE.MeshStandardMaterial({ color: 0x2f4a6b, roughness: 1 }),
   green: new THREE.MeshStandardMaterial({ color: 0x2f6b4f, roughness: 0.45, metalness: 0.1 }),
-  cork: new THREE.MeshStandardMaterial({ color: 0xa8784e, roughness: 1 }),
+  cork: new THREE.MeshStandardMaterial({ color: 0x9a6c45, roughness: 1 }),
   paper: new THREE.MeshStandardMaterial({ color: 0xfbf5e6, roughness: 0.9 }),
   terracotta: new THREE.MeshStandardMaterial({ color: 0xb8643a, roughness: 0.9 }),
   leaf: new THREE.MeshStandardMaterial({ color: 0x4f8a5c, roughness: 0.8, flatShading: true }),
-  wall: new THREE.MeshStandardMaterial({ color: 0x2a1f19, roughness: 1 })
+  wall: new THREE.MeshStandardMaterial({ color: 0x18241f, roughness: 1 })
 };
 const box = (w, h, d, mat, r = 0.01) => { const m = new THREE.Mesh(r ? new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const cyl = (rt, rb, h, mat, seg = 32) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.castShadow = m.receiveShadow = true; return m; };
@@ -432,7 +421,7 @@ const crtScreen = screenOn(crtModel, 'screen', crtTex);
 const lamp = new THREE.Group(); put(lamp, 0.96, 0.9, -0.48); lamp.rotation.y = -0.3;
 const lampModel = prop('lamp', 0, 0, 0, lamp);
 lampModel.traverse((o) => { if (o.isMesh && /^(bulb|socket|bead|pull|arm)/.test(o.name)) o.castShadow = false; });
-named(lampModel, 'bulb').material = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
+named(lampModel, 'bulb').material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd890).multiplyScalar(3) });
 
 // corkboard on left side wall + rent note
 const cork = put(box(0.04, 0.6, 0.9, M.cork, 0.01), -1.88, 1.65, -0.45);
@@ -443,7 +432,7 @@ rent.rotation.y = Math.PI / 2; rent.rotation.z = 0.06;
 const leaseG = new THREE.Group(); put(leaseG, -1.852, 1.5, -0.74); leaseG.rotation.y = Math.PI / 2; leaseG.rotation.z = -0.04;
 const leaseTex = canvasTex(240, 280, (g, w, h) => {
   g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a1a'; g.fillRect(0, 0, w, 62);
-  g.fillStyle = '#fff'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('FOR LEASE', w / 2, 44);
+  g.fillStyle = '#fff'; g.font = '800 34px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('FOR LEASE', w / 2, 44);
   g.fillStyle = '#22181a'; g.font = '30px "Patrick Hand", cursive'; g.fillText('Bigger shops,', w / 2, 108); g.fillText('better streets', w / 2, 142);
   g.strokeStyle = '#22181a'; g.lineWidth = 3; g.strokeRect(70, 168, 100, 60); g.beginPath(); g.moveTo(60, 172); g.lineTo(120, 130); g.lineTo(180, 172); g.stroke(); // a little shop
   for (let k = 0; k < 6; k++) { g.save(); g.translate(22 + k * 40, 268); g.rotate(-Math.PI / 2); g.font = '15px "Patrick Hand", cursive'; g.textAlign = 'left'; g.fillText('call →', 0, 0); g.restore(); g.fillRect(40 + k * 40, 236, 1, 44); }
@@ -481,7 +470,7 @@ tool('loupe', loupeG, 0.1);
 // hot sheet clipboard on the back wall (group origin = board centre; model origin = its bottom edge)
 const hotG = new THREE.Group(); hotG.position.set(-1.28, 1.62, WALL_Z + 0.09); hotG.rotation.z = 0.04;
 const hotModel = prop('clipboard', 0, -0.16, 0, hotG);
-const hotTex = canvasTex(512, 640, (g, w, h) => { g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a1a'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('HOT SHEET', w / 2, 52); g.font = '22px Nunito, sans-serif'; g.fillText('reported stolen', w / 2, 84); g.fillStyle = '#22181a'; for (let k = 0; k < 7; k++) g.fillRect(28, 120 + k * 26, 120 + ((k * 37) % 70), 6); });
+const hotTex = canvasTex(512, 640, (g, w, h) => { g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h); g.fillStyle = '#8e2a1a'; g.font = '800 34px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('HOT SHEET', w / 2, 52); g.font = '500 22px Jost, sans-serif'; g.fillText('reported stolen', w / 2, 84); g.fillStyle = '#22181a'; for (let k = 0; k < 7; k++) g.fillRect(28, 120 + k * 26, 120 + ((k * 37) % 70), 6); });
 screenOn(hotModel, 'paper', hotTex, true);
 tool('hot', hotG, 0.24);
 
@@ -625,7 +614,7 @@ function parcelTex(text) {
 }
 function cardTex(lines) {
   return canvasTex(320, 220, (g, w, h) => {
-    g.fillStyle = '#f7e9c8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a2e1e'; g.font = '900 22px Nunito, sans-serif'; g.fillText('COMMISSION', 18, 34);
+    g.fillStyle = '#f7e9c8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a2e1e'; g.font = '800 22px Jost, sans-serif'; g.fillText('COMMISSION', 18, 34);
     g.fillStyle = '#22181a'; lines.forEach((t, i) => { fitFont(g, t, w - 36, 30); g.fillText(t, 18, 74 + i * 36); });
   });
 }
@@ -725,7 +714,7 @@ put(box(0.26, 0.004, 0.33, leather(0x24402f), 0.002), 0, 0.002, 0, bookG);
 put(box(0.248, 0.014, 0.318, M.paper, 0.002), 0.004, 0.011, 0, bookG);
 const coverTex = canvasTex(260, 330, (g, w, h) => {
   g.fillStyle = '#2b4a36'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9b25a'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28);
-  g.fillStyle = '#e8c46a'; g.font = '900 30px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('DESIGNS', w / 2, 104);
+  g.fillStyle = '#e8c46a'; g.font = '800 30px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('DESIGNS', w / 2, 104);
   g.strokeStyle = '#e8c46a'; g.lineWidth = 3; g.beginPath(); g.ellipse(w / 2, 200, 52, 22, 0, 0, Math.PI * 2); g.stroke(); // a ring sketch
   g.beginPath(); g.moveTo(w / 2 - 18, 178); g.lineTo(w / 2, 150); g.lineTo(w / 2 + 18, 178); g.closePath(); g.stroke();
   g.font = '22px ' + PH; g.fillText('sketch book', w / 2, 290);
@@ -737,7 +726,7 @@ const doorG = new THREE.Group(); put(doorG, 1.885, 0, -0.62); doorG.rotation.y =
 put(box(0.62, 2.12, 0.05, M.trim, 0.01), 0, 1.06, 0, doorG);
 const doorPanel = put(box(0.54, 2.02, 0.04, new THREE.MeshStandardMaterial({ map: woodTex('#5a3420', '30,14,4', 21, 1), roughness: 0.65 }), 0.008), 0, 1.03, 0.018, doorG);
 put(cyl(0.022, 0.022, 0.03, M.brass, 20), -0.21, 1.02, 0.055, doorG).rotation.x = Math.PI / 2;
-const signTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#160f0c'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#7a2e1e'; g.font = '900 40px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('WORKSHOP', w / 2, 62); g.fillStyle = '#22181a'; g.font = '30px ' + PH; g.fillText('the bench →', w / 2, 102); });
+const signTex = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#160f0c'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#7a2e1e'; g.font = '800 40px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('WORKSHOP', w / 2, 62); g.fillStyle = '#22181a'; g.font = '30px ' + PH; g.fillText('the bench →', w / 2, 102); });
 put(new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.9 })), 0, 1.62, 0.045, doorG);
 
 tool('crt', crt, 0.56); tool('case', caseG, -0.005); tool('book', bookG, 0.07); tool('door', doorG, 1.9); tool('lease', leaseG, 0.14);
@@ -750,16 +739,18 @@ const CAT_PATH = [[WIN.x1 + 0.65, -0.1], [WIN.x1 + 0.12, -0.12]]; // in from beh
 let shopCat = null; // made once the scene and camera exist (see the start-up at the bottom)
 
 // ---------- lights ----------
-const hemi = new THREE.HemisphereLight(0xffd9b0, 0x2a1a10, 0.45); scene.add(hemi);
-const dusk = new THREE.DirectionalLight(0xffa070, 2.2); dusk.position.set(-1.2, 3.2, -4.5); dusk.target.position.set(0.2, 0.9, 0.3); scene.add(dusk, dusk.target);
-dusk.castShadow = true; dusk.shadow.mapSize.set(2048, 2048); Object.assign(dusk.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: 0.5, far: 12 }); dusk.shadow.bias = -0.0005; dusk.shadow.normalBias = 0.02;
-const pendant = new THREE.PointLight(0xffc27a, 3.2, 4.5, 1.6); pendant.position.set(0, 2.35, 0.15); pendant.castShadow = true; pendant.shadow.mapSize.set(1024, 1024); pendant.shadow.bias = -0.002; scene.add(pendant);
-const bulb = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffe6b0 })), 0, 2.38, 0.15);
+// Their colour and strength follow the time of day (DAYLIGHT in shared/look.js, eased in frame()); `lookHemi` is the shop's own base.
+const hemi = new THREE.HemisphereLight(0xcfe0e6, 0x2a1c12, 0.45); scene.add(hemi);
+const dusk = new THREE.DirectionalLight(0xffdcae, 2.4); dusk.position.set(-1.5, 3.1, -4.5); dusk.target.position.set(0.25, 0.9, 0.35); scene.add(dusk, dusk.target); // the sun through the window
+dusk.castShadow = true; dusk.shadow.mapSize.set(2048, 2048); Object.assign(dusk.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: 0.5, far: 12 }); dusk.shadow.bias = -0.0005; dusk.shadow.normalBias = 0.02; dusk.shadow.radius = 3;
+const pendant = new THREE.PointLight(0xffc27a, 3.2, 5, 1.5); pendant.position.set(0, 2.35, 0.15); pendant.castShadow = true; pendant.shadow.mapSize.set(1024, 1024); pendant.shadow.bias = -0.002; pendant.shadow.radius = 5; scene.add(pendant);
+const bulb = put(new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd890).multiplyScalar(3.2) })), 0, 2.38, 0.15);
 const shade = put(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide })), 0, 2.46, 0.15);
 put(cyl(0.006, 0.006, 0.6, M.black, 8), 0, 2.8, 0.15);
 const lampLight = new THREE.SpotLight(0xffc98a, 6, 2.5, 0.9, 0.6, 1.4); lampLight.position.set(1.5, 1.22, -0.43); lampLight.target.position.set(0.55, 0.9, 0.12); lampLight.castShadow = true; lamp.updateMatrixWorld(true); named(lampModel, 'bulb').getWorldPosition(lampLight.position); lampLight.position.y -= 0.02; lampLight.shadow.mapSize.set(1024, 1024); scene.add(lampLight, lampLight.target);
-const neon = new THREE.PointLight(0xff6fa0, 1.2, 3, 2); neon.position.set(0.7, 1.9, -1.6); scene.add(neon);
-const fill = new THREE.PointLight(0x6e86c8, 0.6, 5, 2); fill.position.set(-1.4, 2.2, 0.8); scene.add(fill);
+const neon = new THREE.PointLight(0xff5a92, 1.2, 3, 2); neon.position.set(0.7, 1.9, -1.6); scene.add(neon);
+const fill = new THREE.PointLight(0x7fa8c0, 0.7, 5, 2); fill.position.set(-1.4, 2.2, 0.8); scene.add(fill);
+const motes = dustMotes({ at: [0, 1.5, -0.1] }); scene.add(motes);
 
 // ---------- shop look per location (shared/shop.js): walls, counter, showcase, sign, lights, the street outside ----------
 // Moving rebuilds this in place (applyShopLook); nothing else in the scene moves, so every tool stays where it was.
@@ -810,10 +801,10 @@ function drawShopSign(t) {
     g.fillStyle = st[0]; g.fillRect(0, 0, w, h); g.strokeStyle = st[1]; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24);
     if (t >= 2) { g.lineWidth = 2; g.strokeRect(24, 24, w - 48, h - 48); }
     g.fillStyle = st[2]; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let fs = 92; g.font = `900 ${fs}px Nunito, sans-serif`; while (fs > 40 && g.measureText(name).width > w - 120) { fs -= 4; g.font = `900 ${fs}px Nunito, sans-serif`; }
+    let fs = 92; g.font = `800 ${fs}px Jost, sans-serif`; while (fs > 40 && g.measureText(name).width > w - 120) { fs -= 4; g.font = `800 ${fs}px Jost, sans-serif`; }
     if (t >= 2) { g.shadowColor = 'rgba(255,220,140,.5)'; g.shadowBlur = 10; }
     g.fillText(name, w / 2, h / 2 + 2);
-    g.shadowBlur = 0; g.font = '700 22px Nunito, sans-serif'; g.fillText(['', 'JEWELERS · MOTT ST', 'FINE JEWELRY · 47TH ST', 'FIFTH AVENUE'][t], w / 2, h - 30);
+    g.shadowBlur = 0; g.font = '700 22px Jost, sans-serif'; g.fillText(['', 'JEWELERS · MOTT ST', 'FINE JEWELRY · 47TH ST', 'FIFTH AVENUE'][t], w / 2, h - 30);
   });
 }
 // brass picture rails (47th Street), gold rails and pilasters (Fifth Avenue)
@@ -865,7 +856,7 @@ function windowsGrid(g, x0, y0, cols, rows, ww, wh, dx, dy, lit, dark, seed) {
 function awning(g, x, y, w, a, b, text, tc = '#fff') {
   for (let k = 0; k < w / 40; k++) { g.fillStyle = k % 2 ? a : b; g.fillRect(x + k * 40, y, Math.min(40, x + w - (x + k * 40)), 70); }
   g.lineWidth = 6; g.strokeStyle = '#160f0c'; g.strokeRect(x, y, w, 70);
-  if (text) { g.fillStyle = 'rgba(22,15,12,.75)'; g.fillRect(x + w / 2 - 150, y - 58, 300, 50); g.fillStyle = tc; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText(text, x + w / 2, y - 21); }
+  if (text) { g.fillStyle = 'rgba(22,15,12,.75)'; g.fillRect(x + w / 2 - 150, y - 58, 300, 50); g.fillStyle = tc; g.font = '800 34px Jost, sans-serif'; g.textAlign = 'center'; g.fillText(text, x + w / 2, y - 21); }
 }
 function drawMottStreet(g, w, h) {
   skyFill(g, w, h, ['#f7b46a', '#e08a74', '#7a5a8e']);
@@ -926,7 +917,7 @@ function drawFifthAvenue(g, w, h) {
   // flags over the doors
   [[220, '#b8302e'], [1600, '#2f4a8b']].forEach(([x, c]) => { g.fillStyle = '#160f0c'; g.fillRect(x, 560, 140, 6); g.fillStyle = c; g.fillRect(x + 30, 566, 100, 70); g.strokeRect(x + 30, 566, 100, 70); });
   // canopies and the shop doors
-  inkRect(g, 90, 720, 500, 60, '#1a1a22'); g.fillStyle = '#e8c46a'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('MAISON', 340, 762);
+  inkRect(g, 90, 720, 500, 60, '#1a1a22'); g.fillStyle = '#e8c46a'; g.font = '800 34px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('MAISON', 340, 762);
   inkRect(g, 1460, 720, 500, 60, '#1a1a22'); g.fillStyle = '#e8c46a'; g.fillText('ATELIER', 1710, 762);
   inkRect(g, 0, 780, 690, 260, '#2a2630'); inkRect(g, 1350, 780, 698, 260, '#2a2630');
   g.fillStyle = 'rgba(255,240,210,.95)'; g.fillRect(70, 810, 240, 160); g.fillRect(380, 810, 240, 160); g.fillRect(1430, 810, 240, 160); g.fillRect(1740, 810, 240, 160);
@@ -1131,8 +1122,8 @@ function drawHot() {
   const { lines, match, pen, circle } = hotState;
   redraw(hotTex, (g, w, h) => {
     g.fillStyle = '#fbf5e6'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#8e2a1a'; g.font = '900 60px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText('HOT SHEET', w / 2, 86);
-    g.font = '30px Nunito, sans-serif'; g.fillText('reported stolen · this week', w / 2, 126); g.textAlign = 'left';
+    g.fillStyle = '#8e2a1a'; g.font = '800 60px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('HOT SHEET', w / 2, 86);
+    g.font = '500 30px Jost, sans-serif'; g.fillText('reported stolen · this week', w / 2, 126); g.textAlign = 'left';
     lines.forEach((t, i) => { const y = 190 + i * 56; g.fillStyle = '#22181a'; fitFont(g, t, w - 70, 34); g.fillText((i + 1) + '. ' + t, 30, y); g.fillStyle = 'rgba(34,24,26,.15)'; g.fillRect(30, y + 14, w - 60, 2); });
     if (pen >= 0) { g.fillStyle = 'rgba(232,184,62,.35)'; g.fillRect(24, 190 + pen * 56 - 36, w - 48, 48); }
     if (match >= 0 && circle > 0) {
@@ -1169,11 +1160,11 @@ async function drawID(v, o) {
   const img = await artImage((mismatch ? 'okafor' : v.who) + '_neutral.webp');
   redraw(idTex, (g, w, h) => {
     g.fillStyle = '#f2ede2'; g.fillRect(0, 0, w, h); g.fillStyle = kind[1]; g.fillRect(0, 0, w, 64);
-    g.fillStyle = '#fff'; g.font = '900 34px Nunito, sans-serif'; g.fillText(kind[0], 20, 44); g.font = '700 20px Nunito, sans-serif'; g.textAlign = 'right'; g.fillText('NEW YORK', w - 20, 40); g.textAlign = 'left';
+    g.fillStyle = '#fff'; g.font = '800 34px Jost, sans-serif'; g.fillText(kind[0], 20, 44); g.font = '700 20px Jost, sans-serif'; g.textAlign = 'right'; g.fillText('NEW YORK', w - 20, 40); g.textAlign = 'left';
     g.fillStyle = '#d8d0c0'; g.fillRect(24, 84, 150, 190);
     if (img) { g.save(); g.beginPath(); g.rect(24, 84, 150, 190); g.clip(); g.drawImage(img, 130, 40, 260, 330, 24 - (mismatch ? 0 : 0), 84, 150, 190); if (mismatch) { g.fillStyle = 'rgba(80,60,40,.25)'; g.fillRect(24, 84, 150, 190); } g.restore(); }
-    g.fillStyle = '#22181a'; g.font = '900 34px Nunito, sans-serif'; g.fillText(name, 196, 120);
-    g.font = '24px Nunito, sans-serif'; g.fillStyle = '#5a4a40';
+    g.fillStyle = '#22181a'; g.font = '800 34px Jost, sans-serif'; g.fillText(name, 196, 120);
+    g.font = '500 24px Jost, sans-serif'; g.fillStyle = '#5a4a40';
     ['DOB  ' + (mismatch ? '03/11/1961' : '0' + (2 + (name.length % 7)) + '/1' + (name.length % 9) + '/19' + (60 + name.length * 3)), 'NO.  ' + (928410 + name.length * 7331), 'EXP  2029'].forEach((s, i) => g.fillText(s, 196, 166 + i * 36));
     g.strokeStyle = '#22181a'; g.lineWidth = 2; g.beginPath(); g.moveTo(196, 280); g.bezierCurveTo(240, 250, 270, 300, 320, 270); g.stroke();
   });
@@ -1978,6 +1969,7 @@ renderer.domElement.addEventListener('click', (e) => { if (termOpen || animating
 
 // ---------- loop ----------
 let fadeTo = 1, fade = 1;
+const day = {}; // the light right now, eased between phases
 const clk = new THREE.Clock(), tmp = new THREE.Vector3();
 let frames = 0, timeScale = 1; // timeScale: test hook for slow motion
 function frame() {
@@ -1999,15 +1991,19 @@ function frame() {
   });
   placeTerminal();
   shopCat?.update(dt * timeScale, t);
-  pendant.intensity = 3.2 + Math.sin(t * 7) * 0.04;
+  easeDaylight(day, C?.phase, Math.min(1, dt * 0.9));
+  street.material.color.copy(day.street); customer.material.color.setRGB(0.98, 0.93, 0.88).lerp(day.street, 0.22);
+  dusk.color.copy(day.sun); dusk.intensity = day.sunK; hemi.color.copy(day.sky); hemi.intensity = lookFor(shopTier(G)).hemi * (day.skyK / 0.6);
+  neon.intensity = 1.2 * day.neon; lampLight.intensity = 6.5 * day.lamp;
+  pendant.intensity = (3.4 + Math.sin(t * 7) * 0.04) * day.lamp; motes.userData.update(t);
   glintMat.uniforms.uTime.value = t; glintMat.uniforms.uViewH.value = renderer.domElement.height;
   if (lensObj) { lensObj.getWorldPosition(tmp); tmp.y += 0.009; tmp.project(camera); lensU.uLensC.value.set((tmp.x + 1) / 2, (tmp.y + 1) / 2); }
   renderLens();
-  renderer.render(scene, camera);
+  fx.render(scene, camera);
   if (lens.on && lens.open > 0.001) { renderer.autoClear = false; renderer.render(lensScene, lensOrtho); renderer.autoClear = true; }
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { fitCamera(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { fitCamera(); fx.resize(); });
 
 // ---------- test hook: drive the day deterministically ----------
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -2033,7 +2029,7 @@ window.__game = {
 };
 
 (async () => {
-  try { await Promise.all([document.fonts.load('30px "Patrick Hand"'), document.fonts.load('900 30px Nunito'), document.fonts.load('20px VT323')]); } catch (e) { /* fonts optional */ }
+  try { await fontsReady(); } catch (e) { /* fonts optional */ }
   drawHot();
   redraw(streetTex, streetTex.userData.draw); redraw(matTex, matTex.userData.draw); redraw(coverTex, coverTex.userData.draw); redraw(signTex, signTex.userData.draw);
   if (!G.counter || G.counter.day !== G.day) startDay(); else C = G.counter;
