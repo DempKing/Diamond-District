@@ -8,34 +8,6 @@
 import { catState, catWhere, greetCat, petCat, answerAdopt, suggestName } from './shared/cat.js';
 import { tutorial } from './shared/tutorial.js';
 
-const CSS = `
-.ddc-bar{position:fixed;z-index:30;transform:translate(-50%,-100%);display:none;gap:6px;pointer-events:auto}
-.ddc-bar.on{display:flex;animation:ddcIn .25s ease-out}
-@keyframes ddcIn{from{opacity:0;transform:translate(-50%,-80%)}}
-.ddc-bar button{height:40px;padding:0 14px;border-radius:20px;border:3px solid #160f0c;font:900 15px Nunito,system-ui,sans-serif;cursor:pointer;
-  box-shadow:0 3px 0 #160f0c;color:#160f0c;background:#fbf5e6;white-space:nowrap}
-.ddc-bar button.go{background:#e8b83e}
-.ddc-bar button:active{transform:translateY(2px);box-shadow:0 1px 0 #160f0c}
-.ddc-say{position:fixed;z-index:29;transform:translate(-50%,-100%) rotate(-3deg);background:#fffdf6;border:3px solid #160f0c;border-radius:14px;padding:2px 12px;
-  font:400 22px 'Patrick Hand',cursive;color:#22181a;box-shadow:3px 4px 0 rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
-.ddc-say.on{opacity:1}
-.ddc-heart{position:fixed;z-index:29;pointer-events:none;font-size:22px;color:#e2485a;text-shadow:0 2px 0 #160f0c;animation:ddcHeart 1.4s ease-out forwards}
-@keyframes ddcHeart{from{opacity:1;transform:translate(-50%,0) scale(.6)}to{opacity:0;transform:translate(calc(-50% + var(--dx)),-70px) scale(1.15)}}
-.ddc-veil{position:fixed;inset:0;z-index:62;background:rgba(14,9,7,.5);display:none;align-items:center;justify-content:center}
-.ddc-veil.on{display:flex}
-.ddc-card{width:min(400px,90vw);background:#fbf5e6;border:3px solid #160f0c;box-shadow:6px 8px 0 rgba(0,0,0,.45);padding:20px 24px 18px;box-sizing:border-box;
-  transform:rotate(-1deg);font-family:'Patrick Hand',cursive;color:#22181a;position:relative;animation:ddcIn2 .3s ease-out}
-@keyframes ddcIn2{from{opacity:0;transform:translateY(12px) rotate(-1deg)}}
-.ddc-card:before{content:'';position:absolute;top:-11px;left:50%;width:96px;height:22px;margin-left:-48px;background:rgba(232,215,160,.9);transform:rotate(-3deg)}
-.ddc-card h2{margin:0 0 6px;font-weight:400;font-size:32px;line-height:1}
-.ddc-card p{margin:0 0 12px;font-size:20px;line-height:1.2}
-.ddc-card label{display:block;font:900 12px Nunito,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#7a2e1e;margin-bottom:4px}
-.ddc-card input{width:100%;box-sizing:border-box;font:400 24px 'Patrick Hand',cursive;padding:4px 10px;border:2px solid #160f0c;border-radius:8px;background:#fff;color:#22181a}
-.ddc-btns{display:flex;gap:10px;margin-top:14px}
-.ddc-btns button{height:46px;padding:0 18px;border-radius:10px;border:3px solid #160f0c;font:900 16px Nunito,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 #160f0c;background:#fbf5e6;color:#160f0c}
-.ddc-btns button.go{background:#e8b83e}
-`;
-
 // ---------- sounds: a small synth, so no audio files are needed ----------
 let actx = null;
 function soundLevel() { try { const p = JSON.parse(localStorage.getItem('diamond-district-audio')) || {}; return p.muted ? 0 : p.sfx ?? 0.8; } catch { return 0.8; } }
@@ -138,7 +110,6 @@ function buildBed(THREE) {
 }
 
 export function installShopCat({ THREE, scene, camera, canvas, spot, path, getGame, getPhase, blocked = () => false, save = () => {} }) {
-  if (!document.getElementById('ddc-style')) { const st = document.createElement('style'); st.id = 'ddc-style'; st.textContent = CSS; document.head.appendChild(st); }
   const bar = document.createElement('div'); bar.className = 'ddc-bar'; bar.id = 'ddc-bar';
   const say = document.createElement('div'); say.className = 'ddc-say';
   const veil = document.createElement('div'); veil.className = 'ddc-veil'; veil.id = 'ddc-adopt';
@@ -212,8 +183,8 @@ export function installShopCat({ THREE, scene, camera, canvas, spot, path, getGa
     const c = state(), t = c.today, hide = blocked() || veil.classList.contains('on');
     let key = '', html = '';
     if (!hide && (mode === 'sit' || mode === 'nap') && !c.adopted) {
-      if (!t.greeted) { key = 'hi'; html = '<button type="button" class="go" data-c="hi">👋 Say hello</button>'; }
-      else if (!t.petted) { key = 'pet'; html = '<button type="button" class="go" data-c="pet">✋ Pet the cat</button>'; }
+      if (!t.greeted) { key = 'hi'; html = '<button type="button" class="go" data-c="hi">Say hello</button>'; }
+      else if (!t.petted) { key = 'pet'; html = '<button type="button" class="go" data-c="pet">Pet the cat</button>'; }
     }
     if (key !== barKey) { barKey = key; bar.innerHTML = html; bar.classList.toggle('on', !!key); bar.querySelector('[data-c="hi"]')?.addEventListener('click', greet); bar.querySelector('[data-c="pet"]')?.addEventListener('click', pet); }
   }

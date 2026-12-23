@@ -6,6 +6,7 @@
 import { METALS, GEMS, dayName, load, save } from './state.js';
 import { planCraft, GROUPS } from '../bench-logic.js';
 import { sfx } from './audio.js';
+import { icon } from './icons.js';
 
 export const openOrders = (s) => (s.commissions || []).filter((c) => !c.status || c.status === 'open');
 
@@ -122,51 +123,12 @@ export function deliverOrder(s, id) {
 }
 
 // ---------- the Orders overlay (top-left, under the menu button) ----------
-const CSS = `
-.ddo-btn{position:fixed;top:52px;left:12px;z-index:60;font:700 14px Nunito,system-ui,sans-serif;color:#fbf5e6;background:rgba(22,15,12,.72);
-  border:2px solid rgba(232,184,62,.55);border-radius:10px;padding:6px 12px;cursor:pointer;backdrop-filter:blur(4px);display:flex;gap:6px;align-items:center}
-.ddo-btn.compact{top:10px;left:104px}
-.ddo-btn:hover{border-color:#e8b83e;background:rgba(46,35,29,.9)}
-.ddo-btn .n{background:#e8b83e;color:#160f0c;border-radius:9px;padding:0 7px;font-weight:900}
-.ddo-btn.urgent .n{background:#c8432f;color:#fff;animation:ddoPulse 1.4s ease-in-out infinite}
-@keyframes ddoPulse{50%{transform:scale(1.15)}}
-.ddo-veil{position:fixed;inset:0;z-index:70;background:rgba(14,9,7,.62);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center}
-.ddo-veil.on{display:flex}
-.ddo-card{width:min(560px,94vw);max-height:86vh;overflow:auto;background:#fbf5e6;color:#160f0c;border-radius:6px;padding:20px 22px 16px;position:relative;
-  box-shadow:0 18px 50px rgba(0,0,0,.55);transform:rotate(.4deg);font-family:Nunito,system-ui,sans-serif}
-.ddo-h{font:400 34px 'Patrick Hand',cursive;line-height:1;margin:0 0 2px}
-.ddo-sub{font:400 18px 'Patrick Hand',cursive;color:#5a4a3e;margin:0 0 10px}
-.ddo-x{position:absolute;right:12px;top:10px;font:900 18px Nunito;border:2px solid #160f0c;border-radius:8px;background:#fff;cursor:pointer;width:32px;height:32px}
-.ddo-ord{border:2px solid #160f0c;border-radius:10px;background:#fff;padding:10px 12px;margin:10px 0;box-shadow:0 3px 0 #160f0c}
-.ddo-ord.urgent{border-color:#a8221a;box-shadow:0 3px 0 #a8221a}
-.ddo-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.ddo-name{font:400 26px 'Patrick Hand',cursive;line-height:1}
-.ddo-due{font:800 14px Nunito;white-space:nowrap;color:#5a4a3e}
-.ddo-ord.urgent .ddo-due{color:#a8221a}
-.ddo-what{font:400 18px 'Patrick Hand',cursive;color:#5a4a3e}
-.ddo-bar{height:6px;border-radius:3px;background:#eadfc6;margin:6px 0 4px;overflow:hidden}
-.ddo-bar i{display:block;height:100%;background:#1e5a3e}
-.ddo-ord.urgent .ddo-bar i{background:#a8221a}
-.ddo-need{display:flex;gap:8px;font:400 18px 'Patrick Hand',cursive;line-height:1.15;padding:2px 0}
-.ddo-need b{width:18px;flex:none;font-family:Nunito;font-weight:900}
-.ddo-need.done{color:#1e5a3e}.ddo-need.done span{text-decoration:line-through;text-decoration-color:rgba(30,90,62,.5)}
-.ddo-need small{color:#7a6a5e;font-size:16px;display:block;text-decoration:none}
-.ddo-need:not(.done) b{color:#a8621a}
-.ddo-acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.ddo-acts a{font:800 14px Nunito;padding:6px 10px;border-radius:8px;border:2px solid #160f0c;background:#f6e7bf;color:#160f0c;text-decoration:none}
-.ddo-acts a:hover{background:#e8b83e}
-.ddo-acts a.go{background:#e8b83e;font-size:15px}
-.ddo-empty{font:400 20px 'Patrick Hand',cursive;color:#7a6a5e;margin:16px 0}
-`;
-
 /** Adds the Orders button and its overlay to the page. Returns { open, close, refresh, isOpen }. */
-export function installOrders({ scene = 'counter', getState = load, onDeliver = null } = {}) {
-  if (!document.getElementById('ddo-style')) { const st = document.createElement('style'); st.id = 'ddo-style'; st.textContent = CSS; document.head.appendChild(st); }
-  // in the studio the sketch pad sits under the usual spot, so the button goes beside the menu button
-  const btn = document.createElement('button'); btn.className = 'ddo-btn' + (scene === 'design' ? ' compact' : ''); btn.id = 'ddo-open'; btn.type = 'button';
+export function installOrders({ scene = 'counter', getState = load, onDeliver = null, nav = document.body } = {}) {
+  const btn = document.createElement('button'); btn.className = 'ddo-btn'; btn.id = 'ddo-open'; btn.type = 'button';
   const veil = document.createElement('div'); veil.className = 'ddo-veil'; veil.id = 'ddo-veil';
-  veil.innerHTML = '<div class="ddo-card" role="dialog" aria-modal="true" aria-label="Open orders"><button class="ddo-x" type="button" aria-label="Close">✕</button><div class="ddo-body"></div></div>';
-  document.body.append(btn, veil);
+  veil.innerHTML = '<div class="ddo-card" role="dialog" aria-modal="true" aria-label="Open orders"><button class="ddo-x" type="button" aria-label="Close">' + icon('close') + '</button><div class="ddo-body"></div></div>';
+  nav.append(btn); document.body.append(veil);
   const body = veil.querySelector('.ddo-body');
   const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
@@ -174,16 +136,16 @@ export function installOrders({ scene = 'counter', getState = load, onDeliver = 
     const s = getState(), list = openOrders(s).map((c) => orderStatus(s, c));
     const urgent = list.some((o) => o.urgent);
     btn.classList.toggle('urgent', urgent);
-    btn.innerHTML = (scene === 'design' ? '📋' : '📋 Orders') + ' <span class="n">' + list.length + '</span>';
+    btn.innerHTML = icon('orders', 22) + 'Orders<span class="n' + (list.length ? '' : ' zero') + '">' + list.length + '</span>';
     btn.title = list.length ? list.map((o) => o.title + ': ' + o.due).join('\n') : 'No open commissions';
     if (badgeOnly || !veil.classList.contains('on')) return;
     list.sort((a, b) => a.c.due - b.c.due);
     body.innerHTML = '<div class="ddo-h">Open orders</div><div class="ddo-sub">Day ' + s.day + ' · ' + dayName(s.day) + '. Unfinished orders are cancelled at closing on their due day (rep −3).</div>'
       + (list.length ? list.map((o) => {
         const span = Math.max(1, o.c.due - (o.c.taken ?? o.c.due - 3)), left = Math.max(0, o.daysLeft);
-        const needs = o.needs.map((n) => `<div class="ddo-need${n.done ? ' done' : ''}"><b>${n.done ? '✓' : '○'}</b><span>${esc(n.label)}${n.note ? `<small>${esc(n.note)}</small>` : ''}</span></div>`).join('');
-        const acts = o.ready ? `<div class="ddo-acts"><a href="#" class="go" data-deliver="${o.c.id}">🎁 Deliver to ${esc(o.c.client)} · collect $${(orderPay(o.c, o.piece) - o.c.deposit).toLocaleString()}</a></div>` : `<div class="ddo-acts"><a href="bench.html?sketch&for=${o.c.id}">✏️ Design it at the bench</a>${o.designs.length ? `<a href="bench.html?tab=${o.c.id}">📖 Its page in the pattern book</a>` : ''}</div>`;
-        return `<div class="ddo-ord${o.urgent ? ' urgent' : ''}"><div class="ddo-top"><div class="ddo-name">${esc(o.title)}</div><div class="ddo-due">${o.ready ? '✓ ready · ' : ''}${esc(o.due)}</div></div>
+        const needs = o.needs.map((n) => `<div class="ddo-need${n.done ? ' done' : ''}"><b>${icon(n.done ? 'check' : 'todo', 18)}</b><span>${esc(n.label)}${n.note ? `<small>${esc(n.note)}</small>` : ''}</span></div>`).join('');
+        const acts = o.ready ? `<div class="ddo-acts"><a href="#" class="go" data-deliver="${o.c.id}">${icon('gift')}Deliver to ${esc(o.c.client)} · collect $${(orderPay(o.c, o.piece) - o.c.deposit).toLocaleString()}</a></div>` : `<div class="ddo-acts"><a href="bench.html?sketch&for=${o.c.id}">${icon('pencil')}Design it at the bench</a>${o.designs.length ? `<a href="bench.html?tab=${o.c.id}">${icon('book')}Its page in the pattern book</a>` : ''}</div>`;
+        return `<div class="ddo-ord${o.urgent ? ' urgent' : ''}"><div class="ddo-top"><div class="ddo-name">${esc(o.title)}</div><div class="ddo-due">${o.ready ? 'Ready · ' : ''}${esc(o.due)}</div></div>
           <div class="ddo-what">${esc(o.what)} · budget $${o.c.budget.toLocaleString()} · deposit $${o.c.deposit}</div>
           <div class="ddo-bar"><i style="width:${Math.round(100 * left / span)}%"></i></div>${needs}${acts}</div>`;
       }).join('') : '<div class="ddo-empty">No open commissions. Customers at the counter sometimes ask you to make something.</div>');

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BenchGame, PTS, appraise, CHIP_MULT, BENCH_HOURS, GROUPS, designStones } from './bench-logic.js';
-import { load, save, reset as resetSave, METALS, GEMS, SETTINGS, stoneValue } from './shared/state.js';
+import { load, save, reset as resetSave, dayName, METALS, GEMS, SETTINGS, stoneValue } from './shared/state.js';
+import { canvasTex, woodTex, beadboardTex, roomMapped, shopEnvironment, dustMotes, createFx, fontsReady } from './shared/look.js';
+import { icon } from './shared/icons.js';
 import { installMenu } from './shared/menu.js';
 import { tutorial } from './shared/tutorial.js';
 import { openOrders, orderStatus, fitsOrder, orderPay, deliverOrder } from './shared/orders.js';
@@ -18,9 +19,8 @@ const R = () => game.run;
 
 // ---------- renderer (same setup as the counter scene) ----------
 const stageEl = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const fx3 = createFx(renderer, { bloom: 0.4, threshold: 1.25, vignette: 0.5 }); // bloom, grade and vignette (shared/look.js); fx is the current stage's animation
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -29,11 +29,11 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stageEl.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x120c09);
-scene.fog = new THREE.Fog(0x1a110c, 1.1, 3.2);
+scene.background = new THREE.Color(0x0b1210);
+scene.fog = new THREE.Fog(0x0f1916, 1.1, 3.2);
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.35;
+scene.environment = shopEnvironment(pmrem);
+scene.environmentIntensity = 0.5;
 
 const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.02, 20);
 // framings: overview of the bench for picking patterns, close-up over the pin while crafting
@@ -49,34 +49,8 @@ camera.position.copy(CAMS.pick.pos); camera.lookAt(CAMS.pick.look);
 function frameCam(k) { camGoal.pos.copy(CAMS[k].pos); camGoal.look.copy(CAMS[k].look); }
 
 // ---------- canvas helpers (as in main.js) ----------
-function canvasTex(w, h, draw, opts = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); draw(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  if (opts.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...opts.repeat); }
-  t.userData = { canvas: c, g, draw };
-  return t;
-}
 function redraw(t, draw) { const { canvas, g } = t.userData; g.clearRect(0, 0, canvas.width, canvas.height); draw(g, canvas.width, canvas.height); t.needsUpdate = true; }
 function rand(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
-function woodTex(base, dark, seed, planks = 6, w = 512, h = 512) {
-  return canvasTex(w, h, (g) => {
-    const r = rand(seed);
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    const ph = h / planks;
-    for (let p = 0; p < planks; p++) {
-      const y0 = p * ph;
-      g.fillStyle = `rgba(0,0,0,${0.05 + r() * 0.12})`; g.fillRect(0, y0, w, ph);
-      for (let k = 0; k < 14; k++) {
-        g.strokeStyle = `rgba(${dark},${0.08 + r() * 0.18})`; g.lineWidth = 1 + r() * 2.5;
-        g.beginPath(); const yy = y0 + r() * ph; g.moveTo(0, yy);
-        for (let x = 0; x <= w; x += 32) g.lineTo(x, yy + Math.sin(x * 0.02 + r() * 6) * 3 * r());
-        g.stroke();
-      }
-      g.fillStyle = 'rgba(10,5,2,.65)'; g.fillRect(0, y0, w, 3);
-    }
-  });
-}
 const INK = '#160f0c', PAPER = '#fbf5e6', HAND = '"Patrick Hand", cursive';
 // wobbly hand-drawn line
 function handLine(g, x0, y0, x1, y1, r) { g.beginPath(); g.moveTo(x0, y0); const n = 6; for (let i = 1; i <= n; i++) { const t = i / n; g.lineTo(x0 + (x1 - x0) * t + (r() - 0.5) * 1.6, y0 + (y1 - y0) * t + (r() - 0.5) * 1.6); } g.stroke(); }
@@ -85,13 +59,13 @@ function gemIcon(g, x, y, s, color) { g.save(); g.translate(x, y); g.beginPath()
 
 // ---------- materials ----------
 const M = {
-  planks: new THREE.MeshStandardMaterial({ map: woodTex('#3a2a20', '20,10,4', 7, 10), roughness: 0.85 }),
-  wall: new THREE.MeshStandardMaterial({ color: 0x2a1f19, roughness: 1 }),
+  planks: roomMapped(new THREE.MeshStandardMaterial({ map: beadboardTex('#2c6152', 7, 8), roughness: 0.62 }), [0.7, 0.7]),
+  wall: new THREE.MeshStandardMaterial({ color: 0x18241f, roughness: 1 }),
   cork: new THREE.MeshStandardMaterial({ color: 0xa8784e, roughness: 1 }),
   paper: new THREE.MeshStandardMaterial({ color: 0xfbf5e6, roughness: 0.9 }),
   brass: new THREE.MeshStandardMaterial({ color: 0xc8962e, metalness: 1, roughness: 0.35, envMapIntensity: 1.6 }),
   black: new THREE.MeshStandardMaterial({ color: 0x1c1816, roughness: 0.5 }),
-  trim: new THREE.MeshStandardMaterial({ map: woodTex('#7a4a2c', '40,20,8', 3, 4), roughness: 0.7 })
+  trim: new THREE.MeshStandardMaterial({ map: woodTex('#5e3820', '30,12,4', 3, 1), roughness: 0.45 })
 };
 const box = (w, h, d, mat, r = 0.01) => { const m = new THREE.Mesh(r ? new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; };
 const put = (m, x, y, z, parent = scene) => { m.position.set(x, y, z); parent.add(m); return m; };
@@ -143,6 +117,10 @@ const corkG = put(box(0.62, 0.36, 0.025, M.cork, 0.01), -0.32, 0.36, -0.58);
   put(new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), new THREE.MeshStandardMaterial({ color: [0xc84a3a, 0x2f6b4f, 0xe8b83e][i], roughness: 0.4 })), x, y + 0.04, -0.56);
 });
 const benchModel = prop('bench');
+{ // the bench is stained down to walnut to match the shop; the pin stays pale maple so the work stands out
+  const stain = { bench_top: [0x7a7a70, 0.42], bench_band: [0x5c5a50, 0.4], tray_rail: [0x5c5a50, 0.45], leather: [0x8a5a5a, 0.6], pin_maple: [0xc9b9a4, 0.7] }, done = new Set();
+  benchModel.traverse((o) => { const m = o.material, k = m && stain[m.name]; if (!k || done.has(m)) return; done.add(m); m.color.set(k[0]); m.roughnessMap = null; m.metalnessMap = null; m.roughness = k[1]; m.needsUpdate = true; });
+}
 const PIN = new THREE.Vector3(0, 0.004, 0.31); // the work spot: above the bench pin's V-notch
 prop('anvil_block', -0.27, 0, 0.0, scene, 0.18);
 
@@ -160,7 +138,7 @@ const chainCoil = prop('chain', -0.06, 0.0, -0.16, scene, 0.4); chainCoil.scale.
 const lampG = put(new THREE.Group(), 0.24, 0, -0.08); lampG.rotation.y = 0.65;
 const lampModel = prop('task_lamp', 0, 0, 0, lampG);
 lampModel.traverse((o) => { if (o.isMesh && /^(bulb|shade|cap|spring|knuckle)/.test(o.name)) o.castShadow = false; });
-named(lampModel, 'bulb').material = new THREE.MeshBasicMaterial({ color: 0xffe2b0 });
+named(lampModel, 'bulb').material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd890).multiplyScalar(2.6) });
 // job ticket: the sketch pad on the right shows the pattern, steps and grade
 const ticketTex = canvasTex(512, 640, () => {});
 const padG = put(new THREE.Group(), 0.34, 0.0, 0.1); padG.rotation.y = -0.32;
@@ -170,7 +148,7 @@ screenOn(pad, 'paper', ticketTex);
 const solderBlock = prop('solder_block', -0.4, 0, 0.07, scene, 0.3);
 
 // ---------- lights ----------
-scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2a1a10, 0.35));
+scene.add(new THREE.HemisphereLight(0xc8dcd8, 0x2a1a10, 0.4));
 lampG.updateMatrixWorld(true);
 const lampLight = new THREE.SpotLight(0xffc98a, 9, 1.6, 0.62, 0.55, 1.2);
 named(lampModel, 'bulb').getWorldPosition(lampLight.position);
@@ -179,8 +157,9 @@ lampLight.castShadow = true; lampLight.shadow.mapSize.set(2048, 2048); lampLight
 lampLight.shadow.camera.near = 0.05; lampLight.shadow.camera.far = 1.5;
 scene.add(lampLight, lampLight.target);
 const lampGlow = new THREE.PointLight(0xffd29a, 0.35, 0.6, 2); lampGlow.position.copy(lampLight.position); scene.add(lampGlow);
-const room = new THREE.PointLight(0xffb070, 1.6, 3, 1.6); room.position.set(-0.5, 0.9, 0.4); scene.add(room);
-const fill = new THREE.PointLight(0x6e86c8, 0.45, 3, 2); fill.position.set(-0.8, 0.6, 0.9); scene.add(fill);
+const room = new THREE.PointLight(0xffc088, 1.3, 3, 1.6); room.position.set(-0.5, 0.9, 0.4); scene.add(room);
+const fill = new THREE.PointLight(0x7fb0b8, 0.7, 3, 2); fill.position.set(-0.8, 0.6, 0.9); scene.add(fill);
+const motes = dustMotes({ n: 50, box: [0.5, 0.25, 0.35], at: [0.05, 0.28, 0.15], size: 0.0022, opacity: 0.45 }); scene.add(motes);
 const flameLight = new THREE.PointLight(0x8ab4ff, 0, 0.5, 2); scene.add(flameLight);
 
 // ---------- the piece, built from the design ----------
@@ -488,7 +467,7 @@ function smoke(at) { const s = smokes.find((x) => x.life <= 0) || smokes[0]; s.l
 
 // ---------- comic text pops (in the world) ----------
 function popTex(text, fill) {
-  return canvasTex(512, 200, (g, w, h) => { g.font = '900 120px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 22; g.strokeStyle = INK; g.strokeText(text, w / 2, h / 2); g.fillStyle = fill; g.fillText(text, w / 2, h / 2); });
+  return canvasTex(512, 200, (g, w, h) => { g.font = '800 120px Jost, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 22; g.strokeStyle = INK; g.strokeText(text, w / 2, h / 2); g.fillStyle = fill; g.fillText(text, w / 2, h / 2); });
 }
 const POPS = { ping: popTex('PING!', '#ffe27a'), krak: popTex('KRAK!', '#ff7a5a'), tink: popTex('tink', '#fbf5e6'), fsss: popTex('FSSS', '#ffb050'), shine: popTex('SHINE!', '#fff6c8') };
 const popSprites = [];
@@ -516,7 +495,7 @@ const stripTex = canvasTex(STRIP_W, STRIP_H, () => {});
 const gauge = new THREE.Group(); scene.add(gauge);
 const GW = 0.2, GH = GW * STRIP_H / STRIP_W;
 const stripMesh = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), new THREE.MeshStandardMaterial({ map: stripTex, roughness: 0.9, transparent: true, alphaTest: 0.02 }));
-stripMesh.receiveShadow = true; gauge.add(stripMesh);
+stripMesh.receiveShadow = false; gauge.add(stripMesh);
 const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, GW + 0.03, 16).rotateZ(Math.PI / 2), M.brass); rail.position.set(0, GH / 2 + 0.003, 0.002); gauge.add(rail);
 const rail2 = rail.clone(); rail2.position.y = -GH / 2 - 0.003; gauge.add(rail2);
 [-1, 1].forEach((s) => { const k = new THREE.Mesh(new THREE.SphereGeometry(0.006, 16, 12), M.brass); k.position.set(s * (GW / 2 + 0.016), GH / 2 + 0.003, 0.002); gauge.add(k); const k2 = k.clone(); k2.position.y = -GH / 2 - 0.003; gauge.add(k2); const post = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, GH + 0.006, 12), M.brass); post.position.set(s * (GW / 2 + 0.016), 0, 0.002); gauge.add(post); });
@@ -534,6 +513,7 @@ function placeGauge() {
   const d = 0.25, halfH = d * Math.tan(THREE.MathUtils.degToRad(c.fov / 2));
   gauge.position.copy(V(0, -halfH + GH / 2 + 0.016, -d).applyMatrix4(c.matrixWorld));
   gauge.quaternion.copy(c.quaternion);
+  gauge.scale.setScalar(Math.min(1, 2 * halfH * camera.aspect * 0.94 / (GW + 0.045))); // an upright iPad is narrower than the strip
 }
 let stripState = '';
 function drawStrip(st, pos, struck) {
@@ -570,16 +550,16 @@ const hex = (c) => '#' + new THREE.Color(c).getHexString();
 const TAB_COLORS = ['#c8432f', '#2f6b4f', '#2f5fb8', '#8a4fd0', '#a8621a', '#1e7a8a'];
 const BOOK = { w: 0.15, d: 0.2, h: 0.028 };
 const bookCoverTex = canvasTex(512, 660, (g, w, h) => {
-  g.fillStyle = '#2c4a3a'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#143229'; g.fillRect(0, 0, w, h);
   const r = rand(5); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(0,0,0,${r() * 0.12})`; g.fillRect(r() * w, r() * h, 2 + r() * 3, 2 + r() * 3); } // leather grain
   g.strokeStyle = '#d9b25a'; g.lineWidth = 6; g.strokeRect(34, 34, w - 68, h - 68); g.lineWidth = 2; g.strokeRect(48, 48, w - 96, h - 96);
-  g.fillStyle = '#e8c56a'; g.textAlign = 'center'; g.font = '64px ' + HAND; g.fillText('Patterns', w / 2, 230);
-  g.font = '34px ' + HAND; g.fillText('& commissions', w / 2, 284);
+  g.fillStyle = '#e8c56a'; g.textAlign = 'center'; g.font = '78px Limelight, Georgia, serif'; g.fillText('Patterns', w / 2, 230);
+  g.font = '500 34px Jost, sans-serif'; g.fillText('& commissions', w / 2, 284);
   gemIcon(g, w / 2, 400, 44, '#e8c56a');
 });
 const bookG = put(new THREE.Group(), 0, 0, 0.2);
 bookG.rotation.y = 0.1;
-const leather = new THREE.MeshStandardMaterial({ color: 0x2c4a3a, roughness: 0.7 });
+const leather = new THREE.MeshStandardMaterial({ color: 0x143229, roughness: 0.7 });
 const coverTop = new THREE.MeshStandardMaterial({ map: bookCoverTex, roughness: 0.65 });
 const pagesMat = new THREE.MeshStandardMaterial({ color: 0xf3e9cf, roughness: 0.95 });
 const bookParts = [];
@@ -652,10 +632,10 @@ function renderBook() {
     const st = tab.st, c = tab.order;
     left += `<h2 style="color:${tab.color}">${escH(st.title)}</h2><div class="due${st.urgent ? ' urgent' : ''}">${escH(st.due)} · budget $${c.budget.toLocaleString()}</div>`
       + `<div class="brief">${escH(st.what)}${c.likes?.length ? ' · likes ' + escH(c.likes.join(', ')) : ''}</div>`
-      + `<div class="lab">Still needed</div>` + st.needs.map((n) => `<div class="need${n.done ? ' done' : ''}"><b>${n.done ? '✓' : '○'}</b><span>${escH(n.label)}${n.note ? `<small>${escH(n.note)}</small>` : ''}</span></div>`).join('')
+      + `<div class="lab">Still needed</div>` + st.needs.map((n) => `<div class="need${n.done ? ' done' : ''}"><b>${icon(n.done ? 'check' : 'todo', 18)}</b><span>${escH(n.label)}${n.note ? `<small>${escH(n.note)}</small>` : ''}</span></div>`).join('')
       + `<div class="lab">Patterns that fit</div>`;
   } else left += `<h2>All patterns</h2><div class="brief">${list.length} pattern${list.length === 1 ? '' : 's'} · ${game.hoursLeft()} of ${BENCH_HOURS} bench hours left tonight</div>`;
-  left += `<button type="button" class="sketchnew" data-sketch="${tab.order ? tab.order.id : ''}">✏️ ${tab.order ? 'Design one for ' + escH(tab.order.client) : 'Design a new piece'}</button>`;
+  left += `<button type="button" class="sketchnew" data-sketch="${tab.order ? tab.order.id : ''}">${icon('pencil')}${tab.order ? 'Design one for ' + escH(tab.order.client) : 'Design a new piece'}</button>`;
   if (!tab.order && list.length) left += `<div class="lab">Or pick a pattern to make</div>`;
   left += list.map((d) => {
     const chk = game.check(d.id), forC = d.commissionId && openOrders(game.s).find((c) => c.id === d.commissionId);
@@ -673,7 +653,7 @@ function renderBook() {
       + `<div class="row"><span>Agreed</span><span>$${c.budget}</span></div><div class="row"><span>Deposit paid</span><span>$${c.deposit}</span></div>`
       + `<div class="row big"><span>Balance</span><span>$${pay - c.deposit}</span></div>`
       + `<div class="note">${pay === c.budget ? escH(c.client) + ' pays in full. Rep +3.' : 'Worth less than 70% of the budget, so ' + escH(c.client) + ' pays only $' + pay + '.'}</div>`
-      + `<button type="button" class="craft" id="bookDeliver">🎁 Deliver to ${escH(c.client)} · collect $${pay - c.deposit}</button>`;
+      + `<button type="button" class="craft" id="bookDeliver">${icon('gift')}Deliver to ${escH(c.client)} · collect $${pay - c.deposit}</button>`;
   } else if (d) {
     const chk = game.check(d.id), plan = chk.plan, stones = GROUPS.flatMap((k) => plan.stones[k]);
     const order = tab.order || (d.commissionId && openOrders(game.s).find((c) => c.id === d.commissionId)) || null;
@@ -681,14 +661,14 @@ function renderBook() {
       + `<div class="row"><span>Metal</span><span>${escH(METALS[d.metal]?.name ?? d.metal)} · ${plan.metalGrams} g</span></div>`
       + `<div class="row"><span>Setting</span><span>${escH(SETTINGS[d.setting]?.name ?? 'Plain metal')} · ${escH({ high: 'high polish', brushed: 'brushed', hammered: 'hammered' }[d.finish] || 'high polish')}</span></div>`
       + `<div class="row"><span>Stones</span><span>${stones.length ? escH(stones.filter(Boolean).slice(0, 2).map(stoneLine).join(', ')) + (stones.length > 2 ? ' +' + (stones.length - 2) : '') + (stones.some((x) => !x) ? ' <em>(missing)</em>' : '') : 'none'}</span></div>`
-      + `<div class="row"><span>Steps</span><span>${escH(plan.stages.map((x) => x.label).join(' → '))}</span></div>`
+      + `<div class="row"><span>Steps</span><span>${escH(plan.stages.map((x) => x.label).join(', '))}</span></div>`
       + `<div class="row"><span>Bench time</span><span>${plan.hours} h · difficulty ×${plan.difficulty}</span></div>`
-      + `<div class="row big"><span>Base value</span><span>$${plan.baseValue}</span></div>`
+      + `<div class="row big"><span>Base value</span><span>$${plan.baseValue.toLocaleString()}</span></div>`
       + (order ? `<div class="note">${escH(order.client)} pays the full $${order.budget} if the finished piece is worth at least $${Math.round(order.budget * 0.7)}.</div>` : '')
       + `<div class="btnrow"><button type="button" class="craft" id="bookCraft"${chk.ok ? '' : ' disabled'}>${chk.ok ? (order ? 'Craft for ' + escH(order.client) : 'Craft it') + ' · ' + plan.hours + ' h' : escH(chk.reason)}</button>`
-      + `<button type="button" class="craft edit" data-edit="${d.id}" title="Change this pattern on the sketch pad">✏️ Edit</button></div>`;
+      + `<button type="button" class="craft edit" data-edit="${d.id}" title="Change this pattern on the sketch pad">${icon('pencil', 18)}Edit</button></div>`;
   } else right += `<h2>&nbsp;</h2><div class="none">${list.length ? 'Pick a pattern on the left.' : tab.order ? 'Design a piece for this order on the left, and craft it right away.' : 'Design a piece on the left, and craft it right away.'}</div>`;
-  bookEl.innerHTML = `<div class="spread"><button type="button" class="shut" id="bookShut" aria-label="Close the book">✕</button>`
+  bookEl.innerHTML = `<div class="spread"><button type="button" class="shut" id="bookShut" aria-label="Close the book">${icon('close')}</button>`
     + `<div class="page l">${left}</div><div class="page r">${right}</div>`
     + `<div class="tabs">${tabs.map((t) => `<button type="button" class="tab${t.id === tab.id ? ' on' : ''}" data-tab="${t.id}" style="--c:${t.color}">${escH(t.label)}${t.sub ? `<small>${escH(t.sub)}</small>` : ''}</button>`).join('')}</div></div>`;
   const sk = bookEl.querySelector('.sketch'); if (sk && d) sk.appendChild(sketchCanvas(d));
@@ -745,7 +725,7 @@ function drawTicket() {
     g.font = '34px ' + HAND; g.fillText('Grade', 66, h - 82); g.fillText('Sells for', 66, h - 30);
     g.textAlign = 'right'; g.fillStyle = '#1e5a3e'; g.font = '42px ' + HAND;
     g.fillText(a ? a.grade : '—', w - 20, h - 82); g.fillText('$' + (a ? a.value : r.plan.baseValue), w - 20, h - 28); g.textAlign = 'left';
-    if (r.phase === 'done' && a) { g.save(); g.translate(w / 2 + 40, 330); g.rotate(-0.22); g.strokeStyle = g.fillStyle = '#a8221a'; g.globalAlpha = 0.8; g.lineWidth = 6; g.font = '900 46px Nunito, sans-serif'; g.textAlign = 'center'; const tw = g.measureText(a.grade.toUpperCase()).width + 36; g.strokeRect(-tw / 2, -44, tw, 62); g.fillText(a.grade.toUpperCase(), 0, 6); g.restore(); }
+    if (r.phase === 'done' && a) { g.save(); g.translate(w / 2 + 40, 330); g.rotate(-0.22); g.strokeStyle = g.fillStyle = '#a8221a'; g.globalAlpha = 0.8; g.lineWidth = 6; g.font = '800 46px Jost, sans-serif'; g.textAlign = 'center'; const tw = g.measureText(a.grade.toUpperCase()).width + 36; g.strokeRect(-tw / 2, -44, tw, 62); g.fillText(a.grade.toUpperCase(), 0, 6); g.restore(); }
   });
 }
 
@@ -1059,11 +1039,14 @@ function nextPiece() {
 const $ = (id) => document.getElementById(id);
 function syncUI() {
   const s = game.s, r = R();
-  const metals = Object.entries(s.metals).filter(([, g]) => g > 0).map(([k, g]) => `<span><i class="gem" style="background:${hex(METALS[k]?.color ?? 0xcccccc)}"></i>${(METALS[k]?.name ?? k).replace('Sterling silver', 'Silver')} ${Math.round(g * 10) / 10} g</span>`).join('');
-  $('hud').innerHTML = `The Workbench · Night ${s.day} <span>Bench hours <b>${game.hoursLeft()} / ${BENCH_HOURS}</b></span><span>Case <b>$${game.caseValue()}</b></span>${metals}<span>Stones <b>${s.stones.length}</b></span>`;
+  const st = (v, l, c = '') => `<span class="st ${c}"><b>${v}</b><i>${l}</i></span>`;
+  const metals = Object.entries(s.metals).filter(([, g]) => g > 0).sort((a, b) => b[1] - a[1]), more = metals.length - 4;
+  $('hud').innerHTML = `<span class="st"><span class="shop">Workbench</span><i>${dayName(s.day)}, day ${s.day}</i></span>` + st(`${game.hoursLeft()} of ${BENCH_HOURS}`, 'bench hours left', 'cash')
+    + metals.slice(0, 4).map(([k, g]) => st(`<span class="mt" style="--c:${hex(METALS[k]?.color ?? 0xcccccc)}">${Math.round(g * 10) / 10}g</span>`, (METALS[k]?.name ?? k).replace('Sterling silver', 'silver').replace(' yellow gold', ' yellow').replace(' white gold', ' white').replace(' rose gold', ' rose').toLowerCase())).join('')
+    + (more > 0 ? st('+' + more, 'more metals') : '') + st(s.stones.length, 'stones') + st('$' + game.caseValue().toLocaleString(), 'on display');
   const act = $('act');
   if (mode === 'live' || mode === 'intro') { act.style.display = ''; act.disabled = mode !== 'live'; act.innerHTML = game.stage().verb + '<kbd>Space</kbd>'; }
-  else if (mode === 'pick' && !bookOpen()) { act.style.display = ''; act.disabled = false; act.innerHTML = '📖 Open the pattern book<kbd>Space</kbd>'; }
+  else if (mode === 'pick' && !bookOpen()) { act.style.display = ''; act.disabled = false; act.innerHTML = icon('book') + 'Open the pattern book<kbd>Space</kbd>'; }
   else act.style.display = 'none';
   $('sketch').style.display = mode === 'pick' && !bookOpen() && !studioOpen() ? '' : 'none';
   let log = r.log;
@@ -1080,7 +1063,7 @@ const tutV = new THREE.Vector3();
 function bookOnScreen() { bookG.getWorldPosition(tutV); tutV.y += BOOK.h; tutV.project(camera); return tutV.z > 1 || book3d.away ? null : { x: (tutV.x + 1) / 2 * innerWidth, y: (1 - tutV.y) / 2 * innerHeight }; }
 function teach() {
   const T = tutorial, crafting = () => mode === 'intro' || mode === 'live' || mode === 'result';
-  T.placeAt(bookOpen() ? [{ left: 14, bottom: 18 }, { right: 14, top: 96 }] : [{ left: 14, bottom: 18 }, { left: 14, top: 140 }]); // open book: bottom-left, clear of the Craft button
+  T.placeAt(bookOpen() ? [{ left: 14, bottom: 18 }, { right: 14, top: 96 }] : [{ left: 14, bottom: 18 }, { left: 14, below: 14 }]); // open book: bottom-left, clear of the Craft button
   if (studioOpen()) return; // the sketch pad has its own tips
   if (mode === 'pick' && !bookOpen()) {
     if (!game.designs().length) T.tip('benchEmpty', { at: '#sketch', stale: () => mode !== 'pick' || bookOpen() || studioOpen() });
@@ -1095,7 +1078,7 @@ const tipPause = () => tutorial.current === 'benchStage' && (mode === 'intro' ||
 addEventListener('tutorial:on', () => { if (window.__ready) syncUI(); });
 let verdictT = 0;
 function showVerdict(res) {
-  const v = $('verdict'), col = ['#a8221a', '#a8621a', '#1e5a3e', '#1e5a3e'][res.p];
+  const v = $('verdict'), col = ['#ff9d92', '#f0c27a', '#a5e0bd', '#f0d08a'][res.p];
   const sub = res.overheat ? 'the joint melted' : res.chipped ? 'stone chipped!' : res.cold ? 'cold joint' : game.stage().label;
   v.innerHTML = `<small>${sub}</small><span style="color:${col}">${PTS[res.p]}${res.p === 3 ? '!' : ''}</span>`;
   v.classList.add('on'); verdictT = 1.3;
@@ -1105,8 +1088,8 @@ function renderCard() {
   const col = { Masterwork: '#1e5a3e', Fine: '#2f5fb8', Standard: '#7a5a20', Rough: '#a8221a' }[f.grade];
   const rows = plan.stages.map((st, i) => { const x = r.results[i]; return `<div class="row"><span>${st.label}${x.overheat ? ' <span style="color:#a8221a">(melted)</span>' : x.chipped ? ' <span style="color:#a8221a">(chipped)</span>' : ''}</span><span style="color:${x.p >= 2 ? '#1e5a3e' : '#a8221a'}">${PTS[x.p]} · ${x.p}</span></div>`; }).join('');
   const mname = (METALS[d.metal]?.name ?? d.metal).toLowerCase();
-  const math = `<div>Stones $${plan.stoneValue} + ${mname} ${plan.metalGrams} g $${plan.metalValue} + design $${plan.premium} = <u>$${plan.baseValue}</u></div>`
-    + `<div>$${plan.baseValue} × ${f.grade} ×${f.mult}` + (f.chipped ? ` × chipped ×${CHIP_MULT}` : '') + ` ≈ <b>$${f.value}</b></div>`;
+  const math = `<div>Stones $${plan.stoneValue.toLocaleString()} + ${mname} ${plan.metalGrams} g $${plan.metalValue.toLocaleString()} + design $${plan.premium.toLocaleString()} = <u>$${plan.baseValue.toLocaleString()}</u></div>`
+    + `<div>$${plan.baseValue.toLocaleString()} × ${f.grade} ×${f.mult}` + (f.chipped ? ` × chipped ×${CHIP_MULT}` : '') + ` ≈ <b>$${f.value.toLocaleString()}</b></div>`;
   card.innerHTML = `<h2>${d.name}</h2><div class="sub">Craftsmanship ${Math.round(f.q * 100)}% · ${r.results.reduce((a, x) => a + x.p, 0)} of ${3 * r.results.length} points</div>
     <div class="stamp pre" id="stamp" style="color:${col}">${f.grade}</div>${rows}
     <div class="math">${math}</div>
@@ -1190,10 +1173,11 @@ function frame() {
   if (work.visible) { tmpV.copy(work.position).add(V(-0.09, 0.1, 0)).project(camera); const v = $('verdict'); v.style.left = ((tmpV.x + 1) / 2) * innerWidth + 'px'; v.style.top = ((1 - tmpV.y) / 2) * innerHeight + 'px'; }
   camera.position.lerp(camGoal.pos, 1 - Math.exp(-dt * 3)); camLook.lerp(camGoal.look, 1 - Math.exp(-dt * 3)); camera.lookAt(camLook);
   lampLight.intensity = 9 + Math.sin(t * 7) * 0.08;
-  if (!studioOpen()) renderer.render(scene, camera); // the sketch pad covers the bench: let it have the GPU
+  motes.userData.update(t);
+  if (!studioOpen()) fx3.render(scene, camera); // the sketch pad covers the bench: let it have the GPU
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); placeGauge(); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fx3.resize(); placeGauge(); });
 
 // ---------- test hook ----------
 window.__bench = {
@@ -1219,7 +1203,7 @@ window.__bench = {
 };
 
 (async () => {
-  try { await Promise.all([document.fonts.load('30px "Patrick Hand"'), document.fonts.load('900 30px Nunito')]); } catch (e) { /* fonts optional */ }
+  try { await fontsReady(); } catch (e) { /* fonts optional */ }
   placeGauge(); work.visible = false;
   redraw(bookCoverTex, bookCoverTex.userData.draw); // now that the hand font is in
   buildBookTabs(); syncUI();

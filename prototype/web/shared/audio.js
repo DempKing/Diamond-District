@@ -110,11 +110,6 @@ export function soundControls(doc = document) {
   wrap.append(row('Music', 'music'), row('Effects', 'sfx'), ml);
   return wrap;
 }
-export const SOUND_CSS = `.dd-sound{display:flex;flex-direction:column;gap:6px;font:800 14px Nunito,system-ui,sans-serif}
-.dd-sound label{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.dd-sound input[type=range]{flex:1;max-width:190px;accent-color:#c8962e}
-.dd-sound .mute{justify-content:flex-start;font-weight:700}`;
-
 window.__audio = { get state() { return ctx?.state || 'none'; }, get track() { return current?.name || null; }, get wanted() { return wanted; }, prefs };
 
 /** Short synthesised sounds with no audio file: 'pick' (pick on rock), 'clink' (pick on crystal), 'rubble' (falling stones).

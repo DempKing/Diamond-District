@@ -24,7 +24,7 @@ const TIPS = {
   midday: { title: 'Midday: make something', text: 'No visitors until you open the shop. Go through the <b>workshop door</b> (or click the <b>design book</b>) to design a piece and craft it right there at the workbench, using metal and stones you own.' },
   middayDoor: { title: 'The workshop', text: 'At the workbench you sketch a piece and craft it in one go. Saved patterns wait in the pattern book. Finished pieces go in your display case to sell.' },
   openShop: { title: 'Open the shop', text: 'When you’re done making things, press <b>Open the shop</b>. Buyers, commissions and walk-in sellers come in the afternoon.' },
-  afternoon: { title: 'The display case', text: 'Buyers look at the pieces in the <b>display case</b> on the window sill and ask about the one that suits them. An empty case means no sales, so keep it stocked.' },
+  afternoon: { title: 'The display case', text: 'Buyers look at the pieces in your <b>display cases</b> and ask about the one that suits them. An empty case means no sales, so keep it stocked.' },
   quote: { title: 'Name your price', text: 'They want a piece. Pick a quote: a low price sells for sure, a high one may get a counteroffer or a walk-out. Better reputation means people pay more.' },
   counter: { title: 'A counteroffer', text: '<b>Accept</b> their price, <b>Hold</b> at yours (they may give in if you’re close), or say <b>No deal</b>.' },
   noMatch: { title: 'Nothing they like', text: 'This buyer didn’t find anything for their taste or budget. A wider mix of pieces in the case (metals, stones, prices) catches more buyers.' },
@@ -54,29 +54,6 @@ const TIPS = {
   catHome: { title: 'Your shop cat', text: 'Your cat sleeps on its bed by the shop window all day. Tap it any time for a purr.' },
 };
 
-const CSS = `
-.ddt-card{position:fixed;z-index:65;width:min(330px,86vw);background:#fff7c8;color:#22181a;border:3px solid #160f0c;border-radius:4px;
-  box-shadow:5px 6px 0 rgba(0,0,0,.45);padding:12px 16px 12px;font:400 18px/1.22 'Patrick Hand',cursive;transform:rotate(-.8deg);display:none}
-.ddt-card.on{display:block;animation:ddtIn .25s ease-out}
-@keyframes ddtIn{from{opacity:0;transform:translateY(8px) rotate(-.8deg)}}
-.ddt-card:before{content:'';position:absolute;top:-11px;left:50%;width:84px;height:20px;margin-left:-42px;background:rgba(232,215,160,.9);transform:rotate(-3deg);box-shadow:0 1px 2px rgba(0,0,0,.2)}
-.ddt-kick{font:900 11px Nunito,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7a2e1e}
-.ddt-title{font-size:26px;line-height:1.05;margin:1px 0 5px}
-.ddt-text b{font-weight:400;color:#7a2e1e;text-decoration:underline;text-decoration-color:rgba(122,46,30,.35)}
-.ddt-btns{display:flex;gap:8px;margin-top:10px;align-items:center}
-.ddt-btns button{font:900 14px Nunito,system-ui,sans-serif;padding:6px 14px;border-radius:9px;border:2px solid #160f0c;cursor:pointer;box-shadow:0 3px 0 #160f0c;background:#e8b83e;color:#160f0c}
-.ddt-btns button:active{transform:translateY(2px);box-shadow:0 1px 0 #160f0c}
-.ddt-btns .skip{background:transparent;border-color:transparent;box-shadow:none;color:#6a5a4e;font-weight:800;font-size:13px;padding:6px 4px;text-decoration:underline}
-.ddt-btns .n{margin-left:auto;font:800 12px Nunito,system-ui,sans-serif;color:#8a7a6a}
-.ddt-ring{position:fixed;z-index:64;pointer-events:none;border:3px solid #ffd27a;border-radius:14px;box-shadow:0 0 0 3px rgba(22,15,12,.55),0 0 18px rgba(255,210,122,.8);
-  display:none;animation:ddtPulse 1.2s ease-in-out infinite}
-.ddt-ring.pt{border-radius:50%}
-@keyframes ddtPulse{50%{transform:scale(1.08);opacity:.7}}
-.ddt-toast{position:fixed;z-index:66;left:50%;bottom:90px;transform:translateX(-50%);background:#fbf5e6;border:2px solid #160f0c;border-radius:8px;padding:6px 14px;
-  font:800 14px Nunito,system-ui,sans-serif;color:#22181a;box-shadow:0 3px 0 rgba(0,0,0,.4);opacity:0;transition:opacity .25s;pointer-events:none}
-.ddt-toast.on{opacity:1}
-`;
-
 // ---------- progress, one record per save slot (separate from the save so scenes can't overwrite it) ----------
 const slotNow = () => activeSlot() || 1;
 function read() {
@@ -85,10 +62,9 @@ function read() {
 }
 function write(t) { try { localStorage.setItem(tutorialKey(slotNow()), JSON.stringify(t)); } catch {} }
 
-let els = null, current = null, queue = [], spots = [{ left: 14, top: 140 }], avoid = null, spotI = 0, raf = 0, toastT = 0;
+let els = null, current = null, queue = [], spots = [{ left: 14, below: 14 }], avoid = null, spotI = 0, raf = 0, toastT = 0;
 function mount() {
   if (els) return els;
-  if (!document.getElementById('ddt-style')) { const st = document.createElement('style'); st.id = 'ddt-style'; st.textContent = CSS; document.head.appendChild(st); }
   const card = document.createElement('div'); card.className = 'ddt-card'; card.id = 'ddt-card'; card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
   const toast = document.createElement('div'); toast.className = 'ddt-toast';
   document.body.append(card, toast);
@@ -97,10 +73,10 @@ function mount() {
   els = { card, rings: [], toast };
   return els;
 }
-// Where the card can sit: numbers in px from the named edges; `center: true` centres it across the screen.
+// Where the card can sit: numbers in px from the named edges; `below` counts from under the top bar; `center: true` centres it across the screen.
 function spotRect(sp, w, h) {
   const x = sp.center ? (innerWidth - w) / 2 : sp.left != null ? sp.left : innerWidth - sp.right - w;
-  const y = sp.top != null ? sp.top : innerHeight - sp.bottom - h;
+  const y = sp.below != null ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top')) || 0) + sp.below : sp.top != null ? sp.top : innerHeight - sp.bottom - h;
   return { left: x, top: y, right: x + w, bottom: y + h };
 }
 function place(i) {
@@ -170,7 +146,7 @@ function show(entry) {
   card.querySelector('.ddt-title').textContent = tip.title;
   card.querySelector('.ddt-text').innerHTML = tip.text; // trusted, from TIPS above
   card.querySelector('.ok').onclick = () => { sfx('click'); done(); };
-  card.querySelector('.skip').onclick = () => { sfx('click'); tutorial.setOff(true); flash('Tips are off. Turn them back on from the ☰ menu.'); };
+  card.querySelector('.skip').onclick = () => { sfx('click'); tutorial.setOff(true); flash('Tips are off. Turn them back on from the menu.'); };
   card.classList.remove('on'); void card.offsetWidth; card.classList.add('on');
   spotI = 0; dodge(current.at ? targetBoxes(current.at) : []);
   sfx('page');

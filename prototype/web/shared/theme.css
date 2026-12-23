@@ -1,0 +1,134 @@
+:root {
+  --f-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='11.0,0.0 49.0,0.0 60.0,11.0 60.0,49.0 49.0,60.0 11.0,60.0 0.0,49.0 0.0,11.0' fill='%232b1c07' /%3E%3Cpolygon points='11.6,1.5 48.4,1.5 46.5,6.0 13.5,6.0' fill='%23eed8ab' stroke='%23eed8ab' stroke-width='.4'/%3E%3Cpolygon points='48.4,1.5 58.5,11.6 54.0,13.5 46.5,6.0' fill='%23deb55e' stroke='%23deb55e' stroke-width='.4'/%3E%3Cpolygon points='58.5,11.6 58.5,48.4 54.0,46.5 54.0,13.5' fill='%23ba913a' stroke='%23ba913a' stroke-width='.4'/%3E%3Cpolygon points='58.5,48.4 48.4,58.5 46.5,54.0 54.0,46.5' fill='%23a17e33' stroke='%23a17e33' stroke-width='.4'/%3E%3Cpolygon points='48.4,58.5 11.6,58.5 13.5,54.0 46.5,54.0' fill='%2394732e' stroke='%2394732e' stroke-width='.4'/%3E%3Cpolygon points='11.6,58.5 1.5,48.4 6.0,46.5 13.5,54.0' fill='%23af8937' stroke='%23af8937' stroke-width='.4'/%3E%3Cpolygon points='1.5,48.4 1.5,11.6 6.0,13.5 6.0,46.5' fill='%23d2a442' stroke='%23d2a442' stroke-width='.4'/%3E%3Cpolygon points='1.5,11.6 11.6,1.5 13.5,6.0 6.0,13.5' fill='%23e6c582' stroke='%23e6c582' stroke-width='.4'/%3E%3Cpolygon points='13.5,6.0 46.5,6.0 54.0,13.5 54.0,46.5 46.5,54.0 13.5,54.0 6.0,46.5 6.0,13.5' fill='%23d9a944' /%3E%3C/svg%3E");
+  --f-ivory: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='11.0,0.0 49.0,0.0 60.0,11.0 60.0,49.0 49.0,60.0 11.0,60.0 0.0,49.0 0.0,11.0' fill='%232a211b' /%3E%3Cpolygon points='11.6,1.5 48.4,1.5 46.5,6.0 13.5,6.0' fill='%23fdfbf6' stroke='%23fdfbf6' stroke-width='.4'/%3E%3Cpolygon points='48.4,1.5 58.5,11.6 54.0,13.5 46.5,6.0' fill='%23f6eedc' stroke='%23f6eedc' stroke-width='.4'/%3E%3Cpolygon points='58.5,11.6 58.5,48.4 54.0,46.5 54.0,13.5' fill='%23dcd3be' stroke='%23dcd3be' stroke-width='.4'/%3E%3Cpolygon points='58.5,48.4 48.4,58.5 46.5,54.0 54.0,46.5' fill='%23c9c1ae' stroke='%23c9c1ae' stroke-width='.4'/%3E%3Cpolygon points='48.4,58.5 11.6,58.5 13.5,54.0 46.5,54.0' fill='%23beb7a5' stroke='%23beb7a5' stroke-width='.4'/%3E%3Cpolygon points='11.6,58.5 1.5,48.4 6.0,46.5 13.5,54.0' fill='%23d4cbb7' stroke='%23d4cbb7' stroke-width='.4'/%3E%3Cpolygon points='1.5,48.4 1.5,11.6 6.0,13.5 6.0,46.5' fill='%23efe5ce' stroke='%23efe5ce' stroke-width='.4'/%3E%3Cpolygon points='1.5,11.6 11.6,1.5 13.5,6.0 6.0,13.5' fill='%23f9f4e8' stroke='%23f9f4e8' stroke-width='.4'/%3E%3Cpolygon points='13.5,6.0 46.5,6.0 54.0,13.5 54.0,46.5 46.5,54.0 13.5,54.0 6.0,46.5 6.0,13.5' fill='%23f4ead3' /%3E%3C/svg%3E");
+  --f-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='11.0,0.0 49.0,0.0 60.0,11.0 60.0,49.0 49.0,60.0 11.0,60.0 0.0,49.0 0.0,11.0' fill='%2306110d' /%3E%3Cpolygon points='11.6,1.5 48.4,1.5 46.5,6.0 13.5,6.0' fill='%2362877d' stroke='%2362877d' stroke-width='.4'/%3E%3Cpolygon points='48.4,1.5 58.5,11.6 54.0,13.5 46.5,6.0' fill='%23306153' stroke='%23306153' stroke-width='.4'/%3E%3Cpolygon points='58.5,11.6 58.5,48.4 54.0,46.5 54.0,13.5' fill='%231b483b' stroke='%231b483b' stroke-width='.4'/%3E%3Cpolygon points='58.5,48.4 48.4,58.5 46.5,54.0 54.0,46.5' fill='%23173e33' stroke='%23173e33' stroke-width='.4'/%3E%3Cpolygon points='48.4,58.5 11.6,58.5 13.5,54.0 46.5,54.0' fill='%2315392f' stroke='%2315392f' stroke-width='.4'/%3E%3Cpolygon points='11.6,58.5 1.5,48.4 6.0,46.5 13.5,54.0' fill='%23194438' stroke='%23194438' stroke-width='.4'/%3E%3Cpolygon points='1.5,48.4 1.5,11.6 6.0,13.5 6.0,46.5' fill='%231e5143' stroke='%231e5143' stroke-width='.4'/%3E%3Cpolygon points='1.5,11.6 11.6,1.5 13.5,6.0 6.0,13.5' fill='%23477366' stroke='%23477366' stroke-width='.4'/%3E%3Cpolygon points='13.5,6.0 46.5,6.0 54.0,13.5 54.0,46.5 46.5,54.0 13.5,54.0 6.0,46.5 6.0,13.5' fill='%231f5445' /%3E%3C/svg%3E");
+  --f-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='11.0,0.0 49.0,0.0 60.0,11.0 60.0,49.0 49.0,60.0 11.0,60.0 0.0,49.0 0.0,11.0' fill='%231f070b' /%3E%3Cpolygon points='11.6,1.5 48.4,1.5 46.5,6.0 13.5,6.0' fill='%23a2666f' stroke='%23a2666f' stroke-width='.4'/%3E%3Cpolygon points='48.4,1.5 58.5,11.6 54.0,13.5 46.5,6.0' fill='%23843540' stroke='%23843540' stroke-width='.4'/%3E%3Cpolygon points='58.5,11.6 58.5,48.4 54.0,46.5 54.0,13.5' fill='%2368202a' stroke='%2368202a' stroke-width='.4'/%3E%3Cpolygon points='58.5,48.4 48.4,58.5 46.5,54.0 54.0,46.5' fill='%235b1c24' stroke='%235b1c24' stroke-width='.4'/%3E%3Cpolygon points='48.4,58.5 11.6,58.5 13.5,54.0 46.5,54.0' fill='%23531921' stroke='%23531921' stroke-width='.4'/%3E%3Cpolygon points='11.6,58.5 1.5,48.4 6.0,46.5 13.5,54.0' fill='%23631e28' stroke='%23631e28' stroke-width='.4'/%3E%3Cpolygon points='1.5,48.4 1.5,11.6 6.0,13.5 6.0,46.5' fill='%2376242f' stroke='%2376242f' stroke-width='.4'/%3E%3Cpolygon points='1.5,11.6 11.6,1.5 13.5,6.0 6.0,13.5' fill='%23924c56' stroke='%23924c56' stroke-width='.4'/%3E%3Cpolygon points='13.5,6.0 46.5,6.0 54.0,13.5 54.0,46.5 46.5,54.0 13.5,54.0 6.0,46.5 6.0,13.5' fill='%237a2531' /%3E%3C/svg%3E");
+  --f-panel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='18.0,0.0 42.0,0.0 60.0,18.0 60.0,42.0 42.0,60.0 18.0,60.0 0.0,42.0 0.0,18.0' fill='%2307100d' /%3E%3Cpolygon points='18.5,1.2 41.5,1.2 58.8,18.5 58.8,41.5 41.5,58.8 18.5,58.8 1.2,41.5 1.2,18.5' fill='%23cfa04a' /%3E%3Cpolygon points='19.3,3.2 40.7,3.2 56.8,19.3 56.8,40.7 40.7,56.8 19.3,56.8 3.2,40.7 3.2,19.3' fill='%2307100d' /%3E%3Cpolygon points='19.5,3.6 40.5,3.6 56.4,19.5 56.4,40.5 40.5,56.4 19.5,56.4 3.6,40.5 3.6,19.5' fill='%2311271f' fill-opacity='1'/%3E%3Cpolygon points='21.1,7.5 38.9,7.5 52.5,21.1 52.5,38.9 38.9,52.5 21.1,52.5 7.5,38.9 7.5,21.1' fill='none' stroke='%237d6a3a' stroke-width='1'/%3E%3C/svg%3E");
+  --f-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='18.0,0.0 42.0,0.0 60.0,18.0 60.0,42.0 42.0,60.0 18.0,60.0 0.0,42.0 0.0,18.0' fill='%231a130c' /%3E%3Cpolygon points='18.5,1.2 41.5,1.2 58.8,18.5 58.8,41.5 41.5,58.8 18.5,58.8 1.2,41.5 1.2,18.5' fill='%23b98d3c' /%3E%3Cpolygon points='19.3,3.2 40.7,3.2 56.8,19.3 56.8,40.7 40.7,56.8 19.3,56.8 3.2,40.7 3.2,19.3' fill='%231a130c' /%3E%3Cpolygon points='19.5,3.6 40.5,3.6 56.4,19.5 56.4,40.5 40.5,56.4 19.5,56.4 3.6,40.5 3.6,19.5' fill='%23f7f0df' fill-opacity='1'/%3E%3Cpolygon points='21.1,7.5 38.9,7.5 52.5,21.1 52.5,38.9 38.9,52.5 21.1,52.5 7.5,38.9 7.5,21.1' fill='none' stroke='%23d8c18d' stroke-width='1'/%3E%3C/svg%3E");
+  --f-chip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='9.3,0.7 50.7,0.7 59.3,9.3 59.3,50.7 50.7,59.3 9.3,59.3 0.7,50.7 0.7,9.3' fill='%23fffaf0' stroke='%23b9a57c' stroke-width='1.4' fill-opacity='1'/%3E%3C/svg%3E");
+  --f-chip-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='9.3,0.7 50.7,0.7 59.3,9.3 59.3,50.7 50.7,59.3 9.3,59.3 0.7,50.7 0.7,9.3' fill='%231f5445' stroke='%23123229' stroke-width='1.4' fill-opacity='1'/%3E%3C/svg%3E");
+  --f-row: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='10.3,0.7 49.7,0.7 59.3,10.3 59.3,49.7 49.7,59.3 10.3,59.3 0.7,49.7 0.7,10.3' fill='%23fffbf2' stroke='%23d3c09a' stroke-width='1.4' fill-opacity='1'/%3E%3C/svg%3E");
+  --f-row-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='10.4,1.0 49.6,1.0 59.0,10.4 59.0,49.6 49.6,59.0 10.4,59.0 1.0,49.6 1.0,10.4' fill='%23fff3d2' stroke='%23c4933a' stroke-width='2' fill-opacity='1'/%3E%3C/svg%3E");
+  --f-row-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='10.4,0.9 49.6,0.9 59.1,10.4 59.1,49.6 49.6,59.1 10.4,59.1 0.9,49.6 0.9,10.4' fill='%23fff4ef' stroke='%23a8323a' stroke-width='1.8' fill-opacity='1'/%3E%3C/svg%3E");
+  --f-plate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='8.3,0.7 51.7,0.7 59.3,8.3 59.3,51.7 51.7,59.3 8.3,59.3 0.7,51.7 0.7,8.3' fill='%230f231c' stroke='%23b98d3c' stroke-width='1.4' fill-opacity='0.94'/%3E%3C/svg%3E");
+  --f-plate-ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='8.3,0.7 51.7,0.7 59.3,8.3 59.3,51.7 51.7,59.3 8.3,59.3 0.7,51.7 0.7,8.3' fill='%231f5445' stroke='%23e2bc68' stroke-width='1.4' fill-opacity='1'/%3E%3C/svg%3E");
+  --f-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='10.3,0.7 49.7,0.7 59.3,10.3 59.3,49.7 49.7,59.3 10.3,59.3 0.7,49.7 0.7,10.3' fill='%231a3a30' stroke='%234b6a5b' stroke-width='1.4' fill-opacity='1'/%3E%3C/svg%3E");
+  --f-dark-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpolygon points='10.4,1.0 49.6,1.0 59.0,10.4 59.0,49.6 49.6,59.0 10.4,59.0 1.0,49.6 1.0,10.4' fill='%232a5c4c' stroke='%23e2bc68' stroke-width='2' fill-opacity='1'/%3E%3C/svg%3E");
+}
+/* The look of every screen's UI. A prewar New York jeweler: bottle green enamel, aged brass, ivory card, oxblood ink.
+   Panels, buttons and rows are cut like emeralds: chamfered corners drawn as 9-slice frames (the --f-* variables above,
+   generated art, so the corners stay crisp at any size). Fonts are local files. Icons come from icons.js. */
+@font-face { font-family: Limelight; src: url(fonts/limelight.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Jost; src: url(fonts/jost.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Patrick Hand'; src: url(fonts/patrick-hand.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: VT323; src: url(fonts/vt323.woff2) format('woff2'); font-display: swap; }
+:root {
+  --ink: #241a14; --ink-2: #5f4f41; --ivory: #f5edda; --paper: #f7f0df; --line: #dccba4;
+  --enamel: #11271f; --enamel-2: #1a3a30; --brass: #d9a944; --brass-2: #f0d08a; --red: #96283a; --green: #1f5e4b;
+  --title: Limelight, Georgia, serif; --type: Jost, system-ui, sans-serif; --hand: 'Patrick Hand', cursive; --top: 60px;
+}
+* { -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #0b1210; overflow: hidden; font-family: var(--type); color: var(--ink); -webkit-text-size-adjust: 100%; }
+button, input, select { font-family: var(--type); }
+button { touch-action: manipulation; }
+#stage { position: fixed; inset: 0; } #stage canvas { display: block; touch-action: none; }
+.ic { flex: none; vertical-align: -4px; }
+.loading { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: #0d1d17; color: var(--brass-2); font: 26px var(--title); }
+
+/* ---------- buttons ---------- */
+.b, .actions button, .actions a, .ledger-btns button, .ls-act button, .ls-x, .card button, .page .craft, .shut, .intro button, .ddm-list button, .ddo-x, .ddg-x, .ddo-acts a, .ddg-acts button, .ddt-btns button, .ddc-bar button, .ddc-btns button, .backbtn, .menu button {
+  box-sizing: border-box; min-height: 46px; margin: 0; padding: 0 8px; border: 12px solid transparent; border-width: 8px 12px; border-image: var(--f-ivory) 14 fill / 11px; background: none; border-radius: 0;
+  color: var(--ink); font: 600 17px/1.1 var(--type); text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); transition: filter .12s, transform .08s; -webkit-user-select: none; user-select: none; }
+@media (hover: hover) { .b:hover, .actions button:hover, .actions a:hover, .ledger-btns button:hover, .ls-act button:hover, .card button:hover, .page .craft:hover, .intro button:hover, .ddm-list button:hover, .ddo-acts a:hover, .ddg-acts button:hover, .ddt-btns button:hover, .ddc-bar button:hover, .ddc-btns button:hover, .backbtn:hover, .menu button:hover { filter: brightness(1.07) drop-shadow(0 3px 5px rgba(0,0,0,.45)); } }
+.actions button:active, .actions a:active, .ledger-btns button:active, .ls-act button:active, .card button:active, .page .craft:active, .intro button:active, .ddm-list button:active, .ddo-acts a:active, .ddg-acts button:active, .ddt-btns button:active, .ddc-bar button:active, .ddc-btns button:active, .backbtn:active, .menu button:active { transform: translateY(1px) scale(.985); filter: brightness(.95); }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--brass-2); outline-offset: 2px; }
+.actions .buy, .actions .go, .actions .save, .ledger-btns .go, .ls-act button, .card .go, .page .craft, .intro button, .ddm-list .primary, .ddo-acts .go, .ddt-btns button, .ddc-bar .go, .ddc-btns .go, .menu .primary { border-image-source: var(--f-gold); color: #2a1a05; font-weight: 700; }
+.actions .pass, .ddm-list .danger, .menu .danger { border-image-source: var(--f-red); color: #fbe9dc; }
+.backbtn, .actions .bench { border-image-source: var(--f-green); color: #f3e7c8; }
+button:disabled, .off:is(a) { cursor: default; opacity: .5; }
+
+/* ---------- the top bar: menu, orders and gems on the left, the shop's numbers, then ways out ---------- */
+.dd-top { position: fixed; z-index: 40; left: 0; right: 0; top: 0; box-sizing: border-box; padding: 6px 10px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
+  background: linear-gradient(#16322a, #0f231c); color: var(--ivory); border-bottom: 1.5px solid #c4933a; box-shadow: 0 3px 0 #07100d, 0 4px 0 #7d6a3a, 0 10px 22px rgba(0,0,0,.4); }
+.dd-nav { display: flex; gap: 2px; }
+.dd-nav button { position: relative; min-width: 52px; height: 44px; padding: 2px 6px 0; border: 0; background: none; color: var(--ivory); font: 500 12.5px/1 var(--type); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.dd-nav button:hover, .dd-nav button:active { color: var(--brass-2); }
+.dd-nav .n { position: absolute; top: 0; right: 4px; min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: var(--brass); color: #2a1a05; font: 700 12px/17px var(--type); font-variant-numeric: tabular-nums; }
+.dd-nav .n.zero { display: none; } .dd-nav .urgent .n { background: #c33a48; color: #fff; }
+.hud { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: nowrap; }
+.hud .shop { font: 19px/1.05 var(--title); color: var(--brass-2); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; line-height: 1; }
+.st b { font: 600 16px/1 var(--type); color: #fff8e6; font-variant-numeric: tabular-nums; } .st i { font: 400 12.5px/1 var(--type); color: #a9bfae; }
+.st.cash b { font-size: 20px; font-weight: 700; color: var(--brass-2); }
+.st .mt { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; } .st .mt:last-child { margin: 0; }
+.mt::before { content: ''; width: 11px; height: 8px; background: var(--c); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%); }
+.phases { display: flex; align-items: center; gap: 3px; } .phases .ph { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 5px; color: #9db8a9; font: 600 15px/1 var(--type); white-space: nowrap; }
+.phases .ph.was { color: #a68c4e; } .phases .ph.on { padding: 0 6px; border: 4px solid transparent; border-width: 3px 7px; height: 26px; border-image: var(--f-dark-on) 12 fill / 9px; color: #fff3d0; } .phases .ph.on .ic { color: var(--brass-2); }
+.dd-out { display: flex; gap: 8px; } .dd-out .backbtn { position: static; min-height: 42px; font-size: 16px; }
+/* upright: the name and the day's parts share the first row with the menus, the numbers get the second */
+@media (max-width: 1000px) {
+  .dd-top { justify-content: space-between; } .dd-top::after { content: ''; order: 2; flex: 1 0 100%; height: 0; }
+  .hud { display: contents; } .hud > * { order: 3; margin: 0 4px; } .hud > :first-child { order: 0; margin-right: auto; } .hud > .phases { order: 1; } .dd-out { order: 1; }
+  .hud .shop { font-size: 23px; } .embed .dd-top::after { display: none; }
+}
+.embed .dd-top { padding-left: 16px; }
+
+/* ---------- ivory cards and dark panels ---------- */
+.ledger, #lease, .ddm-card, .ddo-card, .ddg-card, .ddc-card, .card, .intro .c, .ticket, .pad, .find { box-sizing: border-box; border: 18px solid transparent; border-image: var(--f-paper) 22 fill / 20px; background: none; color: var(--ink); font-family: var(--type); filter: drop-shadow(0 14px 26px rgba(0,0,0,.5)); }
+.ledger h2, #lease h2, .ddm-h, .ddo-h, .ddg-h, .ddc-card h2, .card h2, .intro h2, .ticket h2, .pad h1, .page h2 { margin: 0; font: 400 30px/1.08 var(--title); color: var(--red); text-wrap: balance; }
+.ddm-sub, .ddo-sub, .ddg-sub, .ls-note { margin: 4px 0 12px; font: 400 16px/1.35 var(--type); color: var(--ink-2); }
+.sec, .ddg-sec, .page .lab { font: 700 16px/1.2 var(--type); color: var(--green); margin: 14px 0 5px; }
+.ddm-veil, .ddo-veil, .ddg-veil, .ddc-veil, .intro { position: fixed; inset: 0; z-index: 70; display: none; align-items: center; justify-content: center; background: rgba(5,12,9,.66); }
+.ddm-veil.on, .ddo-veil.on, .ddg-veil.on, .ddc-veil.on, .intro.on { display: flex; animation: ddFade .18s ease-out; }
+@keyframes ddFade { from { opacity: 0; } } @keyframes ddRise { from { opacity: 0; transform: translateY(10px); } }
+.ddo-x, .ddg-x, .ls-x, .shut { position: absolute; right: 3px; top: 3px; width: 44px; min-height: 44px; padding: 0; }
+.ls-x { position: static; }
+
+/* the in-game menu */
+.ddm-card { width: min(420px, 94vw); max-height: 94vh; overflow: auto; padding: 4px 6px; }
+.ddm-list { display: flex; flex-direction: column; gap: 6px; } .ddm-list button, .menu .list button { justify-content: flex-start; width: 100%; }
+.ddm-row { display: flex; gap: 6px; } .ddm-row button { flex: 1; } .ddm-sep { height: 5px; }
+.ddm-foot { margin-top: 10px; font-size: 15px; color: var(--ink-2); } .ddm-confirm p { font-size: 18px; margin: 8px 0 14px; }
+.dd-sound { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; font: 500 16px var(--type); }
+.dd-sound label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; } .dd-sound input[type=range] { flex: 1; max-width: 220px; accent-color: var(--green); } .dd-sound .mute { justify-content: flex-start; } .dd-sound input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); }
+
+/* orders */
+.ddo-card { width: min(600px, 95vw); max-height: 88vh; overflow: auto; padding: 2px 8px; position: relative; }
+.ddo-ord, .ddg-row, .ls-card { border: 10px solid transparent; border-image: var(--f-row) 14 fill / 11px; padding: 3px 6px; margin: 10px 0; }
+.ddo-ord.urgent { border-image-source: var(--f-row-red); }
+.ddo-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .ddo-name { font: 700 20px/1.15 var(--type); } .ddo-due { font: 600 15px var(--type); white-space: nowrap; color: var(--green); } .urgent .ddo-due { color: var(--red); }
+.ddo-what { font-size: 16px; color: var(--ink-2); } .ddo-bar { height: 5px; background: #e8dabb; margin: 8px 0; } .ddo-bar i { display: block; height: 100%; background: var(--green); } .urgent .ddo-bar i { background: var(--red); }
+.ddo-need, .need { display: flex; gap: 8px; font-size: 16.5px; line-height: 1.25; padding: 3px 0; } .ddo-need b, .need b { flex: none; color: #a7792a; } .ddo-need.done, .need.done { color: var(--green); } .done b { color: var(--green) !important; }
+.ddo-need small, .need small { display: block; font-size: 15px; color: var(--ink-2); }
+.ddo-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; } .ddo-empty, .ddg-empty, .page .none { font-size: 17px; line-height: 1.4; color: var(--ink-2); margin: 12px 0; }
+
+/* gems, cutters, lab */
+.ddg-card { width: min(700px, 96vw); max-height: 88vh; overflow: auto; padding: 2px 8px; position: relative; }
+.ddg-tabs { display: flex; gap: 6px; margin: 4px 0 8px; flex-wrap: wrap; }
+.ddg-tabs button, .chip { min-height: 40px; padding: 0 8px; border: 7px solid transparent; border-image: var(--f-chip) 12 fill / 9px; background: none; color: var(--ink); font: 500 16px/1.1 var(--type); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.ddg-tabs .on, .chip.on { border-image-source: var(--f-chip-on); color: #fff3d0; font-weight: 600; }
+.ddg-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .ddg-row.off { opacity: .62; }
+.ddg-nm { font: 600 18px/1.2 var(--type); } .ddg-meta, .ddg-quip { font: 400 15.5px/1.35 var(--type); color: var(--ink-2); } .ddg-quip { font-style: italic; }
+.ddg-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 48%; } .ddg-acts button { min-height: 44px; font-size: 15px; padding: 0 3px; } .ddg-acts .loss { border-image-source: var(--f-red); color: #fbe9dc; }
+.ddg-badge { display: inline-block; font: 600 14px/1.35 var(--type); padding: 0 7px; margin-left: 8px; border-radius: 2px; background: #f0e2c0; color: #6f4c12; } .ddg-badge.cert { background: #d8eadd; color: #17503f; } .ddg-badge.away { background: #dbe6ee; color: #2a4c68; } .ddg-badge.loss { background: #f5d9d5; color: #82202f; }
+.ddg-msg { font-size: 17px; color: var(--green); } .ddg-msg.red { color: var(--red); } .ddg-msg:empty { display: none; }
+
+/* tutorial tips: a note card with a gold edge */
+.ddt-card { position: fixed; z-index: 65; box-sizing: border-box; width: min(350px, 88vw); border: 16px solid transparent; border-image: var(--f-panel) 22 fill / 18px; color: var(--ivory); padding: 0 4px; font: 400 17px/1.4 var(--type); display: none; filter: drop-shadow(0 10px 20px rgba(0,0,0,.5)); }
+.ddt-card.on { display: block; animation: ddRise .25s ease-out; } .ddt-kick { display: none; } .ddt-title { font: 400 23px/1.15 var(--title); color: var(--brass-2); margin: 0 0 6px; } .ddt-text b { font-weight: 600; color: var(--brass-2); }
+.ddt-btns { display: flex; gap: 10px; margin-top: 12px; align-items: center; } .ddt-btns .skip { border-image: none; filter: none; color: #b9cdbd; font-weight: 500; font-size: 16px; text-decoration: underline; padding: 0; } .ddt-btns .n { margin-left: auto; font-size: 15px; color: #a9bfae; }
+.ddt-ring { position: fixed; z-index: 64; pointer-events: none; border: 3px solid var(--brass-2); border-radius: 10px; box-shadow: 0 0 0 3px rgba(5,12,9,.6), 0 0 20px rgba(240,208,138,.8); display: none; animation: ddtPulse 1.3s ease-in-out infinite; } .ddt-ring.pt { border-radius: 50%; } @keyframes ddtPulse { 50% { transform: scale(1.06); opacity: .7; } }
+.ddt-toast { position: fixed; z-index: 66; left: 50%; bottom: 100px; transform: translateX(-50%); border: 9px solid transparent; border-image: var(--f-plate) 12 fill / 10px; padding: 0 8px; font: 500 16px var(--type); color: var(--ivory); opacity: 0; transition: opacity .25s; pointer-events: none; } .ddt-toast.on { opacity: 1; }
+
+/* the shop cat */
+.ddc-bar { position: fixed; z-index: 30; transform: translate(-50%, -100%); display: none; gap: 6px; } .ddc-bar.on { display: flex; }
+.ddc-say { position: fixed; z-index: 29; transform: translate(-50%, -100%); background: #fffaf0; border: 2.5px solid var(--ink); border-radius: 16px; padding: 3px 13px; font: 500 18px var(--type); pointer-events: none; opacity: 0; transition: opacity .25s; white-space: nowrap; } .ddc-say.on { opacity: 1; }
+.ddc-heart { position: fixed; z-index: 29; pointer-events: none; font-size: 24px; color: #d8455a; text-shadow: 0 1px 3px rgba(0,0,0,.5); animation: ddcHeart 1.4s ease-out forwards; } @keyframes ddcHeart { from { opacity: 1; transform: translate(-50%, 0) scale(.6); } to { opacity: 0; transform: translate(calc(-50% + var(--dx)), -70px) scale(1.15); } }
+.ddc-card { width: min(420px, 92vw); padding: 4px 8px; } .ddc-card p { font-size: 18px; line-height: 1.4; margin: 8px 0 14px; } .ddc-card label { display: block; font: 600 16px var(--type); margin-bottom: 4px; } .ddc-btns { display: flex; gap: 10px; margin-top: 16px; }
+.ddc-card input, .menu input[type=text], .pad .name, .pad .txt, .pad select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 4px 10px; font: 500 18px var(--type); color: var(--ink); background: #fffcf4; border: 1.5px solid #b9a57c; border-radius: 3px; }
+
+/* small notes that pop up over a scene */
+.toast { position: fixed; left: 50%; top: calc(var(--top) + 12px); transform: translate(-50%, -8px); max-width: 90vw; border: 12px solid transparent; border-image: var(--f-panel) 22 fill / 17px; padding: 0 12px; font: 600 19px/1.25 var(--type); color: var(--brass-2); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 45; filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); } .toast.on { opacity: 1; transform: translate(-50%, 0); } .toast.red { color: #ffb9ae; }
+.log { color: var(--ivory); font: 500 17px/1.35 var(--type); text-align: center; text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } }

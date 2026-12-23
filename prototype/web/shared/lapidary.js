@@ -7,6 +7,7 @@
 // Pure helpers first, then the "Gems" overlay that installMenu() adds to every scene.
 import { GEMS, DIAMOND_COLOR, DIAMOND_CLARITY, CERT_BONUS, stoneValue, describeStone, uid, seeded, dayName, load, save } from './state.js';
 import { sfx } from './audio.js';
+import { icon } from './icons.js';
 
 // ---------- story progress ----------
 // There is no scripted story yet, so the story advances with the shop's reputation (and time in business).
@@ -241,39 +242,6 @@ export function awayText(s, st) {
 }
 
 // ---------- the Gems overlay ----------
-const CSS = `
-.ddg-btn{position:fixed;top:94px;left:12px;z-index:60;font:700 14px Nunito,system-ui,sans-serif;color:#fbf5e6;background:rgba(22,15,12,.72);
-  border:2px solid rgba(232,184,62,.55);border-radius:10px;padding:6px 12px;cursor:pointer;backdrop-filter:blur(4px);display:flex;gap:6px;align-items:center}
-.ddg-btn.compact{top:10px;left:160px}
-.ddg-btn:hover{border-color:#e8b83e;background:rgba(46,35,29,.9)}
-.ddg-btn .n{background:#7fd0a8;color:#160f0c;border-radius:9px;padding:0 7px;font-weight:900}
-.ddg-veil{position:fixed;inset:0;z-index:70;background:rgba(14,9,7,.62);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center}
-.ddg-veil.on{display:flex}
-.ddg-card{width:min(640px,95vw);max-height:88vh;overflow:auto;background:#fbf5e6;color:#160f0c;border-radius:6px;padding:20px 22px 16px;position:relative;
-  box-shadow:0 18px 50px rgba(0,0,0,.55);transform:rotate(-.3deg);font-family:Nunito,system-ui,sans-serif}
-.ddg-h{font:400 34px 'Patrick Hand',cursive;line-height:1;margin:0 0 2px}
-.ddg-sub{font:400 18px 'Patrick Hand',cursive;color:#5a4a3e;margin:0 0 8px}
-.ddg-x{position:absolute;right:12px;top:10px;font:900 18px Nunito;border:2px solid #160f0c;border-radius:8px;background:#fff;cursor:pointer;width:32px;height:32px}
-.ddg-tabs{display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap}
-.ddg-tabs button{font:900 14px Nunito;padding:6px 12px;border:2px solid #160f0c;border-radius:8px;background:#fff;cursor:pointer;box-shadow:0 3px 0 #160f0c}
-.ddg-tabs button.on{background:#e8b83e}
-.ddg-sec{font:900 12px Nunito;letter-spacing:.08em;text-transform:uppercase;color:#7a2e1e;margin:12px 0 4px}
-.ddg-row{display:flex;justify-content:space-between;align-items:center;gap:10px;border:2px solid #160f0c;border-radius:10px;background:#fff;padding:8px 10px;margin:6px 0;box-shadow:0 3px 0 #160f0c}
-.ddg-row.off{opacity:.55;box-shadow:none;border-style:dashed}
-.ddg-nm{font:400 22px 'Patrick Hand',cursive;line-height:1.05}
-.ddg-meta{font:400 16px 'Patrick Hand',cursive;color:#5a4a3e}
-.ddg-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.ddg-acts button,.ddg-acts select{font:800 13px Nunito;padding:6px 9px;border-radius:8px;border:2px solid #160f0c;background:#f6e7bf;color:#160f0c;cursor:pointer;white-space:nowrap}
-.ddg-acts button:hover{background:#e8b83e}
-.ddg-acts button:disabled{opacity:.45;cursor:default;background:#eee}
-.ddg-badge{display:inline-block;font:900 11px Nunito;letter-spacing:.06em;text-transform:uppercase;border:2px solid currentColor;border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:2px}
-.ddg-badge.uncut{color:#8a5a1a}.ddg-badge.cert{color:#1e5a3e}.ddg-badge.away{color:#2f5fb8}.ddg-badge.loss{color:#a8221a}
-.ddg-acts button.loss{border-color:#a8221a;color:#a8221a}
-.ddg-msg{font:400 19px 'Patrick Hand',cursive;color:#1e5a3e;min-height:22px;margin:4px 0}
-.ddg-msg.red{color:#a8221a}
-.ddg-empty{font:400 19px 'Patrick Hand',cursive;color:#7a6a5e;margin:10px 0}
-.ddg-quip{font:400 16px 'Patrick Hand',cursive;color:#7a6a5e;font-style:italic}
-`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 const money = (v) => '$' + Math.round(v).toLocaleString();
 
@@ -285,12 +253,11 @@ function stoneName(st) {
 }
 
 /** Adds the Gems button (rough stones, cutters, lab) to the page. Returns { open, close, refresh, isOpen }. */
-export function installLapidary({ scene = 'counter', getState = load, onChange = null } = {}) {
-  if (!document.getElementById('ddg-style')) { const st = document.createElement('style'); st.id = 'ddg-style'; st.textContent = CSS; document.head.appendChild(st); }
-  const btn = document.createElement('button'); btn.className = 'ddg-btn' + (scene === 'design' ? ' compact' : ''); btn.id = 'ddg-open'; btn.type = 'button';
+export function installLapidary({ scene = 'counter', getState = load, onChange = null, nav = document.body } = {}) {
+  const btn = document.createElement('button'); btn.className = 'ddg-btn'; btn.id = 'ddg-open'; btn.type = 'button';
   const veil = document.createElement('div'); veil.className = 'ddg-veil'; veil.id = 'ddg-veil';
-  veil.innerHTML = '<div class="ddg-card" role="dialog" aria-modal="true" aria-label="Gems: cutting and grading"><button class="ddg-x" type="button" aria-label="Close">✕</button><div class="ddg-body"></div></div>';
-  document.body.append(btn, veil);
+  veil.innerHTML = '<div class="ddg-card" role="dialog" aria-modal="true" aria-label="Gems: cutting and grading"><button class="ddg-x" type="button" aria-label="Close">' + icon('close') + '</button><div class="ddg-body"></div></div>';
+  nav.append(btn); document.body.append(veil);
   const body = veil.querySelector('.ddg-body');
   let tab = 'stones', msg = '', msgRed = false;
 
@@ -312,15 +279,15 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
         const losers = crew.filter((c) => cutLoses(st, c));
         if (crew.length && losers.length === crew.length) badges += '<span class="ddg-badge loss">Worth more uncut</span>';
         acts = crew.length
-          ? crew.map((c) => `<button data-cut="${st.id}" data-who="${c.id}" ${s.cash < cutFee(c, st) ? 'disabled' : ''}${cutLoses(st, c) ? ` class="loss" title="${esc(c.name.split(' ')[0])}’s cut is likely worth less than this rough, after the fee"` : ''}>✂ ${esc(c.name.split(' ')[0])} · ${money(cutFee(c, st))} · ${c.days}d${cutLoses(st, c) ? ' ⚠' : ''}</button>`).join('')
-          : '<button data-tab="cutters">Hire a cutter →</button>';
+          ? crew.map((c) => `<button data-cut="${st.id}" data-who="${c.id}" ${s.cash < cutFee(c, st) ? 'disabled' : ''}${cutLoses(st, c) ? ` class="loss" title="${esc(c.name.split(' ')[0])}’s cut is likely worth less than this rough, after the fee"` : ''}>${icon('scissors', 18)}${esc(c.name.split(' ')[0])} · ${money(cutFee(c, st))} · ${c.days}d${cutLoses(st, c) ? icon('warn', 18) : ''}</button>`).join('')
+          : '<button data-tab="cutters">Hire a cutter</button>';
         if (losers.length) lossNote = losers.length === crew.length
           ? ' · Worth more uncut: ' + losers[0].name.split(' ')[0] + '’s cut likely won’t beat that after the fee'
           : '';
       } else {
         if (isCertified(st)) badges += '<span class="ddg-badge cert">Certified</span>';
         const why = canCertify(st);
-        if (!why) acts = Object.entries(CERT_SPEEDS).map(([k, sp]) => `<button data-cert="${st.id}" data-speed="${k}" ${s.cash < certFee(st, k) ? 'disabled' : ''}>🔬 ${sp.label} · ${money(certFee(st, k))} · ${sp.days}d</button>`).join('');
+        if (!why) acts = Object.entries(CERT_SPEEDS).map(([k, sp]) => `<button data-cert="${st.id}" data-speed="${k}" ${s.cash < certFee(st, k) ? 'disabled' : ''}>${icon('lens', 18)}${sp.label} · ${money(certFee(st, k))} · ${sp.days}d</button>`).join('');
       }
       const worth = isUncut(st) ? 'Rough, worth about ' + money(roughValue(st)) + ' as is' + lossNote : isAway(st) ? '' : (isCertified(st) ? 'Lab report ' + esc(st.cert.no) + ' · worth ' + money(stoneValue(st)) : !(Object.keys(st.checked || {}).length || st.revealed === true) ? 'Unchecked. The lab will say what it really is' : 'No lab report yet · worth ' + money(stoneValue(st)) + ', about ' + money(stoneValue({ ...st, cert: { no: '?' } })) + ' certified');
       return `<div class="ddg-row${isAway(st) ? ' off' : ''}"><div><div class="ddg-nm">${esc(stoneName(st))}${badges}</div><div class="ddg-meta">${worth}</div></div><div class="ddg-acts">${acts}</div></div>`;
@@ -342,7 +309,7 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
         const meta = `Keeps ${Math.round(c.yield[0] * 100)}–${Math.round(c.yield[1] * 100)}% of the weight · cuts up to ${best.toLowerCase()} · ${hand} · ${c.days} days · ${Math.round(c.fee[1] * 100)}% of the stone’s value (min $${c.fee[0]})`;
         const act = mine ? '<span class="ddg-badge cert">Your cutter</span>'
           : open ? `<button data-hire="${c.id}" ${s.cash < c.hire ? 'disabled' : ''}>Hire · ${money(c.hire)}</button>`
-          : `<span class="ddg-meta">🔒 ${esc(unlockText(c.chapter))}</span>`;
+          : `<span class="ddg-meta">${icon('lock', 17)} ${esc(unlockText(c.chapter))}</span>`;
         return `<div class="ddg-row${open ? '' : ' off'}"><div><div class="ddg-nm">${esc(c.name)} <span class="ddg-meta">· ${esc(c.title)}</span></div><div class="ddg-meta">${meta}</div>${open ? `<div class="ddg-quip">“${esc(c.quip)}”</div>` : ''}</div><div class="ddg-acts">${act}</div></div>`;
       }).join('');
   }
@@ -350,11 +317,11 @@ export function installLapidary({ scene = 'counter', getState = load, onChange =
   function refresh(badgeOnly = false) {
     const s = getState();
     const rough = (s.stones || []).filter((x) => isUncut(x) && !isAway(x)).length, away = (s.stones || []).filter(isAway).length;
-    btn.innerHTML = (scene === 'design' ? '💎' : '💎 Gems') + ' <span class="n">' + (rough + away) + '</span>';
+    btn.innerHTML = icon('gem', 22) + 'Gems<span class="n' + (rough + away ? '' : ' zero') + '">' + (rough + away) + '</span>';
     btn.title = rough + ' rough stone' + (rough === 1 ? '' : 's') + ' to cut, ' + away + ' out at the cutter or lab';
     if (badgeOnly || !veil.classList.contains('on')) return;
     body.innerHTML = `<div class="ddg-h">Gems</div><div class="ddg-sub">Day ${s.day} · cash ${money(s.cash)} · cutting and grading</div>
-      <div class="ddg-tabs"><button data-tab="stones" class="${tab === 'stones' ? 'on' : ''}">Stones</button><button data-tab="cutters" class="${tab === 'cutters' ? 'on' : ''}">Cutters</button>${scene !== 'mine' ? '<button data-go="mine.html">⛏ Down to the mine</button>' : ''}</div>
+      <div class="ddg-tabs"><button data-tab="stones" class="${tab === 'stones' ? 'on' : ''}">Stones</button><button data-tab="cutters" class="${tab === 'cutters' ? 'on' : ''}">Cutters</button>${scene !== 'mine' ? `<button data-go="mine.html">${icon('pick', 18)}Down to the mine</button>` : ''}</div>
       <div class="ddg-msg${msgRed ? ' red' : ''}">${esc(msg)}</div>` + (tab === 'stones' ? stonesView(s) : cuttersView(s));
   }
   function open(t) { if (t) tab = t; msg = ''; msgRed = false; settle(); veil.classList.add('on'); refresh(); sfx('page'); }
