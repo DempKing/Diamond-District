@@ -4,32 +4,34 @@
 // Plain data + rules only (no three.js), so it can be unit-tested in node. The save keeps the current location in `tier`.
 
 export const LOCATIONS = [
+  // rows: rows of 6 in the main showcase. room: the store room's width and depth in metres (null = only the service
+  // window). sideCases: glass counter cases of 4 along EACH side wall. slots = 6 * rows + 8 * sideCases.
   {
     id: 'corner', name: 'The corner counter', street: 'Canal Street',
-    blurb: 'A pawn-street counter with one display case on the window sill.',
+    blurb: 'A pawn-street counter: you serve people through a window, with one display case on the sill.',
     cost: 0, rep: 0, rent: 50,
-    rows: 1, vitrines: 0, slots: 6, // case rows of 6 on the sill + small wall cases of 3
+    rows: 1, room: null, sideCases: 0, slots: 6,
     newCustomers: [],
   },
   {
     id: 'mott', name: 'Mott Street shopfront', street: 'Mott Street',
-    blurb: 'A real storefront with whitewashed walls, a sign over the window and a two-tier showcase. Collectors and tech money walk by.',
+    blurb: 'Your first real store: customers walk in off the street to a glass showcase at your counter, with a display case along each wall. Collectors and tech money drop by.',
     cost: 6000, rep: 25, rent: 120,
-    rows: 2, vitrines: 0, slots: 12,
+    rows: 1, room: { w: 5.0, d: 5.2 }, sideCases: 1, slots: 14,
     newCustomers: ['hale', 'dev'],
   },
   {
     id: 'row', name: '47th Street showroom', street: 'West 47th Street',
-    blurb: 'In the heart of the diamond district: green-panelled walls, a wall vitrine, and serious money at the window.',
+    blurb: 'A bigger showroom in the heart of the diamond district: green walls, a two-tier showcase and two cases down each side. Serious money walks in.',
     cost: 20000, rep: 45, rent: 300,
-    rows: 2, vitrines: 1, slots: 15,
+    rows: 2, room: { w: 6.2, d: 6.6 }, sideCases: 2, slots: 28,
     newCustomers: ['sterling', 'adler'],
   },
   {
     id: 'fifth', name: 'Fifth Avenue salon', street: 'Fifth Avenue',
-    blurb: 'A high-end jewelry salon: ivory and gold, marble counters, a grand three-tier showcase and two wall vitrines.',
+    blurb: 'A high-end jewelry salon: a long marble hall in ivory and gold under chandeliers, with three cases down each side.',
     cost: 60000, rep: 70, rent: 650,
-    rows: 3, vitrines: 2, slots: 24,
+    rows: 2, room: { w: 7.6, d: 8.2 }, sideCases: 3, slots: 36,
     newCustomers: ['orlova', 'rex'],
   },
 ];

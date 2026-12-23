@@ -373,16 +373,19 @@ function screenOn(root, name, tex, lit = false) {
 
 // ---------- room ----------
 const WALL_Z = -1.3, WIN = { x0: -0.95, x1: 0.95, y0: 1.0, y1: 2.15 };
-put(box(1.0, 3.2, 0.12, M.planks, 0), -1.45, 1.6, WALL_Z);
-put(box(1.0, 3.2, 0.12, M.planks, 0), 1.45, 1.6, WALL_Z);
-put(box(1.9, 1.0, 0.12, M.planks, 0), 0, 0.5, WALL_Z);
-put(box(1.9, 1.05, 0.12, M.planks, 0), 0, 2.675, WALL_Z);
-[[0, WIN.y1 + 0.04, 2.02, 0.1], [0, WIN.y0 - 0.02, 2.02, 0.06]].forEach(([x, y, w, h]) => put(box(w, h, 0.2, M.trim, 0.015), x, y, WALL_Z + 0.02));
-[[WIN.x0 - 0.05], [WIN.x1 + 0.05]].forEach(([x]) => put(box(0.1, WIN.y1 - WIN.y0 + 0.14, 0.2, M.trim, 0.015), x, (WIN.y0 + WIN.y1) / 2, WALL_Z + 0.02));
-put(box(2.1, 0.05, 0.5, M.trim, 0.012), 0, WIN.y0 - 0.01, WALL_Z - 0.05);
+// The corner counter's back wall with its service window and shelves. From Mott Street up this whole group is hidden
+// and the counter opens into a real store room instead (see the store room section, buildStore()).
+const booth = new THREE.Group(); scene.add(booth);
+put(box(1.0, 3.2, 0.12, M.planks, 0), -1.45, 1.6, WALL_Z, booth);
+put(box(1.0, 3.2, 0.12, M.planks, 0), 1.45, 1.6, WALL_Z, booth);
+put(box(1.9, 1.0, 0.12, M.planks, 0), 0, 0.5, WALL_Z, booth);
+put(box(1.9, 1.05, 0.12, M.planks, 0), 0, 2.675, WALL_Z, booth);
+[[0, WIN.y1 + 0.04, 2.02, 0.1], [0, WIN.y0 - 0.02, 2.02, 0.06]].forEach(([x, y, w, h]) => put(box(w, h, 0.2, M.trim, 0.015), x, y, WALL_Z + 0.02, booth));
+[[WIN.x0 - 0.05], [WIN.x1 + 0.05]].forEach(([x]) => put(box(0.1, WIN.y1 - WIN.y0 + 0.14, 0.2, M.trim, 0.015), x, (WIN.y0 + WIN.y1) / 2, WALL_Z + 0.02, booth));
+put(box(2.1, 0.05, 0.5, M.trim, 0.012), 0, WIN.y0 - 0.01, WALL_Z - 0.05, booth);
 const sideL = put(box(0.12, 3.2, 3.2, M.planks, 0), -1.95, 1.6, 0.2);
 const sideR = put(box(0.12, 3.2, 3.2, M.planks, 0), 1.95, 1.6, 0.2);
-put(box(4, 0.1, 3.2, M.wall, 0), 0, 3.1, 0.2);
+const ceiling = put(box(4, 0.1, 3.2, M.wall, 0), 0, 3.1, 0.2);
 const street = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), new THREE.MeshBasicMaterial({ map: streetTex, fog: false }));
 put(street, 0, 1.75, -3.4);
 const customer = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 1.28), new THREE.MeshBasicMaterial({ map: custTex, transparent: true, alphaTest: 0.05, color: 0xf2e2d4, fog: false }));
@@ -395,15 +398,15 @@ const mat = put(box(1.5, 0.008, 0.8, M.mat, 0.004), 0, 0.904, 0.02);
 mat.rotation.y = 0.01;
 
 // ---------- shelves + clutter ----------
-function shelf(x, y, w) { put(box(w, 0.04, 0.3, M.shelf, 0.006), x, y, WALL_Z + 0.17); }
+function shelf(x, y, w) { put(box(w, 0.04, 0.3, M.shelf, 0.006), x, y, WALL_Z + 0.17, booth); }
 shelf(-1.45, 1.4, 0.8); shelf(-1.45, 1.85, 0.8); shelf(1.45, 1.4, 0.8); shelf(1.45, 1.85, 0.8);
-function ringBox(x, y, z, color, ry = 0) { const b = prop('ringbox_' + color, x, y, z, scene, ry); b.scale.setScalar(1.2); return b; }
-const shelfBoxes = [ringBox(-1.65, 1.42, WALL_Z + 0.18, 'red', 0.2), ringBox(-1.47, 1.42, WALL_Z + 0.2, 'blue', -0.1)]; // make way for a wall vitrine in bigger shops ringBox(1.16, 1.87, WALL_Z + 0.2, 'red', 0.3);
-const safe = prop('safe', -1.3, 1.87, WALL_Z + 0.19);
-put(cyl(0.05, 0.045, 0.12, new THREE.MeshStandardMaterial({ color: 0x9fc8d8, transparent: true, opacity: 0.55, roughness: 0.1 })), -1.65, 1.93, WALL_Z + 0.17);
-const radio = prop('radio', 1.53, 1.42, WALL_Z + 0.19, scene, -0.08);
-const plant = prop('plant', 1.72, 1.87, WALL_Z + 0.17, scene, 0.4);
-const bust = prop('bust', 1.2, 1.42, WALL_Z + 0.19, scene, 0.1);
+function ringBox(x, y, z, color, ry = 0) { const b = prop('ringbox_' + color, x, y, z, booth, ry); b.scale.setScalar(1.2); return b; }
+ringBox(-1.65, 1.42, WALL_Z + 0.18, 'red', 0.2); ringBox(-1.47, 1.42, WALL_Z + 0.2, 'blue', -0.1); ringBox(1.16, 1.87, WALL_Z + 0.2, 'red', 0.3);
+const safe = prop('safe', -1.3, 1.87, WALL_Z + 0.19, booth);
+put(cyl(0.05, 0.045, 0.12, new THREE.MeshStandardMaterial({ color: 0x9fc8d8, transparent: true, opacity: 0.55, roughness: 0.1 })), -1.65, 1.93, WALL_Z + 0.17, booth);
+const radio = prop('radio', 1.53, 1.42, WALL_Z + 0.19, booth, -0.08);
+const plant = prop('plant', 1.72, 1.87, WALL_Z + 0.17, booth, 0.4);
+const bust = prop('bust', 1.2, 1.42, WALL_Z + 0.19, booth, 0.1);
 
 // LED clock (wall-mounted above the top shelf)
 const clockTex = canvasTex(256, 96, () => {});
@@ -658,47 +661,63 @@ function buildPiece(v) {
 }
 
 // ---------- display cases (state.pieces with status 'case') ----------
-// The showcase on the window sill grows with the shop (shared/shop.js): one row of 6 at the corner counter, a stepped
-// two- or three-tier showcase in bigger shops, plus small wall vitrines of 3 on the shelves. Everything is built inside
-// caseG (so any of it is clickable as the case) by buildCases(); refreshCase() puts the pieces on show.
-const caseG = new THREE.Group(); put(caseG, 0, WIN.y0 + 0.015, WALL_Z + 0.12); caseG.scale.setScalar(1.35); // on the window sill, between you and the customer
+// The main showcase sits where you serve customers: on the window sill at the corner counter, on its own cabinet in a
+// real store. Stores (shared/shop.js `room`) add glass counter cases along both side walls. Everything is built inside
+// caseG (so any of it is clickable as the case) by buildCases(); refreshCase() puts the pieces on show, filling the main
+// showcase first, then the side cases from the front of the store to the back.
+const caseG = new THREE.Group(); put(caseG, 0, WIN.y0 + 0.015, WALL_Z + 0.12); caseG.scale.setScalar(1.35); // between you and the customer
 const CS = 1.35, CASE_X = [-0.44, -0.264, -0.088, 0.088, 0.264, 0.44];
 const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.1, envMapIntensity: 2.2, depthWrite: false, clearcoat: 1 });
 const caseBody = new THREE.Group(); caseG.add(caseBody);
 const caseSlots = new THREE.Group(); caseG.add(caseSlots); // one group per piece on show (slot.userData.pid / .j)
 const velvetMat = new THREE.MeshStandardMaterial({ color: 0x23304e, roughness: 1 });
 const caseTrimMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
-let slotSpots = []; // [{ x, y, z }] in caseG space, sill rows front to back, then vitrines
+const caseLightMat = new THREE.MeshBasicMaterial({ color: 0xfff1d0 });
+let slotSpots = []; // [{ x, y, z, s }] in caseG space (s = extra scale for pieces far down the room)
 const toCase = (x, y, z) => ({ x: x / CS, y: (y - caseG.position.y) / CS, z: (z - caseG.position.z) / CS });
+/** Where the side cases stand: [{ x, z, side }] in world space, front of the store first. */
+function sideCaseSpots(L) {
+  const out = [];
+  for (let k = 0; k < L.sideCases; k++) for (const side of [-1, 1]) out.push({ side, x: side * (L.room.w / 2 - 0.33), z: -2.55 - k * ((L.room.d - 3.4) / Math.max(1, L.sideCases)) });
+  return out;
+}
 function buildCases(L) {
   caseBody.clear(); slotSpots = [];
   const rows = L.rows, d = 0.23 + (rows - 1) * 0.11, zc = (rows - 1) * 0.055, step = 0.04, gh = 0.12 + (rows - 1) * step;
   const add = (m, x, y, z, parent = caseBody) => put(m, x, y, z, parent);
   const edge = (w, h, dd, x, y, z, parent = caseBody) => { const b = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), M.brass), x, y, z, parent); b.castShadow = true; };
   add(box(1.14, 0.035, d, caseTrimMat, 0.008), 0, 0.0175, zc);
-  if (rows > 1) add(box(1.14, 0.74, d - 0.2, caseTrimMat, 0.01), 0, -0.37, zc + 0.1); // the showcase cabinet below the part that overhangs the sill
+  const floorH = caseG.position.y / CS; // a store's showcase stands on its own cabinet, down to the floor
+  if (L.room) { add(box(1.14, floorH, d, caseTrimMat, 0.01), 0, -floorH / 2, zc); add(box(1.1, 0.01, d + 0.01, M.brass, 0.002), 0, -0.02, zc); }
+  else if (rows > 1) add(box(1.14, 0.74, d - 0.2, caseTrimMat, 0.01), 0, -0.37, zc + 0.1);
   for (let r = 0; r < rows; r++) { // stepped velvet risers, back rows higher so every row shows
     const z = zc + d / 2 - 0.075 - r * 0.11, y = 0.038 + r * step;
     if (r) add(box(1.08, r * step, 0.11, velvetMat, 0.003), 0, 0.035 + (r * step) / 2, z);
     add(box(1.08, 0.006, r ? 0.11 : 0.12, velvetMat, 0.002), 0, y, z);
-    CASE_X.forEach((x) => slotSpots.push({ x, y: y + 0.003, z: z - 0.01 }));
+    CASE_X.forEach((x) => slotSpots.push({ x, y: y + 0.003, z: z - 0.01, s: 1 }));
   }
   const glass = add(new THREE.Mesh(new THREE.BoxGeometry(1.1, gh, d - 0.02), glassMat), 0, 0.035 + gh / 2, zc); glass.renderOrder = 3;
   const top = 0.035 + gh, hz = (d - 0.02) / 2 + 0.001;
   [zc - hz, zc + hz].forEach((z) => edge(1.104, 0.005, 0.005, 0, top, z));
   [-0.55, 0.55].forEach((x) => { edge(0.005, 0.005, d - 0.016, x, top, zc); [zc - hz, zc + hz].forEach((z) => edge(0.005, gh, 0.005, x, 0.035 + gh / 2, z)); });
-  // wall vitrines on the lower shelves, clear of the hot sheet (left) and the bust (right)
-  [-1, 1].slice(0, L.vitrines).forEach((side) => {
-    const v = new THREE.Group(); caseBody.add(v); const c = toCase(side * 1.625, 1.42, WALL_Z + 0.17); v.position.set(c.x, c.y, c.z);
-    const w = 0.4 / CS, vd = 0.24 / CS, vh = 0.15 / CS;
-    add(box(w, 0.012, vd, caseTrimMat, 0.004), 0, 0.006, 0, v);
-    add(box(w - 0.01, 0.004, vd - 0.01, velvetMat, 0.001), 0, 0.014, 0, v);
-    const g2 = add(new THREE.Mesh(new THREE.BoxGeometry(w - 0.004, vh, vd - 0.004), glassMat), 0, 0.012 + vh / 2, 0, v); g2.renderOrder = 3;
-    add(box(w, 0.01, vd, caseTrimMat, 0.003), 0, 0.017 + vh, 0, v);
-    [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => edge(0.004, vh, 0.004, sx * (w / 2 - 0.002), 0.012 + vh / 2, sz * (vd / 2 - 0.002), v)));
-    const strip = add(new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, 0.003, 0.006), new THREE.MeshBasicMaterial({ color: 0xfff1d0 })), 0, 0.012 + vh - 0.004, -vd / 2 + 0.012, v); strip.castShadow = false;
-    [-0.1, 0, 0.1].forEach((x) => slotSpots.push({ x: c.x + x, y: c.y + 0.017, z: c.z + 0.01 }));
-  });
+  // side cases: tall glass vitrines against the walls, on a cabinet, two glass shelves of 2 pieces each, lit from the top
+  if (L.room) {
+    const world = new THREE.Group(); caseBody.add(world); world.scale.setScalar(1 / CS); world.position.set(0, -caseG.position.y / CS, -caseG.position.z / CS); // children in world metres
+    const W = 0.5, LEN = 1.3, BASE = 0.82, GH = 1.0;
+    sideCaseSpots(L).forEach(({ x, z, side }) => {
+      const g = new THREE.Group(); put(g, x, 0, z, world);
+      add(box(W, BASE, LEN, caseTrimMat, 0.02), 0, BASE / 2, 0, g);
+      add(box(W - 0.06, 0.06, LEN - 0.06, M.black, 0.01), 0, 0.03, 0, g); // kick plate
+      add(box(0.02, GH, LEN - 0.04, velvetMat, 0.004), side * (W / 2 - 0.02), BASE + GH / 2, 0, g); // velvet back
+      add(box(W - 0.03, 0.012, LEN - 0.03, velvetMat, 0.003), 0, BASE + 0.006, 0, g);
+      const gl = add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, GH, LEN - 0.02), glassMat), 0, BASE + GH / 2, 0, g); gl.renderOrder = 3;
+      [BASE + 0.36, BASE + 0.7].forEach((y) => { const sh = add(new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.012, LEN - 0.06), glassMat), 0, y, 0, g); sh.renderOrder = 3; });
+      [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => edge(0.014, GH, 0.014, sx * (W / 2 - 0.01), BASE + GH / 2, sz * (LEN / 2 - 0.01), g)));
+      add(box(W + 0.04, 0.08, LEN + 0.04, caseTrimMat, 0.01), 0, BASE + GH + 0.04, 0, g); // cap
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, LEN - 0.1), caseLightMat), -side * (W / 2 - 0.06), BASE + GH - 0.01, 0, g).castShadow = false; // LED strip
+      [[BASE + 0.372, -0.3], [BASE + 0.372, 0.3], [BASE + 0.712, -0.3], [BASE + 0.712, 0.3]].forEach(([y, dz]) => { const c = toCase(x - side * 0.03, y, z + dz); slotSpots.push({ ...c, s: 2, ry: -side * 0.9 }); });
+    });
+  }
   caseBody.traverse((o) => { if (o.isMesh) o.userData.tool = 'case'; });
   delete tutCentre?.case;
 }
@@ -712,10 +731,92 @@ const shownPieces = () => casePieces().slice(0, displaySlots(G));
 function refreshCase() {
   caseSlots.clear();
   shownPieces().slice(0, slotSpots.length).forEach((p, i) => {
-    const sp = slotSpots[i], slot = new THREE.Group(); put(slot, sp.x, sp.y, sp.z, caseSlots); slot.userData.pid = p.id;
+    const sp = slotSpots[i], slot = new THREE.Group(); put(slot, sp.x, sp.y, sp.z, caseSlots); slot.userData.pid = p.id; slot.scale.setScalar(sp.s / (sp.s > 1 ? CS : 1)); slot.rotation.y = sp.ry || 0;
     const j = jewel(pieceInfo(p), 'case'); j.rotation.y = (i % 2 ? -0.5 : 0.5); slot.add(j); slot.userData.j = j;
     put(priceTag(money(p.value)), 0, 0.012, 0.075, slot);
   });
+}
+
+// ---------- store room (Mott Street and up; shared/shop.js `room`) ----------
+// The corner counter's back wall comes out and your counter opens into a real store: customers walk in through a glass
+// storefront at the far end and stand across the main showcase from you, with display cases down both side walls.
+// The camera and every bench tool stay put; only the room around them changes.
+// Slim brass stands by the showcase carry the hot sheet (left) and the clock (right).
+const storeG = new THREE.Group(); scene.add(storeG); storeG.visible = false;
+const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+const panelLightMat = new THREE.MeshBasicMaterial({ color: 0xfff0d2 });
+let floorTex = null;
+const floorsFor = () => floorTex ??= [
+  null,
+  woodTex('#7a5234', '40,20,6', 23, 12, 512, 512),
+  woodTex('#3e2418', '16,6,2', 29, 14, 512, 512),
+  canvasTex(512, 512, (g, w, h) => { // marble checkerboard
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#2a2a30' : '#efebe4'; g.fillRect(x * 128, y * 128, 128, 128); }
+    const r = rand(53); g.strokeStyle = 'rgba(150,145,150,.35)'; for (let k = 0; k < 30; k++) { g.lineWidth = 0.6 + r() * 1.4; g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let s = 0; s < 6; s++) { x += 10 + r() * 40; y += (r() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); }
+  }),
+];
+const storeLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffd9a8, 0, 7, 1.6); scene.add(l); return l; });
+const standsG = new THREE.Group(); scene.add(standsG);
+const HOT_HOME = { booth: [-1.28, 1.62, WALL_Z + 0.09], store: [-1.28, 1.62, WALL_Z + 0.07] };
+const CLOCK_HOME = { booth: [1.42, 1.87, WALL_Z + 0.13], store: [1.42, 1.87, WALL_Z + 0.13] };
+function buildStore(L, t) {
+  storeG.clear(); standsG.clear();
+  const R = L.room, inStore = !!R;
+  booth.visible = !inStore; storeG.visible = inStore;
+  // the counter's own side walls stop short of the old back wall so the store opens up past them
+  [sideL, sideR].forEach((w) => { w.scale.z = inStore ? 2.75 / 3.2 : 1; w.position.z = inStore ? 0.425 : 0.2; });
+  ceiling.scale.z = inStore ? 2.75 / 3.2 : 1; ceiling.position.z = inStore ? 0.425 : 0.2;
+  scene.fog.near = inStore ? 9 : 6; scene.fog.far = inStore ? 30 : 14;
+  neon.visible = !inStore;
+  // the hot sheet and the clock sit on their stands (their tools' animations start from wherever they are)
+  const at = (o, p) => { o.position.set(...p); delete o.userData.home; delete o.userData.base; };
+  at(hotG, inStore ? HOT_HOME.store : HOT_HOME.booth); at(clock, inStore ? CLOCK_HOME.store : CLOCK_HOME.booth);
+  delete tutCentre?.hot;
+  storeLights.forEach((l) => { l.intensity = 0; });
+  if (!inStore) { street.position.set(0, 1.75, -3.4); street.scale.set(1, 1, 1); return; }
+  const W = R.w, D = R.d, H = 3.2, zF = -D; // zF: the storefront
+  const add = (m, x, y, z, p = storeG) => put(m, x, y, z, p);
+  // floor, walls, ceiling
+  const ft = floorsFor()[t]; ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(t === 3 ? W / 1.2 : W / 2.2, t === 3 ? (D + 1.8) / 1.2 : (D + 1.8) / 2.2); if (t !== 3) ft.rotation = Math.PI / 2; ft.needsUpdate = true;
+  floorMat.map = ft; floorMat.roughness = t === 3 ? 0.25 : 0.6; floorMat.needsUpdate = true;
+  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(W, D + 1.8), floorMat), 0, 0, (zF + 1.8) / 2); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+  [-1, 1].forEach((s) => {
+    add(box(0.12, H, D - 0.95, M.planks, 0), s * W / 2, H / 2, (zF - 0.95) / 2);
+    add(box(W / 2 - 1.95, H, 0.12, M.planks, 0), s * (W / 2 + 1.95) / 2, H / 2, -0.95); // the wall either side of your counter
+    add(box(0.1, 0.12, D - 0.95, M.trim, 0), s * (W / 2 - 0.06), 0.06, (zF - 0.95) / 2); // skirting
+    add(box(0.08, 0.08, D - 0.95, M.trim, 0), s * (W / 2 - 0.05), H - 0.06, (zF - 0.95) / 2); // cornice
+  });
+  add(box(W, 0.1, D - 0.95, M.wall, 0), 0, H + 0.05, (zF - 0.95) / 2);
+  // storefront: two big windows and a glass door in the middle, the street beyond
+  const winL = -W / 2 + 0.35, doorW = 1.1, frame = (w, h, x, y) => add(box(w, h, 0.14, M.trim, 0.01), x, y, zF);
+  frame(W, 0.55, 0, 0.275); frame(W, 0.6, 0, H - 0.3); // sill and transom band
+  [-W / 2 + 0.17, -doorW / 2 - 0.08, doorW / 2 + 0.08, W / 2 - 0.17].forEach((x) => frame(x === -W / 2 + 0.17 || x === W / 2 - 0.17 ? 0.35 : 0.16, H, x, H / 2));
+  frame(doorW + 0.32, 0.12, 0, 2.3); // door head
+  [[(winL + (-doorW / 2 - 0.16)) / 2, -winL - doorW / 2 - 0.16, 0.55, H - 0.6], [-(winL + (-doorW / 2 - 0.16)) / 2, -winL - doorW / 2 - 0.16, 0.55, H - 0.6], [0, doorW, 0, 2.24]].forEach(([x, w, y0, y1]) => {
+    const g = add(new THREE.Mesh(new THREE.PlaneGeometry(w, y1 - y0), glassMat), x, (y0 + y1) / 2, zF + 0.01); g.renderOrder = 3;
+  });
+  add(box(0.03, 0.5, 0.04, M.brass, 0.01), 0.36, 1.1, zF + 0.1); add(box(0.03, 0.5, 0.04, M.brass, 0.01), -0.36, 1.1, zF + 0.1); // door pulls
+  street.position.set(0, 1.9, zF - 2.2); street.scale.set((W + 5) / 7, 5.2 / 3.5, 1);
+  // the shop's name over the door, inside
+  add(shopSign.clone(), 0, 2.72, zF + 0.09).visible = true;
+  // slim brass stands either side of the showcase keep the hot sheet (left) and the clock (right) where they hung at the
+  // corner counter, so they stay in view on an iPad held either way
+  put(cyl(0.015, 0.02, 1.5, M.brass, 12), -1.28, 0.75, WALL_Z, standsG); put(cyl(0.16, 0.18, 0.03, M.brass, 24), -1.28, 0.015, WALL_Z, standsG);
+  put(box(0.03, 0.03, 0.06, M.brass, 0.004), -1.28, 1.49, WALL_Z + 0.03, standsG);
+  put(cyl(0.015, 0.02, 1.84, M.brass, 12), 1.42, 0.92, WALL_Z + 0.02, standsG); put(cyl(0.16, 0.18, 0.03, M.brass, 24), 1.42, 0.015, WALL_Z + 0.02, standsG);
+  put(box(0.34, 0.025, 0.2, M.trim, 0.006), 1.42, 1.857, WALL_Z + 0.12, standsG);
+  // a downlight over each vitrine
+  sideCaseSpots(L).forEach(({ x, z }) => { const disc = add(new THREE.Mesh(new THREE.CircleGeometry(0.12, 24), panelLightMat), x, H - 0.005, z); disc.rotation.x = Math.PI / 2; });
+  // plants by the door; a runner up the middle from the 47th Street showroom on; chandeliers in the salon
+  [-1, 1].forEach((s) => { const p = prop('plant', s * (doorW / 2 + 0.6), 0, zF + 0.4, storeG, s); p.scale.setScalar(3.2); });
+  if (t >= 2) { const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(1.4, D - 2.6), new THREE.MeshStandardMaterial({ color: t === 3 ? 0x1e2a4a : 0x6a1e2e, roughness: 1 })), 0, 0.005, (zF - 2.0) / 2 - 0.3); rug.rotation.x = -Math.PI / 2; rug.receiveShadow = true; }
+  if (t >= 3) {
+    [-2.9, -5.6].forEach((z) => { const c = chandelier.clone(); c.visible = true; c.scale.setScalar(1.5); add(c, 0, 2.62, z); });
+    [-1, 1].forEach((s) => [-2.0, -4.6, -7.0].forEach((z) => add(box(0.05, H - 0.2, 0.05, goldMat, 0), s * (W / 2 - 0.1), H / 2, z))); // gold pilasters
+  }
+  // lights down the room (no shadows: the pendant over your bench keeps those)
+  const lz = [-2.6, -2.6 - (D - 3) / 2, -D + 0.9];
+  storeLights.forEach((l, i) => { l.position.set(0, H - 0.5, lz[i]); l.intensity = [2.2, 2.6, 3.2][t - 1] * (i === 2 ? 0.7 : 1); l.distance = W + 2; });
 }
 
 // ---------- links to the other rooms: design book + workshop door sign ----------
@@ -810,15 +911,14 @@ function drawShopSign(t) {
     g.fillStyle = st[0]; g.fillRect(0, 0, w, h); g.strokeStyle = st[1]; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24);
     if (t >= 2) { g.lineWidth = 2; g.strokeRect(24, 24, w - 48, h - 48); }
     g.fillStyle = st[2]; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let fs = 92; g.font = `900 ${fs}px Nunito, sans-serif`; while (fs > 40 && g.measureText(name).width > w - 120) { fs -= 4; g.font = `900 ${fs}px Nunito, sans-serif`; }
+    const F = (n) => `${n}px Limelight, Nunito, sans-serif`; // Limelight: the overhaul's sign font
+    let fs = 92; g.font = F(fs); while (fs > 40 && g.measureText(name).width > w - 120) { fs -= 4; g.font = F(fs); }
     if (t >= 2) { g.shadowColor = 'rgba(255,220,140,.5)'; g.shadowBlur = 10; }
     g.fillText(name, w / 2, h / 2 + 2);
-    g.shadowBlur = 0; g.font = '700 22px Nunito, sans-serif'; g.fillText(['', 'JEWELERS · MOTT ST', 'FINE JEWELRY · 47TH ST', 'FIFTH AVENUE'][t], w / 2, h - 30);
+    g.shadowBlur = 0; g.font = '600 22px Jost, Nunito, sans-serif'; g.fillText(['', 'JEWELERS · MOTT ST', 'FINE JEWELRY · 47TH ST', 'FIFTH AVENUE'][t], w / 2, h - 30);
   });
 }
-// brass picture rails (47th Street), gold rails and pilasters (Fifth Avenue)
 const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0b44a, metalness: 1, roughness: 0.25, envMapIntensity: 2 });
-const railsG = new THREE.Group(); scene.add(railsG);
 // the Fifth Avenue chandelier replaces the pendant's brass shade
 const chandelier = new THREE.Group(); put(chandelier, 0, 2.42, 0.15);
 {
@@ -841,15 +941,8 @@ function applyShopLook() {
   M.brass.color.set(t >= 3 ? 0xe0b44a : 0xc8962e);
   hemi.intensity = lk.hemi; pendant.color.set(lk.light);
   shade.visible = t < 3; chandelier.visible = t >= 3;
-  shopSign.visible = t >= 1; drawShopSign(t);
-  railsG.clear();
-  if (t >= 2) [-1.45, 1.45].forEach((x) => put(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.025, 0.03), t >= 3 ? goldMat : M.brass), x, 2.2, WALL_Z + 0.075, railsG));
-  if (t >= 3) {
-    put(new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.05, 0.05), goldMat), 0, 2.98, WALL_Z + 0.08, railsG);
-    [-1.03, 1.03].forEach((x) => put(new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.4, 0.03), goldMat), x, 1.62, WALL_Z + 0.08, railsG));
-  }
-  shelfBoxes.forEach((b) => { b.visible = L.vitrines < 1; });
-  radio.visible = L.vitrines < 2;
+  shopSign.visible = false; drawShopSign(t); // the sign hangs over the storefront door (buildStore clones it there)
+  buildStore(L, t);
   buildCases(L);
   if (lookTier !== t) { redraw(streetTex, streetTex.userData.draw); redraw(rentTex, rentTex.userData.draw); }
   lookTier = t;

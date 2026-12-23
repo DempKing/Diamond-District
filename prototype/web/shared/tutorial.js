@@ -24,7 +24,7 @@ const TIPS = {
   midday: { title: 'Midday: make something', text: 'No visitors until you open the shop. Go through the <b>workshop door</b> (or click the <b>design book</b>) to design a piece and craft it right there at the workbench, using metal and stones you own.' },
   middayDoor: { title: 'The workshop', text: 'At the workbench you sketch a piece and craft it in one go. Saved patterns wait in the pattern book. Finished pieces go in your display case to sell.' },
   openShop: { title: 'Open the shop', text: 'When you’re done making things, press <b>Open the shop</b>. Buyers, commissions and walk-in sellers come in the afternoon.' },
-  afternoon: { title: 'The display case', text: 'Buyers look at the pieces in the <b>display case</b> on the window sill and ask about the one that suits them. An empty case means no sales, so keep it stocked.' },
+  afternoon: { title: 'The display case', text: 'Buyers look at the pieces in your <b>display cases</b> and ask about the one that suits them. An empty case means no sales, so keep it stocked.' },
   quote: { title: 'Name your price', text: 'They want a piece. Pick a quote: a low price sells for sure, a high one may get a counteroffer or a walk-out. Better reputation means people pay more.' },
   counter: { title: 'A counteroffer', text: '<b>Accept</b> their price, <b>Hold</b> at yours (they may give in if you’re close), or say <b>No deal</b>.' },
   noMatch: { title: 'Nothing they like', text: 'This buyer didn’t find anything for their taste or budget. A wider mix of pieces in the case (metals, stones, prices) catches more buyers.' },
