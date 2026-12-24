@@ -59,6 +59,14 @@ export function meleePack(kind = 'diamond', count = 20, caratEach = 0.02, extra 
   return { id: uid('m'), kind, melee: true, count, caratEach, carat: Math.round(count * caratEach * 1000) / 1000,
     ...(kind === 'diamond' ? { color: 'H', clarity: 'SI1', cut: 'Very good' } : { grade: 'AA' }), claimed: null, checked: {}, ...extra };
 }
+/** Put a stone in stock. A melee pack tops up a pack of the same stones, so there is one pack to draw from. */
+export function addStone(s, st) {
+  const same = st.melee && s.stones.find((x) => x.melee && x.kind === st.kind && x.caratEach === st.caratEach && x.color === st.color && x.clarity === st.clarity && x.grade === st.grade && !x.away);
+  if (!same) { s.stones.push(st); return st; }
+  same.count += st.count; same.carat = Math.round(same.count * same.caratEach * 1000) / 1000;
+  if (same.claimedText) same.claimedText = describeStone(same);
+  return same;
+}
 export const isMelee = (s) => !!(s && s.melee);
 
 export const PIECE_TYPES = ['ring', 'pendant', 'earrings', 'bracelet', 'necklace'];
@@ -114,15 +122,41 @@ export function peekSlot(n) {
   try { const s = JSON.parse(localStorage.getItem(slotKey(n))); if (s && s.v === 1) return s; } catch {}
   return null;
 }
+// ---------- going back, and carrying a save to another device ----------
+const pastKey = (n) => 'diamond-district-mornings-slot' + n;
+const MORNINGS = 3;
+const readPast = (n) => { try { const a = JSON.parse(localStorage.getItem(pastKey(n))); return Array.isArray(a) ? a : []; } catch { return []; } };
+/** Keep this morning's save (the last few only), so the player can go back a day or two from the menu. */
+export function keepMorning(s) {
+  const n = activeSlot(); if (!n) return;
+  const { counter, ...rest } = s, list = [...readPast(n).filter((x) => x.day < s.day), { day: s.day, cash: s.cash, json: JSON.stringify({ ...rest, counter: null }) }].slice(-MORNINGS);
+  while (list.length) { try { localStorage.setItem(pastKey(n), JSON.stringify(list)); return; } catch { list.shift(); } } // storage full: keep fewer
+}
+/** Mornings the active save can go back to, newest first: [{ day, cash }]. */
+export const mornings = (n = activeSlot()) => readPast(n).map(({ day, cash }) => ({ day, cash })).reverse();
+export function rewindTo(day, n = activeSlot()) {
+  const past = readPast(n), at = past.find((x) => x.day === day); if (!at) return false;
+  try { localStorage.setItem(pastKey(n), JSON.stringify(past.filter((x) => x.day < day))); } catch {}
+  save(JSON.parse(at.json)); return true;
+}
+/** A slot as text, for a backup file. */
+export function exportSlot(n) { const s = peekSlot(n); return s ? JSON.stringify({ game: 'diamond-district', save: s }) : ''; }
+/** Read a backup into slot n. Returns '' or a player-facing reason. */
+export function importSlot(n, text) {
+  let s; try { const d = JSON.parse(text); s = d.game === 'diamond-district' ? d.save : null; } catch { return 'That file isn’t a Diamond District save.'; }
+  if (!s || s.v !== 1 || !Number.isFinite(s.day) || !Number.isFinite(s.cash) || !Number.isFinite(s.rep) || !['stones', 'designs', 'pieces', 'commissions'].every((k) => Array.isArray(s[k])) || !s.metals || !s.prices) return 'That file isn’t a Diamond District save.';
+  localStorage.removeItem(tutorialKey(n)); localStorage.removeItem(pastKey(n)); localStorage.setItem(slotKey(n), JSON.stringify(s)); setActiveSlot(n);
+  return '';
+}
 /** Summary for the menu: { slot, shop, day, cash, rep, savedAt, pieces, designs } or null. */
 export function slotInfo(n) {
   const s = peekSlot(n); if (!s) return null;
-  return { slot: n, shop: s.shopName || 'Corner Counter', day: s.day, cash: s.cash, rep: s.rep, savedAt: s.savedAt || 0,
+  return { slot: n, shop: s.shopName || 'Corner Counter', day: s.day, cash: s.cash, rep: s.rep, tier: +s.tier || 0, savedAt: s.savedAt || 0,
     pieces: (s.pieces || []).filter((p) => p.status === 'case').length, designs: (s.designs || []).length };
 }
-export function deleteSlot(n) { localStorage.removeItem(slotKey(n)); localStorage.removeItem(tutorialKey(n)); if (activeSlot() === n) localStorage.removeItem(ACTIVE); }
+export function deleteSlot(n) { localStorage.removeItem(slotKey(n)); localStorage.removeItem(tutorialKey(n)); localStorage.removeItem(pastKey(n)); if (activeSlot() === n) localStorage.removeItem(ACTIVE); }
 /** Start a fresh game in slot n and make it active. */
-export function startNewGame(n, shopName) { localStorage.removeItem(tutorialKey(n)); const s = newGame(); if (shopName) s.shopName = shopName; setActiveSlot(n); save(s); return s; }
+export function startNewGame(n, shopName) { localStorage.removeItem(tutorialKey(n)); localStorage.removeItem(pastKey(n)); const s = newGame(); if (shopName) s.shopName = shopName; setActiveSlot(n); save(s); return s; }
 /** Most recently saved slot, for "Continue". */
 export function latestSlot() {
   let best = 0, t = -1;

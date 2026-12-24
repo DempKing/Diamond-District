@@ -89,6 +89,80 @@ export function fact(o, tool) {
   return o.real.grams + ' g';
 }
 export const isRed = (v) => /FAKE|MATCH|SHORT|MISGRADED|home/.test(v || '');
+
+// ---------- what the player reads off each tool ----------
+// The tools only say what they see. Working out what it means, and calling the seller out on it, is the player's job.
+function stoneReading(tool, real) {
+  if (tool === 'loupe') {
+    if (real.kind === 'cz') return 'Not one mark inside, soft worn edges';
+    if (real.kind === 'moissanite') return 'Every back edge shows double';
+    if (real.kind === 'glassRuby') return 'Round bubbles, a blue flash';
+    if (real.kind === 'diamond') return real.color + ' ' + real.clarity + ', crisp edges, ' + (real.cut || 'good').toLowerCase() + ' cut';
+    if (real.kind === 'pearl') return 'Fine growth lines, ' + real.grade;
+    return 'Silk and growth lines, ' + real.grade;
+  }
+  if (tool === 'scale') return ct(real.carat);
+  if (tool === 'acid') return real.kind === 'cz' ? 'tester stays silent' : real.kind === 'diamond' || real.kind === 'moissanite' ? 'tester beeps' : 'no use on coloured stones';
+}
+/** The plain observation for a tool, with no verdict. (fact() above is the verdict, shown once a lie is out.) */
+export function reading(o, tool) {
+  if (tool === 'hot' || tool === 'id') return fact(o, tool);
+  if (o.kind === 'stone') return stoneReading(tool, o.real);
+  if (tool === 'loupe') return o.real.stone && o.kind !== 'metal' ? stoneReading('loupe', o.real.stone) : 'Stamped “' + stamp(o.claim.metal) + '”';
+  if (tool === 'scale') return o.real.grams + ' g';
+  if (tool === 'acid') return (o.real.metal === 'brass' ? 'Streak fizzes green' : 'Streak holds, ' + metalName(o.real.metal).toLowerCase()) + (o.claim.stone?.kind === 'diamond' ? ', ' + stoneReading('acid', o.real.stone) : '');
+}
+/** What the seller says it is, in one line for the notepad. */
+export function claimLine(o) {
+  const c = o.claim, st = o.kind === 'stone' ? c : c.stone, w = [];
+  if (st) w.push(st.kind === 'diamond' ? ct(st.carat) + ' ' + st.color + ' ' + st.clarity : ct(st.carat) + ' ' + GEMS[st.kind].name.toLowerCase());
+  if (o.kind !== 'stone') w.push(c.grams + ' g ' + stamp(c.metal));
+  return 'Says ' + w.join(', ');
+}
+/** The accusations a player can make, with what gives each one away. */
+export const CALLS = {
+  stone: { label: 'The stone is fake', sign: 'No marks at all, doubled edges, bubbles, or a silent tester', lies: ['cz', 'moissanite', 'glassRuby'] },
+  grade: { label: 'It’s a worse grade', sign: 'The loupe’s colour or clarity is below what they said', lies: ['misgrade'] },
+  metal: { label: 'The metal is plated', sign: 'The acid streak fizzes green', lies: ['plated'] },
+  weight: { label: 'It’s lighter than they say', sign: 'The scale shows less than they said', lies: ['short', 'carat'] },
+};
+export function callsFor(o) {
+  const st = o.kind === 'stone' ? o.claim : o.claim.stone;
+  return Object.keys(CALLS).filter((k) => (k === 'stone' ? st && st.kind !== 'pearl' : k === 'grade' ? st?.kind === 'diamond' : k === 'metal' ? o.kind !== 'stone' : true));
+}
+/** Make an accusation. 'right' | 'noproof' (true, but no tool has shown it) | 'wrong'. */
+export function judge(o, call, used) {
+  if (!o.lie || !CALLS[call].lies.includes(o.lie)) return 'wrong';
+  return CATCH[o.lie].some((k) => used[k]) ? 'right' : 'noproof';
+}
+/** True when a tool has already shown the lie, whether or not the player noticed. */
+export const shown = (o, used) => !!o.lie && CATCH[o.lie].some((k) => used[k]);
+
+// ---------- where did you get it? ----------
+const HONEST = ['It was my grandmother’s. There’s a photo of her wearing it.', 'Bought it new, years ago. I still have the box somewhere.', 'An estate sale upstate. I kept the receipt.', 'It was a gift. We’re not together any more.', 'I won it in a card game in 1989. Fair and square.', 'My sister had two just like it. She gave me one.'];
+const DODGY = ['A friend of a friend. Why does it matter?', 'Around. You buying or not?', 'It’s, uh, from my uncle. My aunt. My uncle.', 'I don’t remember. A shop. It closed.', 'You ask a lot of questions, you know that?', 'Same place everyone gets them.'];
+const TRADE_OK = ['Hollis estate, lot forty. I can show you the catalogue.', 'A family in Queens. I’ve bought from them for years.', 'An old client, selling up and moving south.', 'From a shop on 46th that’s retiring. Good people.'];
+const TRADE_BAD = ['Trade secret, neighbour.', 'A fella owed me money. You know how it goes.', 'A box lot. I didn’t look too hard.', 'It came in, now it’s going out.'];
+/** Ask a seller where a piece is from. Trouble usually sounds like trouble, but not always. { line, vague } */
+export function storyOf(v, r) {
+  const o = v.offer, bad = !!(o.lie || o.hot), vague = r() < (bad ? 0.75 : v.type === 'dealer' ? 0.08 : 0.15);
+  return { line: pick(r, v.type === 'dealer' ? (vague ? TRADE_BAD : TRADE_OK) : vague ? DODGY : HONEST), vague };
+}
+
+// ---------- haggling with a seller ----------
+/** The lowest share of the asking price a seller would secretly take. Shady sellers have more room. */
+export function floorShare(v, r) {
+  const o = v.offer; if (o.hot || o.lie) return 0.55 + r() * 0.2;
+  return v.type === 'dealer' ? 0.76 + r() * 0.16 : 0.64 + r() * 0.22;
+}
+export const OFFERS = [{ off: 0.1, label: 'Fair' }, { off: 0.2, label: 'Firm' }, { off: 0.35, label: 'Cheeky' }];
+/** A seller's answer to an offer: { r: 'deal' | 'counter' | 'insulted', price, cost } where cost is patience used. */
+export function answerOffer(offer, ask, floor) {
+  if (offer >= floor) return { r: 'deal', price: offer, cost: 0 };
+  if (offer >= floor * 0.84) return { r: 'counter', price: Math.min(ask, round5(Math.max(floor, (offer + ask) / 2))), cost: 1 };
+  return { r: 'insulted', price: ask, cost: 2 };
+}
+
 /** The lie (if any) is exposed once one of its catching tools has been used. */
 export const caught = (o, used) => (o.lie && CATCH[o.lie].some((k) => used[k])) || (o.hot && used.hot);
 export const rowLabel = (o, tool) => ({ loupe: o.kind === 'metal' ? 'Stamp' : 'Stone', scale: 'Weight', acid: o.kind === 'stone' ? 'Tester' : 'Metal', hot: 'Hot sheet', id: 'ID' })[tool];
@@ -102,9 +176,10 @@ export function pieceScore(v, info) {
   if (v.minGrade && (GRADE_RANK[info.grade] ?? 1) < GRADE_RANK[v.minGrade]) s -= 2;
   return s;
 }
-export function maxPay(v, info, rep) {
+/** The most a buyer will pay. `bonus` multiplies in trust, fashion, lighting and sales talk; it can stretch the budget too. */
+export function maxPay(v, info, rep, bonus = 1) {
   const m = tasteMatches(v, info);
-  let mp = Math.min(v.budget * 1.15, info.value * (1.1 + 0.15 * m)) * (1 + Math.max(0, rep) / 300);
+  let mp = Math.min(v.budget * 1.15, info.value * (1.1 + 0.15 * m)) * (1 + Math.min(200, Math.max(0, rep)) / 300) * bonus;
   if (v.minGrade && (GRADE_RANK[info.grade] ?? 1) < GRADE_RANK[v.minGrade]) mp = Math.min(mp, info.value * 0.75);
   return mp;
 }
@@ -242,15 +317,17 @@ function poolDealer(who, r) {
   return hoodDealer(r);
 }
 const BUYERS = {
-  gerald: { budget: [300, 700], likes: ['gold', 'bold'], say: 'Howdy! A souvenir with real gold in it, maybe?' },
-  jayden: { budget: [600, 1800], likes: ['bold', 'flashy', 'diamond', 'gold'], say: 'I need something that SHINES.' },
-  mateo: { budget: [100, 220], likes: ['silver', 'minimal'], say: 'Um, something small? For a birthday?' },
-  baptiste: { budget: [1500, 4000], likes: ['classic', 'vintage', 'diamond'], minGrade: 'Fine', say: 'Show me your best work, if you have any.' },
-  lindqvist: { budget: [500, 1200], likes: ['vintage', 'classic', 'pearl', 'silver'], say: 'Just browsing, dear.' },
-  okafor: { budget: [400, 1200], likes: ['classic', 'gold'], say: 'A little something for my wife, I think.' },
-  priya: { budget: [800, 2500], likes: ['classic', 'sapphire', 'minimal'], say: 'Earrings for the wedding, maybe? Or a pendant?' },
-  mei: { budget: [200, 600], likes: ['minimal', 'silver', 'bold'], say: 'On my break. Anything not boring?' },
+  gerald: { budget: [300, 700], likes: ['gold', 'bold', 'vintage'], say: ['Howdy! A souvenir with real gold in it, maybe?', 'Back in the big city! Got any real gold for a tourist?', 'My brother-in-law bought a watch. I need gold. Bigger gold.'] },
+  jayden: { budget: [600, 1800], likes: ['flashy', 'bold', 'diamond', 'gold'], say: ['I need something that SHINES.', 'Video shoot Friday. Make me sparkle, yo.', 'Show me the flashiest thing you got.'] },
+  mateo: { budget: [100, 220], likes: ['silver', 'minimal', 'pendant'], say: ['Um, something small? In silver? For a birthday?', 'Hi. It’s our three months. Is that a thing? Silver’s OK, right?', 'Is there something silver that isn’t, um, a lot of money?'] },
+  baptiste: { budget: [1500, 4000], likes: ['classic', 'vintage', 'diamond'], minGrade: 'Fine', say: ['Show me your best work. Something with proper classic lines.', 'I judge a shop by its classics. Well?', 'In Paris we made classics. What do you make?'] },
+  lindqvist: { budget: [500, 1200], likes: ['vintage', 'classic', 'pearl', 'silver'], say: ['Just browsing, dear. I do love old-fashioned things.', 'Something like my mother used to wear, dear?', 'The church ladies will notice. Something with a bit of history?'] },
+  okafor: { budget: [400, 1200], likes: ['classic', 'gold', 'garnet'], say: ['A little something for my wife. She likes the classics.', 'It is not even her birthday. Something classic, please.', 'Sunday lunch is at ours. She should have something classic to wear.'] },
+  priya: { budget: [800, 2500], likes: ['sapphire', 'classic', 'minimal', 'earrings'], say: ['Earrings for the wedding, maybe? Anything with sapphire?', 'I can’t stop looking at sapphires. Is that a problem?', 'My mother-in-law is visiting. I need sapphire courage.'] },
+  mei: { budget: [200, 600], likes: ['minimal', 'silver', 'bold'], say: ['On my break. Anything simple and not boring?', 'Got ten minutes and a paycheck. Something clean.', 'My deliveries are done. Treating myself. Simple stuff only.'] },
 };
+/** One visit by a regular buyer. */
+function buyer(w, r, spend = 1) { const b = BUYERS[w] || UPTOWN_BUYERS[w]; return { type: 'buyer', who: w, budget: round5((b.budget[0] + r() * (b.budget[1] - b.budget[0])) * spend), likes: b.likes, minGrade: b.minGrade, say: Array.isArray(b.say) ? pick(r, b.say) : b.say }; }
 const COMMS = [
   ['priya', 'earrings', 'sapphire', 'Earrings to match the ring. Sapphire, of course.'],
   ['okafor', 'pendant', 'garnet', 'A garnet pendant for my sister’s birthday.'],
@@ -259,6 +336,13 @@ const COMMS = [
   ['gerald', 'bracelet', null, 'A gold bracelet for the wife. Our anniversary!'],
   ['jayden', 'necklace', 'diamond', 'A chain with ice on it. Big.'],
   ['mateo', 'pendant', 'amethyst', 'A tiny amethyst pendant? Prom’s coming.'],
+  ['mei', 'earrings', 'topaz', 'Topaz studs. Tough ones, I ride a bike all day.'],
+  ['priya', 'pendant', 'sapphire', 'A sapphire pendant for my sister. She’s jealous of my ring.'],
+  ['okafor', 'bracelet', null, 'A plain bracelet for my daughter. She has passed the bar!'],
+  ['lindqvist', 'earrings', 'pearl', 'Pearl earrings, dear. Nothing that dangles.'],
+  ['baptiste', 'pendant', 'emerald', 'An emerald pendant. I will bring my own loupe.'],
+  ['jayden', 'ring', 'ruby', 'A ruby ring. Red like my car. Like the car I’m gonna get.'],
+  ['gerald', 'ring', 'topaz', 'A blue topaz ring, like the lake back home!'],
 ];
 
 // ---------- stolen and fake goods (day 4+) ----------
@@ -342,6 +426,13 @@ let SALT = 0;
 /** Mix the save's own seed into the day rolls, so two playthroughs don't get the same visitors on the same day. */
 export const setVisitorSalt = (n) => { SALT = n || 0; };
 
+/** A commission. From the second week some clients want fine work, and pay a quarter more for it. */
+function order([who, ctype, stone, say], day, r) {
+  const fussy = day >= 8 && r() < 0.3, base = { diamond: 2500, sapphire: 1100, ruby: 1200, emerald: 1200, pearl: 700, garnet: 550, amethyst: 500, topaz: 500 }[stone] || 900;
+  return { type: 'commission', who, ctype, stone, likes: [...new Set([ctype, stone, ...(BUYERS[who]?.likes || ['classic']).slice(0, 2)])].filter(Boolean), minGrade: fussy ? 'Fine' : undefined,
+    budget: round5(base * (0.7 + r() * 0.8) * (fussy ? 1.25 : 1)), dueIn: 2 + Math.floor(r() * 3), say: say + (fussy ? ' It has to be fine work.' : '') + ' Budget about {budget}.' };
+}
+
 /** The visitor list for a day and phase (plain data, safe to store in the save). */
 function baseVisitors(day, phase) {
   if (SCRIPT[day]) return JSON.parse(JSON.stringify(SCRIPT[day][phase]));
@@ -353,10 +444,9 @@ function baseVisitors(day, phase) {
     return who.sort(() => r() - 0.5).map((w) => poolDealer(w, r));
   }
   const out = [];
-  const [cw, ctype, stone, say] = pick(r, COMMS);
-  out.push({ type: 'commission', who: cw, ctype, stone, likes: [ctype, stone, 'classic'].filter(Boolean), budget: round5((stone === 'diamond' ? 2500 : stone ? 900 : 1200) * (0.7 + r() * 0.8)), dueIn: 2 + Math.floor(r() * 3), say: say + ' Budget about {budget}.' });
+  out.push(order(pick(r, COMMS), day, r));
   const names = Object.keys(BUYERS).sort(() => r() - 0.5).slice(0, 2 + (r() < 0.5 ? 1 : 0));
-  names.forEach((w) => { const b = BUYERS[w]; out.push({ type: 'buyer', who: w, budget: round5(b.budget[0] + r() * (b.budget[1] - b.budget[0])), likes: b.likes, minGrade: b.minGrade, say: b.say }); });
+  names.forEach((w) => out.push(buyer(w, r)));
   if (r() < 0.6) out.push(walkInSeller(r, out.map((v) => v.who)));
   return out.sort(() => r() - 0.5);
 }
@@ -367,6 +457,8 @@ export function catalogueFor(day) {
   const items = [D(0.3, 'G', 'VS2', 'Very good'), D(rCarat(r, 0.4, 0.8), pick(r, ['F', 'G', 'H']), pick(r, ['VS1', 'VS2', 'SI1']), 'Excellent')];
   ['sapphire', 'ruby', 'emerald', 'garnet', 'amethyst', 'topaz', 'pearl'].sort(() => r() - 0.5).slice(0, 5).forEach((k) => items.push(C(k, rCarat(r, 0.5, 1.5), pick(r, GRADES))));
   const { id, claimed, checked, ...pack } = meleePack('diamond', 20, 0.02); items.push(pack); // accents for halo / pavé / channel
+  const big = meleePack('diamond', 100, 0.02), blue = meleePack('sapphire', 40, 0.02); // enough for a tennis bracelet, and a coloured halo
+  for (const { id: i, claimed: c, checked: k, ...p } of [big, blue]) items.push(p);
   return items.map((s, i) => ({ ...s, cert: 'DDL-' + (day * 1000 + i * 37 + 211), price: stoneValue(s), sold: false }));
 }
 
@@ -432,7 +524,25 @@ function withUptown(list, day, phase, tier) {
   return list;
 }
 /** The visitor list for a day and phase (plain data, safe to store in the save). `tier` = shop location (shared/shop.js). */
-export function visitorsFor(day, phase, tier = 0) {
+export function visitorsFor(day, phase, tier = 0, crowd = null) {
   const list = baseVisitors(day, phase);
-  return tier > 0 && !SCRIPT[day] ? withUptown(list, day, phase, tier) : list;
+  if (SCRIPT[day]) return list;
+  if (tier > 0) withUptown(list, day, phase, tier);
+  return crowd && phase === 'afternoon' ? withCrowd(list, day, tier, crowd) : list;
 }
+/** What the news, your name and your window add to the afternoon: { buyers, orders, spend, lure: [tags of the featured piece] }. */
+function withCrowd(list, day, tier, { buyers = 0, orders = 0, spend = 1, lure = null }) {
+  const r = seeded(day * 3571 + tier * 17 + (SALT % 1000003) * 31), busy = () => list.map((v) => v.who);
+  const free = () => [...Object.keys(BUYERS), ...Object.keys(UPTOWN_BUYERS).filter((w) => UPTOWN_BUYERS[w].tier <= tier)].filter((w) => !busy().includes(w));
+  if (spend !== 1) list.forEach((v) => { if (v.type === 'buyer') v.budget = round5(v.budget * spend); });
+  if (buyers < 0) { const i = list.findIndex((v) => v.type === 'buyer'); if (i >= 0 && list.length > 2) list.splice(i, 1); }
+  for (let i = 0; i < buyers; i++) { const f = free(); if (f.length) list.splice(Math.floor(r() * (list.length + 1)), 0, buyer(pick(r, f), r, spend)); }
+  for (let i = 0; i < orders; i++) { const f = COMMS.filter((c) => !busy().includes(c[0])); if (f.length) list.splice(Math.floor(r() * (list.length + 1)), 0, order(pick(r, f), day, r)); }
+  if (lure) {
+    const all = { ...BUYERS, ...UPTOWN_BUYERS }, fit = (w) => all[w].likes.filter((t) => lure.includes(t)).length, f = free().filter((w) => fit(w) > 0).sort((a, b) => fit(b) - fit(a));
+    if (f.length) list.unshift({ ...buyer(f[Math.floor(r() * Math.min(3, f.length))], r, spend), lured: true, say: 'I saw something in your window and had to come in.' });
+  }
+  return list;
+}
+/** The tastes of anyone who buys (for the client book and the sketch pad): { who: { likes, budget, minGrade } }. */
+export const buyerTastes = () => ({ ...BUYERS, ...UPTOWN_BUYERS });

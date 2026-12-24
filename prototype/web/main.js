@@ -8,11 +8,17 @@ import { tutorial } from './shared/tutorial.js';
 import { installShopCat } from './cat-scene.js';
 import { music, sfx, preload } from './shared/audio.js';
 import { setVisitorSalt } from './counter-data.js';
-import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone, seeded, stoneValue } from './shared/state.js';
-import { deliverOrder, believedKind } from './shared/orders.js';
+import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone, seeded, stoneValue, addStone, keepMorning, PIECE_TYPES } from './shared/state.js';
+import { deliverOrder, believedKind, orderPay, reviewOrder } from './shared/orders.js';
+import { statsOf, bump, rankOf, rankProgress, depositRate, goalsReady, goalsNext } from './shared/progress.js';
+import { clientOf, hearts, warm, learn, meet, payBonus, dealerCut, extraPatience, tastes, pitchesFor, PITCH } from './shared/clients.js';
+import { newsOf, trendOf, trendMult, crowdOf, stoneSale, openMarket, spark, bulkPrice } from './shared/market.js';
+import { has, checkMinutes } from './shared/fittings.js';
+import { heartsHTML } from './shared/shopbook.js';
+import { catGift, catCharms } from './shared/cat.js';
 import { LOCATIONS, shopTier, shopOf, displaySlots, rentFor, leaseCheck, moveShop } from './shared/shop.js';
 import { CHARS, CATCH, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
-  pieceScore, maxPay, respond, visitorsFor, catalogueFor, CUSTOMER_BLURB } from './counter-data.js';
+  reading, claimLine, CALLS, callsFor, judge, shown, storyOf, floorShare, OFFERS, answerOffer, pieceScore, maxPay, respond, visitorsFor, catalogueFor, CUSTOMER_BLURB } from './counter-data.js';
 
 // ---------- game state ----------
 // G is the shared save (state.js). G.counter holds this scene's day: phase, visitor queue, today's stats.
@@ -486,7 +492,7 @@ const PH = '"Patrick Hand", cursive';
 function fitFont(g, text, maxW, size) { let s = size; g.font = s + 'px ' + PH; while (s > 20 && g.measureText(text).width > maxW) { s -= 2; g.font = s + 'px ' + PH; } }
 function estimate(o) {
   const n = Object.keys(C.used).length, spread = [0.5, 0.3, 0.15, 0.08, 0.04, 0][n];
-  const center = o.lie && !caught(o, C.used) ? offerValue(o, 'claim', G.prices) : offerValue(o, 'real', G.prices);
+  const center = o.lie && !cur()?.exposed ? offerValue(o, 'claim', G.prices) : offerValue(o, 'real', G.prices);
   return spread === 0 ? money(center) : money(round5(center * (1 - spread))) + '–' + money(round5(center * (1 + spread))).slice(1);
 }
 const metalShort = (k) => (k === 'brass' ? 'brass' : METALS[k].name.replace(' gold', '').replace('Sterling ', ''));
@@ -520,13 +526,15 @@ function drawNote() {
     }
     if (v.offer) {
       const o = v.offer; title(shortLabel(o));
-      TOOLS.forEach(([k]) => { const f = C.used[k] ? fact(o, k) : '?'; row(rowLabel(o, k), f, isRed(f)); });
-      v.tells.forEach((t) => line('! ' + t, '#a8221a', 32));
+      line(claimLine(o), '#7a5a20', 32); // what they said, right above what the tools say
+      TOOLS.forEach(([k]) => { if (k === 'id' && !C.used.id && C.story) return; const f = C.used[k] ? told(v, k) : '?'; row(rowLabel(o, k), f, isRed(f)); });
+      if (C.story) line(C.story.vague ? '! Vague about where it’s from' : 'Says where it’s from', C.story.vague ? '#a8221a' : '#5a4a40', 32);
+      v.tells.slice(0, 2).forEach((t) => line('! ' + t, '#a8221a', 32));
       foot('Worth?', estimate(o));
     } else if (v.type === 'buyer') {
       title('Customer: ' + CHARS[v.who].name);
       row('Budget', '~' + money(round5(v.budget * 0.8)) + '–' + money(round5(v.budget * 1.2)).slice(1));
-      row('Likes', (v.likes || []).join(', '));
+      const k = tastes(G, v.who, v.likes || []); row('Likes', k.open.join(', ') + (k.hidden ? ' +' + '?'.repeat(k.hidden) : ''));
       const p = G.pieces.find((x) => x.id === C.pickId);
       if (p) { const i = pieceInfo(p); row('Looking at', p.name); row('Grade', i.grade); row('Style', i.tags.slice(0, 4).join(', ')); if (v.minGrade) line('! Only buys ' + v.minGrade + ' or better', '#a8221a', 32); foot('Value', money(i.value)); }
       else foot('Value', '—');
@@ -534,13 +542,14 @@ function drawNote() {
       title('Commission: ' + CHARS[v.who].name);
       row('Piece', v.ctype + (v.stone ? ' · ' + GEMS[v.stone].name.toLowerCase() : '') + (v.metal ? ' · ' + metalShort(v.metal) : ''));
       row('Budget', money(v.budget)); row('Due', dayName(G.day + v.dueIn) + ' (day ' + (G.day + v.dueIn) + ')');
-      row('Likes', (v.likes || []).join(', '));
+      row('Likes', (v.likes || []).filter((t) => t !== v.ctype && t !== v.stone).join(', ') || 'good work'); if (v.minGrade) line('! Wants ' + v.minGrade.toLowerCase() + ' work or better', '#a8221a', 32);
       if (v.stone) { const n = G.stones.filter((s) => !s.melee && (s.revealed === false ? s.claimed : s.kind) === v.stone).length; row('In stock', n ? n + ' ' + v.stone + ' ✓' : 'no ' + v.stone + '!', !n); }
-      foot('Deposit', money(round5(v.budget * 0.2)));
+      foot('Deposit', money(depositFor(v)));
     } else if (v.type === 'pickup') {
       const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId);
       title('Pickup: ' + c.client); row('Order', c.type + (c.stone ? ' · ' + c.stone : '')); row('Piece', p.name); row('Agreed', money(c.budget)); row('Deposit paid', money(c.deposit));
-      foot('Balance', money(pickupPay(c, p) - c.deposit));
+      const rv = reviewOrder(c, p); row('Made', p.grade + (p.chipped ? ', chipped' : ''), !rv.happy); if (rv.tip) row('Tip', money(rv.tip));
+      foot('Balance', money(orderPay(c, p) - c.deposit));
     }
   });
 }
@@ -716,8 +725,8 @@ function priceTag(text) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.024), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 })); m.rotation.x = -1.1; return m;
 }
 const casePieces = () => G.pieces.filter((p) => p.status === 'case');
-/** The pieces actually on display. The rest wait in the back room until there is space (buyers only see these). */
-const shownPieces = () => casePieces().slice(0, displaySlots(G));
+/** The pieces actually on display, the featured one first. The rest wait in the back room, for want of space or because you put them there. */
+const shownPieces = () => casePieces().filter((p) => !p.hidden).sort((a, b) => !!b.featured - !!a.featured).slice(0, displaySlots(G));
 function refreshCase() {
   caseSlots.clear();
   shownPieces().slice(0, slotSpots.length).forEach((p, i) => {
@@ -1423,7 +1432,7 @@ const tagEls = {};
 Object.keys(tools).forEach((k) => { const el = document.createElement('div'); el.className = 'tag' + (APPRAISE.has(k) ? '' : ' nav'); el.textContent = LABEL[k]; $('tags').appendChild(el); tagEls[k] = el; });
 let busy = false, termOpen = false;
 const save_ = () => save(G);
-const late = () => !C || C.t + 10 > (PHASE_END[C.phase] ?? 0);
+const late = () => !C || C.t + checkMinutes(G) > (PHASE_END[C.phase] ?? 0);
 function usable(k) {
   if (termOpen || busy || !C) return false;
   if (APPRAISE.has(k)) { const v = cur(); return !!(v && v.offer && !C.used[k] && !late()); }
@@ -1446,7 +1455,7 @@ function pieceInfo(p) {
   if (!kinds.length && d.stoneKinds) kinds.push(...d.stoneKinds); // remembered by rememberDesignStones() before the bench used the stones
   kinds.push(...melee);
   const fam = metal.startsWith('gold') ? (metal.endsWith('w') ? 'white' : metal.endsWith('r') ? 'rose' : 'gold') : metal === 'platinum' ? 'platinum' : 'silver';
-  const tags = new Set([...(p.tags || []), ...(d.tags || []), type, fam, ...kinds.map((k) => GEMS[k]?.fakeOf || k)]);
+  const tags = new Set([...(p.tags || []), ...(d.tags || []), ...(d.est?.tags || []), type, fam, ...kinds.map((k) => GEMS[k]?.fakeOf || k)]);
   if (fam === 'white' || fam === 'platinum') tags.add('white');
   if (kinds.length >= 3 || kinds.includes('diamond')) tags.add('flashy');
   if (!kinds.length) tags.add('minimal');
@@ -1462,7 +1471,7 @@ function rememberDesignStones() {
 }
 function bestPieceFor(v) {
   let best = null, bs = 0;
-  shownPieces().forEach((p) => { const s = pieceScore(v, pieceInfo(p)); if (s > bs) { bs = s; best = p; } });
+  shownPieces().forEach((p) => { const info = pieceInfo(p); let s = pieceScore(v, info); if (s > 0) s += (p.featured ? 0.75 : 0) + (trendMult(G, info.tags) > 1 ? 0.4 : 0); if (s > bs) { bs = s; best = p; } });
   return best;
 }
 function commissionMatch(c) {
@@ -1473,39 +1482,58 @@ function commissionMatch(c) {
     return i.type === c.type && (!c.stone || i.kinds.includes(c.stone)) && (!c.metal || i.metal === c.metal);
   });
 }
-function pickupPay(c, p) { return p.value >= c.budget * 0.7 ? c.budget : round5(Math.max(p.value * 1.1, c.deposit)); }
 const openCommissions = () => G.commissions.filter((c) => !c.status || c.status === 'open');
 
 // ---------- day flow ----------
 /** Each save rolls its own walk-ins (who brings stolen or fake goods): see setVisitorSalt in counter-data.js. */
 function saltVisitors() { if (!G.seed) G.seed = 1 + Math.floor(Math.random() * 1e9); setVisitorSalt(G.seed); }
 function startDay() {
-  saltVisitors();
+  saltVisitors(); statsOf(G); if (!G.priceLog) openMarket(G);
+  const gift = catGift(G); // a happy shop cat sometimes leaves a pebble on the counter
   C = G.counter = {
-    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning', shopTier(G)), qi: 0, used: {}, haggles: 0, offer: 0, line: '', log: '', sub: null, pickId: null, quote: 0, counterPrice: 0,
-    catalogue: catalogueFor(G.day), termMsg: '', today: { cashStart: G.cash, repStart: G.rep, sales: [], supplies: [], walkins: [], risky: [] }, evening: null, snapshot: null,
+    day: G.day, phase: 'morning', t: H(9), queue: visitorsFor(G.day, 'morning', shopTier(G)), qi: 0, used: {}, offer: 0, line: '', log: '', sub: null, menu: null, pickId: null, quote: 0, counterPrice: 0,
+    catalogue: catalogueFor(G.day).map((s) => ({ ...s, price: Math.round(s.price * stoneSale(G)) })), termMsg: '', today: { cashStart: G.cash, repStart: G.rep, sales: [], supplies: [], walkins: [], risky: [] }, evening: null, snapshot: null,
   };
   C.snapshot = JSON.stringify({ ...G, counter: null });
-  enterVisitor('Morning. Dealers come to the window first. Check what they sell with the bench tools; the old computer orders certified stock.');
+  keepMorning(G);
+  const n = newsOf(G);
+  enterVisitor((gift ? G.cat.name + ' left a ' + describeStone(gift) + ' on the counter. ' : '') + 'This morning’s paper: ' + n.head + '. ' + n.text + (G.day === 1 ? ' Dealers come to the window first. Check what they sell before you buy.' : ''));
 }
+// Everyone at the counter has a little patience. It pays for haggling, wrong accusations and sales talk that misses.
+const patience = () => Math.max(0, C.pat ?? 2);
+const SHORT_FUSE = new Set(['hood', 'jayden']);
+function startPatience(v) {
+  const base = (v.patience ?? (v.offer && SHORT_FUSE.has(v.who) ? 1 : 2)) + (has(G, 'coffee') ? 1 : 0) + extraPatience(G, v.who);
+  if (v.offer) return base + (rankOf(G) >= 2 ? 1 : 0);
+  const charm = v.type === 'buyer' && !C.charmed && catCharms(G); if (charm) C.charmed = v.who;
+  return base + (charm ? 1 : 0) + (C.phase === 'afternoon' ? crowdOf(G).patience : 0);
+}
+const HELLO = { buyer: ['Good to see you again.', 'I was hoping you’d be open.', 'You know what I like.'], commission: ['You did right by me last time.', 'I wouldn’t ask anyone else.'], seller: ['You were fair with me before.', 'I came to you first.'], dealer: ['For a friend like you?', 'I kept this one back for you.'] };
+/** Regulars greet you like one. */
+function greeting(v) { const a = HELLO[v.type]; return a && G.day > 3 && hearts(G, v.who) >= 2 ? a[(G.day + v.who.length) % a.length] + ' ' : ''; }
 function enterVisitor(log) {
   const v = cur();
-  C.used = {}; C.haggles = 0; C.sub = null; C.pickId = null; C.quote = 0; C.counterPrice = 0; C.log = log || '';
+  Object.assign(C, { used: {}, sub: null, menu: null, pickId: null, quote: 0, counterPrice: 0, log: log || '', deal: false, story: null, called: [], said: [], hype: 0, pitches: null, seen: [] });
   if (!v) { C.line = ''; return; }
   sfx('door', { delay: 0.25 });
+  meet(G, v.who); if (has(G, 'flowers')) warm(G, v.who, 1);
+  C.pat = startPatience(v);
   if (v.offer) {
-    C.offer = v.askF ? round5(v.askF * offerValue(v.offer, 'claim', G.prices)) : v.ask;
-    C.line = fmt(v.say, v);
-    if (!log) C.log = 'Click a tool on the bench to check it. Each check takes 10 minutes.';
+    C.offer = v.askF ? round5(v.askF * offerValue(v.offer, 'claim', G.prices) * (v.type === 'dealer' ? dealerCut(G, v.who) : 1)) : v.ask;
+    C.floor = round5(C.offer * floorShare(v, seeded(G.day * 811 + C.qi * 67 + (G.seed || 0) % 9973)));
+    C.line = greeting(v) + fmt(v.say, v);
+    if (!log) C.log = 'Tap a tool on the bench to check it. Each check takes ' + checkMinutes(G) + ' minutes.';
   } else if (v.type === 'buyer') {
     const p = bestPieceFor(v);
-    if (p) { C.pickId = p.id; C.sub = 'pick'; C.line = v.say + ' …Ooh. Can I see the ' + p.name.toLowerCase() + '?'; }
+    if (p) { C.pickId = p.id; C.sub = 'pick'; C.line = greeting(v) + v.say + ' …Ooh. Can I see the ' + p.name.toLowerCase() + '?'; }
     else if (v.fallback) { Object.assign(v, { type: 'commission', ...v.fallback }); C.line = v.say + ' Nothing in the case I can afford… Could you make something? Silver, small. ' + money(v.budget) + '?'; }
-    else { C.line = v.say + (casePieces().length ? ' Hmm. Nothing here is quite me.' : ' Oh, the case is empty?'); C.sub = 'none'; }
-  } else if (v.type === 'commission') C.line = fmt(v.say, v);
-  else if (v.type === 'pickup') {
+    else { C.line = v.say + (shownPieces().length ? ' Hmm. Nothing here is quite me.' : ' Oh, the case is empty?'); C.sub = 'none'; }
+  } else if (v.type === 'commission') {
+    if (rankOf(G) >= 5 && !v.raised) { v.raised = true; v.budget = round5(v.budget * 1.15); }
+    C.line = greeting(v) + fmt(v.say, v);
+  } else if (v.type === 'pickup') {
     const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId);
-    const bal = pickupPay(c, p) - c.deposit;
+    const bal = orderPay(c, p) - c.deposit;
     C.line = v.who === 'mei' ? 'Pickup for ' + c.client + '. The ' + c.type + '? Sign here. They sent ' + money(bal) + '.' : 'I heard it’s ready! Can I see my ' + c.type + '?';
   }
 }
@@ -1528,10 +1556,12 @@ async function openShop() {
   if (C.phase !== 'midday' && C.phase !== 'morning') return;
   if (termOpen) closeTerminal();
   saltVisitors();
+  const crowd = crowdOf(G), star = has(G, 'window') && shownPieces().find((p) => p.featured);
+  if (rankOf(G) >= 3) crowd.buyers += 1; if (star) crowd.lure = pieceInfo(star).tags;
   const pickups = openCommissions().map((c) => { const p = commissionMatch(c); return p && { type: 'pickup', who: c.courier ? 'mei' : c.clientId, commissionId: c.id, pieceId: p.id }; }).filter(Boolean);
   fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
   sfx('door');
-  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon', shopTier(G))], qi: 0 });
+  Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon', shopTier(G), crowd)], qi: 0 });
   enterVisitor('The shop is open. Buyers browse the case, some want something made.');
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }
@@ -1541,21 +1571,44 @@ const CONFESS = {
   misgrade: 'Huh. My lab must need glasses. {ask} then, final.', cz: 'CZ? Must’ve mixed up my parcels… {ask} and we forget it.', moissanite: 'Moissanite, eh? Still pretty. {ask}.',
   glassRuby: 'Filled? Well… {ask}, as is.', carat: 'Scales vary, neighbour. {ask} then.', plated: 'Plated?! Somebody stiffed me too. {ask}, for the brass.', short: 'Huh. My scale’s off, I guess. {ask} for what’s there.',
 };
+/** What a tool has told the player: a plain reading, or the verdict once the lie it shows is out. */
+const told = (v, k) => (v.exposed && CATCH[v.offer.lie]?.includes(k) ? fact : reading)(v.offer, k);
 async function useTool(k) {
   const v = cur(); if (!v?.offer || C.used[k] || late() || busy || termOpen) return;
-  const o = v.offer, f = fact(o, k);
-  sfx('click');
+  const o = v.offer, f = told(v, k);
+  sfx('click'); C.menu = null;
   await animate(() => TOOL_ANIM[k](v, o, f));
   if (cur() !== v) return;
-  C.used = { ...C.used, [k]: true }; C.t += 10;
+  C.used = { ...C.used, [k]: true }; C.t += checkMinutes(G);
   C.log = (k === 'id' ? 'ID' : LABEL[k]) + ': ' + f + '.';
-  if (o.lie && !v.exposed && CATCH[o.lie].includes(k)) {
-    sfx('caught'); v.exposed = true; C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55));
-    C.line = fmt(CONFESS[o.lie], v); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
-  } else if (k === 'hot' && o.hot) { sfx('caught'); C.line = fmt(v.hotLine || 'Whatever, man. {ask}. Last chance.', v); react('nervous'); }
+  if (k === 'hot' && o.hot) { sfx('caught'); C.line = fmt(v.hotLine || 'Whatever, man. {ask}. Last chance.', v); react('nervous'); }
   else if (k === 'id' && o.hot && (v.idLine || !v.hotLine)) { C.line = v.idLine || 'It’s… my cousin’s. Look, do you want it or not?'; react('annoyed'); }
+  else if (o.lie && !v.exposed && CATCH[o.lie].includes(k) && Math.random() < 0.6) react('nervous'); // they know what you just saw
   else react(CHARS[v.who].expr);
   sync();
+}
+/** Name the lie. Right: the price collapses. Wrong: it costs patience and goodwill. */
+function callOut(k) {
+  const v = cur(); if (!v?.offer || busy || v.exposed || C.called?.includes(k)) return;
+  const o = v.offer, j = judge(o, k, C.used); C.menu = null;
+  if (j === 'right') {
+    sfx('caught'); v.exposed = true; bump(G, 'caught');
+    C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55)); C.floor = round5(C.offer * 0.8); C.deal = false; C.pat = Math.max(1, C.pat ?? 1);
+    C.line = fmt(CONFESS[o.lie], v); C.log = 'You caught it: ' + LIE_NAME[o.lie] + '. The price drops to ' + money(C.offer) + '.'; toast('Caught: ' + LIE_NAME[o.lie]); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
+    return sync();
+  }
+  (C.called ||= []).push(k); sfx('haggle');
+  if (patience() <= 0) return stormOut('You accused them once too often. They packed up and left. Rep −1.');
+  C.pat = patience() - 1; warm(G, v.who, -3); react('annoyed');
+  C.line = j === 'noproof' ? 'Says who? Show me.' : ['Excuse me? Check again.', 'I don’t have to stand here for this.', 'That’s an insult.'][C.called.length % 3];
+  C.log = j === 'noproof' ? 'You have a hunch but no proof. Use a tool that would show it.' : 'That isn’t it. They’re losing patience.'; sync();
+}
+function stormOut(log) { const v = cur(); G.rep -= 1; warm(G, v.who, -8); react('annoyed'); sfx('walk'); return next(log, 600); }
+/** Ask where it's from: five minutes, and an answer that may or may not add up. */
+function askStory() {
+  const v = cur(); if (!v?.offer || busy || C.story) return;
+  C.story = storyOf(v, seeded(G.day * 433 + C.qi * 71 + (G.seed || 0) % 7919)); C.t += 5; C.menu = null;
+  C.line = C.story.line; C.log = C.story.vague ? 'Not much of an answer.' : 'That sounds like a real answer.'; sfx('page'); react(C.story.vague ? 'shifty' : 'neutral'); sync();
 }
 function addToStock(v, paid) {
   const o = v.offer, known = !!v.exposed, checked = Object.fromEntries(Object.keys(C.used).map((k) => [k, fact(o, k)]));
@@ -1563,82 +1616,149 @@ function addToStock(v, paid) {
   const ref = {};
   if (o.kind === 'stone') {
     const st = { ...o.real, id: uid('s'), claimed: (known ? o.real : o.claim).kind, claimedText: offerLabel(o, known ? 'real' : 'claim'), checked, cost: paid, src: v.who, day: G.day, revealed: known || !o.lie };
-    G.stones.push(st); ref.stoneId = st.id;
+    addStone(G, st); ref.stoneId = st.id;
   } else if (o.kind === 'metal') {
     const k = o.real.metal === 'brass' ? o.claim.metal : o.real.metal; // plated scrap sits in the safe as "gold" until the refiner says otherwise
     if (!(o.real.metal === 'brass' && known)) { G.metals[k] = Math.round(((G.metals[k] || 0) + o.real.grams) * 10) / 10; ref.metal = k; ref.grams = o.real.grams; }
   } else {
     const p = { id: uid('p'), designId: null, name: o.name, type: o.type, metal: o.real.metal === 'brass' ? o.claim.metal : o.real.metal, stoneKind: (known ? o.real : o.claim).stone?.kind || null,
-      grade: 'Standard', chipped: false, value: resaleValue(known ? o : { ...o, real: o.claim }, G.prices), status: 'case', src: 'walk-in', model: o.model, tags: o.tags || [] };
+      grade: 'Standard', chipped: false, value: resaleValue(known ? o : { ...o, real: o.claim }, G.prices), status: 'case', src: 'walk-in', model: o.model, tags: o.tags || [], scrap: { metal: o.real.metal, grams: o.real.grams, stone: o.real.stone ? Math.round(stoneValue(o.real.stone) * 0.6) : 0 } };
     G.pieces.push(p); ref.pieceId = p.id;
   }
   (v.type === 'dealer' ? C.today.supplies : C.today.walkins).push({ label, cost: paid, who: v.who });
-  if (o.lie || o.hot) C.today.risky.push({ label: offerLabel(o, 'claim'), realLabel: offerLabel(o, 'real'), paid, who: v.who, lie: o.lie, hot: o.hot, knew: known || (o.hot && !!C.used.hot), real: offerValue(o, 'real', G.prices), ref });
+  if (o.lie || o.hot) C.today.risky.push({ label: offerLabel(o, 'claim'), realLabel: offerLabel(o, 'real'), paid, who: v.who, lie: o.lie, hot: o.hot, knew: known || (o.hot && !!C.used.hot), seen: shown(o, C.used), real: offerValue(o, 'real', G.prices), ref });
 }
 function buy() {
   const v = cur(); if (!v?.offer || busy) return;
   if (G.cash < C.offer) { C.log = 'Not enough cash for that.'; return sync(); }
-  G.cash -= C.offer; addToStock(v, C.offer); react('happy'); sfx('buy'); sfx('coins', { delay: 0.12 });
+  G.cash -= C.offer; addToStock(v, C.offer); clientOf(G, v.who).sold += 1; warm(G, v.who, v.exposed ? 1 : 5); react('happy'); sfx('buy'); sfx('coins', { delay: 0.12 });
   const where = v.offer.kind === 'piece' ? 'Into the display case.' : v.offer.kind === 'stone' ? 'Into the stone box.' : 'Into the safe.';
   return next('Bought ' + shortLabel(v.offer) + ' for ' + money(C.offer) + '. ' + where, 500);
 }
-function haggle() {
-  const v = cur(); if (!v?.offer || busy) return;
-  const left = (v.patience ?? (v.who === 'hood' || v.who === 'jayden' ? 1 : 2)) - C.haggles;
-  if (left <= 0) { G.rep -= 1; react('annoyed'); sfx('walk'); return next('They had enough and walked out. Rep −1.', 600); }
-  const o = round5(C.offer * 0.85); C.offer = o; C.haggles += 1; sfx('haggle'); react(left === 1 ? 'annoyed' : 'nervous');
-  C.line = left === 1 ? 'Fine. ' + money(o) + '. Last offer.' : 'Hmm… OK. ' + money(o) + '.'; C.log = 'You talked them down to ' + money(o) + '.'; sync();
+/** Make an offer (OFFERS[i] off the asking price). They take it, meet you part way, or take offence. */
+function makeOffer(i) {
+  const v = cur(); if (!v?.offer || busy || C.deal) return;
+  C.floor ??= round5(C.offer * 0.75);
+  const bid = round5(C.offer * (1 - OFFERS[i].off)), a = answerOffer(bid, C.offer, C.floor); C.menu = null;
+  if (a.r === 'insulted' && patience() < 2) return stormOut('“' + money(bid) + '?!” They walked out. Rep −1.');
+  C.pat = patience() - a.cost;
+  if (a.r === 'deal') { C.offer = bid; C.deal = true; bump(G, 'haggles'); sfx('counter'); react('neutral'); C.line = ['Fine. ' + money(bid) + '. Shake on it.', 'You drive a hard bargain. ' + money(bid) + '.', money(bid) + '. Deal.'][C.qi % 3]; C.log = 'They’ll take ' + money(bid) + '.'; }
+  else if (a.r === 'counter') { sfx('haggle'); const last = C.pat <= 0 || a.price >= C.offer; C.offer = a.price; C.deal = last; react(last ? 'annoyed' : 'nervous'); C.line = last ? money(a.price) + '. That’s my last word.' : money(bid) + '? No… ' + money(a.price) + '.'; C.log = last ? 'That’s as low as they’ll go.' : 'They came down to ' + money(a.price) + '. There may be more in it.'; }
+  else { sfx('haggle'); react('annoyed'); C.line = money(bid) + '? Are you joking? It’s ' + money(C.offer) + '.'; C.log = 'Too low. That cost you a lot of their patience.'; if (C.pat <= 0) C.deal = true; }
+  sync();
 }
 function pass() {
   const v = cur(); if (!v || busy) return;
   sfx('page');
-  if (v.offer?.hot && C.used.hot) { G.rep += 2; react('annoyed'); return next('You turned it down and called it in. The detective owes you one. Rep +2.', 500); }
+  if (v.offer?.hot && C.used.hot) { G.rep += 2; bump(G, 'stolen'); warm(G, v.who, -10); react('annoyed'); return next('You called it in. The detective owes you one. Rep +2.', 500); }
   if (v.type === 'commission') { react('annoyed'); return next('You declined ' + CHARS[v.who].name + '’s commission.', 500); }
   if (v.type === 'pickup') return next(CHARS[v.who].name + ' will come back when it’s ready.', 300);
   if (v.type === 'buyer') { react(C.sub === 'none' ? 'neutral' : 'annoyed'); return next(CHARS[v.who].name + ' leaves' + (C.sub === 'none' ? '.' : ' without buying.'), 500); }
-  return next('You passed on the ' + shortLabel(v.offer) + '.', 300);
+  return next('You passed on the ' + shortLabel(v.offer) + '.' + (shown(v.offer, C.used) ? ' Just as well: ' + LIE_NAME[v.offer.lie] + '.' : ''), 300);
 }
 
 // ---------- selling ----------
 const quotes = (p) => QUOTES.map((f) => round5(p.value * f));
-function sellPiece(p, price, v, note) {
-  p.status = 'sold'; p.soldFor = price; p.soldDay = G.day; G.cash += price;
+/** Everything that makes a buyer stretch: trust, fashion, good lighting, a big name, and what you've said about the piece. */
+const stretch = (v, info) => payBonus(G, v.who) * trendMult(G, info.tags) * (has(G, 'lights') ? 1.04 : 1) * (rankOf(G) >= 6 ? 1.05 : 1) * (1 + 0.08 * (C.hype || 0));
+const willPay = (v, info) => maxPay(v, info, G.rep, stretch(v, info));
+function sellPiece(p, price, v, note, trust = 8) {
+  p.status = 'sold'; p.soldFor = price; p.soldDay = G.day; delete p.featured; G.cash += price;
+  bump(G, 'sold'); bump(G, 'earned', price);
+  const c = warm(G, v.who, trust); c.bought += 1; c.spent += price; c.lastPiece = p.name;
+  const got = (v.likes || []).find((t) => pieceInfo(p).tags.includes(t) && learn(G, v.who, t)); // what sold it goes in your book
   sfx('deal'); sfx('cash', { delay: 0.35 });
   C.today.sales.push({ label: p.name + ' to ' + CHARS[v.who].name, amount: price });
-  return next(note, 1100);
+  return next(note + (got ? ' They love ' + got + ': noted in your book.' : ''), 1100);
 }
+function leaveBuyer(log, trust = -2) { const v = cur(); warm(G, v.who, trust); react('annoyed'); sfx('walk'); return next(log, 1000); }
 function quote(i) {
   const v = cur(); const p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || v?.type !== 'buyer' || C.sub !== 'pick') return;
-  const q = quotes(p)[i], info = pieceInfo(p), mp = maxPay(v, info, G.rep), r = respond(q, mp);
-  C.quote = q;
-  if (r.r === 'delighted') { C.line = 'Deal! Wrap it up, please!'; react('happy'); G.rep += 1; return sellPiece(p, q, v, 'Sold for ' + money(q) + '. They looked thrilled; you might have asked more. Rep +1.'); }
+  const q = quotes(p)[i], mp = willPay(v, pieceInfo(p)), r = respond(q, mp);
+  C.quote = q; C.menu = null;
+  if (r.r === 'delighted') { C.line = 'Deal! Wrap it up, please!'; react('happy'); G.rep += 1; return sellPiece(p, q, v, 'Sold for ' + money(q) + '. They looked thrilled; you might have asked more. Rep +1.', 12); }
   if (r.r === 'accept') { C.line = 'Alright. Deal.'; react('happy'); return sellPiece(p, q, v, 'Sold the ' + p.name.toLowerCase() + ' for ' + money(q) + '.'); }
   if (r.r === 'counter') { sfx('counter'); C.sub = 'counter'; C.counterPrice = r.price; C.line = 'Hmm. ' + money(q) + '? Would you do ' + money(r.price) + '?'; react('nervous'); C.log = 'They want to haggle.'; return sync(); }
-  C.line = money(q) + '?! That’s way too much.'; react('annoyed'); sfx('walk'); return next(CHARS[v.who].name + ' walked out at ' + money(q) + '.', 1100);
+  if (patience() > 0) { C.pat = patience() - 1; C.line = money(q) + '?! You’ll have to do better than that.'; react('surprised'); C.log = 'Far too much. They’ll hear one more price.'; return sync(); }
+  C.line = money(q) + '?! That’s way too much.'; return leaveBuyer(CHARS[v.who].name + ' walked out at ' + money(q) + '.', -4);
 }
 function acceptCounter() { const v = cur(), p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || C.sub !== 'counter') return; C.line = 'Thank you!'; react('happy'); return sellPiece(p, C.counterPrice, v, 'Sold for ' + money(C.counterPrice) + ' after a haggle.'); }
+const middle = () => round5((C.quote + C.counterPrice) / 2);
+function meetMiddle() {
+  const v = cur(), p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || C.sub !== 'counter') return;
+  const m = middle();
+  if (m <= willPay(v, pieceInfo(p)) * 1.06) { C.line = 'Halfway? …All right. ' + money(m) + '.'; react('happy'); bump(G, 'haggles'); return sellPiece(p, m, v, 'You met in the middle: sold for ' + money(m) + '.', 6); }
+  if (patience() > 0) { C.pat = patience() - 1; C.quote = m; react('nervous'); C.line = 'I can’t. ' + money(C.counterPrice) + ' is all I have.'; C.log = 'They mean it.'; return sync(); }
+  C.line = 'We’re too far apart. Good day.'; return leaveBuyer(CHARS[v.who].name + ' left over the price.');
+}
 function holdFirm() {
   const v = cur(), p = G.pieces.find((x) => x.id === C.pickId); if (!p || busy || C.sub !== 'counter') return;
-  if (C.quote <= maxPay(v, pieceInfo(p), G.rep) * 1.1) { C.line = 'Ugh. Fine, ' + money(C.quote) + '.'; react('annoyed'); return sellPiece(p, C.quote, v, 'They caved: sold for ' + money(C.quote) + '.'); }
-  C.line = 'Then no. Good day.'; react('annoyed'); sfx('walk'); return next(CHARS[v.who].name + ' wouldn’t go that high and left.', 1100);
+  if (C.quote <= willPay(v, pieceInfo(p)) * 1.1) { C.line = 'Ugh. Fine, ' + money(C.quote) + '.'; react('annoyed'); return sellPiece(p, C.quote, v, 'They caved: sold for ' + money(C.quote) + '.', 0); }
+  C.line = 'Then no. Good day.'; return leaveBuyer(CHARS[v.who].name + ' wouldn’t go that high and left.');
+}
+/** Talk the piece up. Say something they care about and they'll stretch; say something they don't and they lose interest. */
+const canPitch = () => C.sub === 'pick' && patience() > 0 && (C.said || []).length < 3;
+function openPitch() { const p = G.pieces.find((x) => x.id === C.pickId); if (!p || !canPitch()) return; C.pitches ??= pitchesFor(pieceInfo(p), cur().likes || [], C.said); C.menu = C.pitches.length ? 'pitch' : null; if (!C.pitches.length) C.log = 'You’ve said all there is to say.'; sync(); }
+function pitch(tag) {
+  const v = cur(); if (busy || v?.type !== 'buyer' || !canPitch() || !C.pitches?.includes(tag)) return;
+  C.said = [...(C.said || []), tag]; C.pitches = null; C.menu = null;
+  if ((v.likes || []).includes(tag)) { C.hype = (C.hype || 0) + 1; const fresh = learn(G, v.who, tag); bump(G, 'pitches'); warm(G, v.who, 2); sfx('good', { vol: 0.5 }); react('happy'); C.line = ['Oh, yes. You noticed too.', 'That’s exactly it!', 'Now you’re talking.'][C.hype % 3]; C.log = 'They love ' + tag + '. They’ll pay a little more.' + (fresh ? ' Noted in your book.' : ''); }
+  else { C.pat = patience() - 1; sfx('haggle'); react('neutral'); C.line = ['I suppose so.', 'Mm. If you say so.', 'That’s not really what I look for.'][C.said.length % 3]; C.log = C.pat > 0 ? 'That didn’t land.' : 'That didn’t land. Better name a price.'; }
+  sync();
+}
+/** Bring another piece out of the case for a buyer. */
+function showPiece(id) {
+  const v = cur(), p = shownPieces().find((x) => x.id === id); if (!p || busy || v?.type !== 'buyer') return;
+  closeCase(); (C.seen ||= []).push(id);
+  const s = pieceScore(v, pieceInfo(p));
+  if (s > 0) { Object.assign(C, { pickId: id, sub: 'pick', hype: 0, said: [], pitches: null, menu: null }); react('happy'); C.line = 'Oh! The ' + p.name.toLowerCase() + '. Let me see.'; C.log = 'They like it. What’s your price?'; }
+  else {
+    const dear = p.value > v.budget * 1.15 / 1.0, poor = v.minGrade && ['Rough', 'Standard'].includes(p.grade);
+    if (patience() <= 0) { C.line = 'I should go. Thank you.'; return leaveBuyer(CHARS[v.who].name + ' had seen enough.', -1); }
+    C.pat = patience() - 1; react('neutral'); C.line = dear ? 'Lovely, but that’s far more than I can spend.' : poor ? 'I only buy fine work.' : 'It’s nice. It’s just not me.'; C.log = 'Not for them.';
+  }
+  sync();
+}
+/** No match in the case: offer to make something. Trust and your name decide whether they take you up on it. */
+const canOfferMake = () => { const v = cur(); return v?.type === 'buyer' && C.sub === 'none' && !C.askedMake && !openCommissions().some((c) => c.clientId === v.who); };
+function offerMake() {
+  const v = cur(); if (busy || !canOfferMake()) return;
+  const r = seeded(G.day * 1733 + C.qi * 97 + (G.seed || 0) % 4999); C.askedMake = v.who + G.day + C.qi;
+  if (r() > 0.45 + 0.12 * hearts(G, v.who) + (rankOf(G) >= 2 ? 0.15 : 0)) { C.askedMake = null; react('neutral'); C.line = 'Not today, thanks.'; warm(G, v.who, 1); return next(CHARS[v.who].name + ' would rather keep looking.', 900); }
+  const L = v.likes || [], type = L.find((t) => PIECE_TYPES.includes(t)) || PIECE_TYPES[Math.floor(r() * 5)], stone = L.find((t) => GEMS[t]) || null, metal = L.includes('silver') ? 'silver925' : null;
+  Object.assign(v, { type: 'commission', ctype: type, stone, metal, dueIn: 3 + Math.floor(r() * 2) }); C.askedMake = null; C.sub = null; C.pat = 1; react('happy');
+  C.line = 'You’d make one just for me? ' + (type === 'earrings' ? 'Earrings' : 'A ' + type) + (stone ? ' with ' + GEMS[stone].name.toLowerCase() : metal ? ' in silver' : '') + '. I can spend ' + money(v.budget) + '.'; C.log = 'They want you to make one.'; sync();
+}
+// ---------- commissions ----------
+const depositFor = (v) => round5(v.budget * (v.half ? 0.5 : depositRate(G)));
+const TERMS = { time: 'Two more days', money: '15% more', half: 'Half up front' };
+const canAskTerms = () => { const v = cur(); return v?.type === 'commission' && patience() > 0 && (v.asked || []).length < 2; };
+/** Ask a client for better terms. Friends say yes more often; a second ask is harder. */
+function askTerms(k) {
+  const v = cur(); if (busy || !canAskTerms() || v.asked?.includes(k)) return;
+  const n = (v.asked ||= []).push(k), r = seeded(G.day * 2203 + C.qi * 89 + k.length * 7 + (G.seed || 0) % 6007)(); C.menu = null;
+  if (r < 0.55 + 0.09 * hearts(G, v.who) + (rankOf(G) >= 2 ? 0.1 : 0) - 0.25 * (n - 1)) {
+    if (k === 'time') v.dueIn += 2; if (k === 'money') v.budget = round5(v.budget * 1.15); if (k === 'half') v.half = true;
+    sfx('counter'); react('neutral'); C.line = { time: 'I can wait a little. ' + dayName(G.day + v.dueIn) + ', then.', money: money(v.budget) + ', then. Make it special.', half: 'Half now? All right, I trust you.' }[k]; C.log = 'They agreed: ' + TERMS[k].toLowerCase() + '.';
+  } else { C.pat = 0; warm(G, v.who, -2); sfx('haggle'); react('annoyed'); C.line = { time: 'No, I need it by then.', money: money(v.budget) + ' is what I have.', half: 'I’d rather not. The usual deposit.' }[k]; C.log = 'They won’t move. Take it as it is, or decline.'; }
+  sync();
 }
 function acceptCommission() {
   const v = cur(); if (v?.type !== 'commission' || busy) return;
-  const deposit = round5(v.budget * 0.2);
-  const c = { id: uid('c'), client: CHARS[v.who].name, clientId: v.who, brief: fmt(v.say, v), budget: v.budget, likes: v.likes || [], due: G.day + v.dueIn, type: v.ctype, stone: v.stone || null, metal: v.metal || null, deposit, status: 'open', taken: G.day, courier: !!v.courier };
-  G.commissions.push(c); G.cash += deposit; G.rep += 1; sfx('commission'); sfx('coins', { delay: 0.3 });
+  const deposit = depositFor(v);
+  const c = { id: uid('c'), client: CHARS[v.who].name, clientId: v.who, brief: fmt(v.say, v), budget: v.budget, likes: v.likes || [], due: G.day + v.dueIn, type: v.ctype, stone: v.stone || null, metal: v.metal || null, minGrade: v.minGrade || null, deposit, status: 'open', taken: G.day, courier: !!v.courier };
+  G.commissions.push(c); G.cash += deposit; G.rep += 1; warm(G, v.who, 4); sfx('commission'); sfx('coins', { delay: 0.3 });
   C.today.sales.push({ label: 'Deposit: ' + c.client + '’s ' + c.type, amount: deposit });
   C.line = 'Wonderful! Here’s a deposit.'; react('happy');
-  return next('Commission taken: ' + c.type + (c.stone ? ' with ' + c.stone : '') + ' for ' + c.client + ', due ' + dayName(c.due) + '. Deposit ' + money(deposit) + '.', 1000);
+  return next('Commission taken: ' + c.type + (c.stone ? ' with ' + GEMS[c.stone].name.toLowerCase() : '') + ' for ' + c.client + ', due ' + dayName(c.due) + '. Deposit ' + money(deposit) + '.', 1000);
 }
+const deliveredLog = (r) => 'Delivered ' + r.c.client + '’s ' + r.c.type + (r.c.courier ? ' by courier' : '') + '. Collected ' + money(r.bal) + (r.tip ? ', with a ' + money(r.tip) + ' tip' : '') + (r.happy ? '. Rep +' + r.rep + '.' : '. They paid less: ' + r.notes.join(', ') + '.');
 function handOver() {
   const v = cur(); if (v?.type !== 'pickup' || busy) return;
-  const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId), pay = pickupPay(c, p), bal = pay - c.deposit;
-  p.status = 'sold'; p.soldFor = pay; p.soldDay = G.day; p.commissionId = c.id; c.status = 'delivered'; c.pieceId = p.id; c.deliveredDay = G.day;
-  G.cash += bal; const happy = pay === c.budget; G.rep += happy ? 3 : 0; sfx(happy ? 'deal' : 'buy'); sfx('cash', { delay: 0.35 });
-  C.today.sales.push({ label: c.client + '’s ' + c.type + ' (balance)', amount: bal });
-  C.line = happy ? 'It’s perfect. Thank you!' : 'Hm. It’s… smaller than I pictured.'; react(happy ? 'happy' : 'annoyed');
-  return next('Delivered ' + c.client + '’s ' + c.type + '. Collected ' + money(bal) + (happy ? '. Rep +3.' : '. They paid less: the piece fell short of the brief.'), 1100);
+  const r = deliverOrder(G, v.commissionId); if (!r) return;
+  sfx(r.happy ? 'deal' : 'buy'); sfx('cash', { delay: 0.35 });
+  C.line = r.tip ? 'Oh, it’s better than I dreamed! Keep a little extra.' : r.happy ? 'It’s perfect. Thank you!' : r.p.chipped ? 'Hm. Is that a chip?' : 'Hm. It’s… less than I pictured.'; react(r.happy ? 'happy' : 'annoyed');
+  return next(deliveredLog(r), 1100);
 }
 
 // Deliver a finished commission from the Orders list, without waiting for the client to come in.
@@ -1648,9 +1768,47 @@ function deliverFromList(id) {
   const r = deliverOrder(G, id); if (!r) return;
   if (C.queue) C.queue = C.queue.filter((q, i) => i <= C.qi || q.commissionId !== id); // they won't come in for it now
   sfx(r.happy ? 'deal' : 'buy'); sfx('cash', { delay: 0.35 });
-  C.log = 'Delivered ' + r.c.client + '’s ' + r.c.type + (r.c.courier ? ' by courier' : '') + '. Collected ' + money(r.bal) + (r.happy ? '. Rep +3.' : '. They paid less: the piece fell short of the brief.');
+  C.log = deliveredLog(r);
   save(G); refreshCase(); sync();
 }
+
+// ---------- the display case: what's out, what's featured, what goes back in the melt ----------
+let caseOpen = null, breakId = null; // null | 'manage' | 'show' (picking a piece for the buyer at the counter)
+const canBreak = (p) => (p.parts || p.scrap) && !G.commissions.some((c) => c.pieceId === p.id && c.status === 'open');
+/** What taking a piece apart gives back, in words. Your own work returns its stones; a bought piece is melted and its old stone sold as scrap. */
+function breakText(p) {
+  if (p.parts) return round1(p.parts.grams * 0.95) + ' g ' + METALS[p.parts.metal].name.toLowerCase() + (p.parts.stones.length ? ' and ' + (p.parts.stones.length === 1 ? 'the stone' : p.parts.stones.length + ' lots of stones') : '');
+  return 'about ' + round1(p.scrap.grams * 0.95) + ' g ' + METALS[p.metal].name.toLowerCase() + (p.scrap.stone ? ' and ' + money(p.scrap.stone) + ' for the stone' : '');
+}
+function breakPiece(id) {
+  const p = casePieces().find((x) => x.id === id); if (!p || !canBreak(p)) return;
+  if (breakId !== id) { breakId = id; sfx('click'); return sync(); } // ask once more
+  breakId = null; G.pieces = G.pieces.filter((x) => x !== p);
+  const m = p.parts || p.scrap, addMetal = (k, g) => { G.metals[k] = round1((G.metals[k] || 0) + g); };
+  if (m.metal === 'brass') C.log = 'It went green in the crucible. Only plated brass.';
+  else { C.log = 'Took the ' + p.name.toLowerCase() + ' apart: ' + breakText(p) + '.'; addMetal(m.metal, round1(m.grams * 0.95)); }
+  (p.parts?.stones || []).forEach((st) => addStone(G, st)); if (p.scrap?.stone && m.metal !== 'brass') G.cash += p.scrap.stone;
+  if (C.pickId === id) { C.pickId = null; C.sub = 'none'; }
+  sfx('stamp'); refreshCase(); sync();
+}
+function featurePiece(id) { G.pieces.forEach((p) => { if (p.id === id && !p.featured) { p.featured = true; p.hidden = false; } else delete p.featured; }); sfx('click'); refreshCase(); sync(); }
+function stowPiece(id) { const p = casePieces().find((x) => x.id === id); if (!p) return; p.hidden = !p.hidden; if (p.hidden) delete p.featured; sfx('click'); refreshCase(); sync(); }
+function caseHTML() {
+  const out = shownPieces(), back = casePieces().filter((p) => !out.includes(p)), pickMode = caseOpen === 'show', v = cur(), trend = trendOf(G);
+  const row = (p) => {
+    const i = pieceInfo(p), on = out.includes(p), hot = trend && i.tags.includes(trend.tag);
+    const badges = (p.featured ? '<span class="ddg-badge cert">Featured</span>' : '') + (hot ? '<span class="ddg-badge rough">In fashion</span>' : '') + (p.chipped ? '<span class="ddg-badge loss">Chipped</span>' : '');
+    const acts = pickMode ? (C.seen?.includes(p.id) || p.id === C.pickId ? '<span class="ddg-meta">They’ve seen it</span>' : `<button type="button" data-act="showthis" data-id="${p.id}">Show this</button>`)
+      : (on ? `<button type="button" data-act="feature" data-id="${p.id}">${p.featured ? 'Stop featuring' : 'Feature'}</button>` : '') + `<button type="button" data-act="stow" data-id="${p.id}">${p.hidden ? 'Put out' : on ? 'Put away' : 'Keep back'}</button>` + (canBreak(p) ? `<button type="button" class="${breakId === p.id ? 'loss' : ''}" data-act="break" data-id="${p.id}">${breakId === p.id ? 'Sure?' : 'Take apart'}</button>` : '');
+    return `<div class="ddg-row"><div class="grow"><div class="ddg-nm">${esc(p.name)}${badges}</div><div class="ddg-meta">${esc(p.grade)} · ${money(p.value)} · ${esc(i.tags.join(', '))}</div>${breakId === p.id ? `<div class="ddg-meta">You’d get back ${esc(breakText(p))}.</div>` : ''}</div><div class="ddg-acts">${acts}</div></div>`;
+  };
+  return `<div class="ls-hd"><h2>${pickMode ? 'Show ' + esc(CHARS[v.who].name) + ' something' : 'The display case'}</h2><button type="button" class="ls-x" data-act="closecase" aria-label="Close">${icon('close')}</button></div>`
+    + `<div class="ls-note">${pickMode ? 'Likes ' + esc(tastes(G, v.who, v.likes || []).open.join(', ')) + '. Spends about ' + money(v.budget) + '. A piece that isn’t for them costs patience.' : out.length + ' of ' + displaySlots(G) + ' places filled. Buyers look at your featured piece first' + (has(G, 'window') ? ', and it draws one more person in' : '') + '.'}</div>`
+    + (out.map(row).join('') || '<div class="ddg-empty">Nothing on display. Make something at the bench, or buy a walk-in’s piece.</div>')
+    + (!pickMode && back.length ? `<div class="ddg-sec">In the back room</div>${back.map(row).join('')}` : '');
+}
+function openCase(mode = 'manage') { if (busy || termOpen || !C) return; closeLease(); caseOpen = mode; breakId = null; sfx('page'); $('casebook').classList.add('on'); sync(); $('casebook').scrollTop = 0; }
+function closeCase() { if (!caseOpen) return; caseOpen = null; breakId = null; $('casebook').classList.remove('on'); }
 
 // ---------- evening ----------
 function closeDay() {
@@ -1671,14 +1829,29 @@ function closeDay() {
         G.listings = (G.listings || []).filter((l) => l.kind !== 'metal' || l.grams >= 0.1);
       }
       if (r.ref.pieceId) { const p = G.pieces.find((x) => x.id === r.ref.pieceId); if (p && p.status !== 'sold') { if (r.lie === 'plated') G.pieces = G.pieces.filter((x) => x !== p); else { p.value = round5(r.real * 1.5 + 60); p.stoneKind = 'cz'; p.name += ' (CZ)'; } } }
-      losses.push({ label: r.label, amount: loss, note: 'Lab report: ' + LIE_NAME[r.lie] + '. Really ' + r.realLabel + ', worth ' + money(r.real) + '.' });
+      losses.push({ label: r.label, amount: loss, note: (r.seen ? 'Your own tools showed it, and you didn’t call it out: ' : 'Lab report: ') + LIE_NAME[r.lie] + '. Really ' + r.realLabel + ', worth ' + money(r.real) + '.' });
     }
   }
-  for (const c of openCommissions()) if (c.due <= G.day) { c.status = 'expired'; G.rep -= 3; G.pieces.forEach((p) => { if (p.commissionId === c.id && p.status !== 'sold') { p.status = 'case'; delete p.commissionId; } }); notes.push(c.client + '’s ' + c.type + ' was due today and isn’t ready. They cancelled. Rep −3.'); }
+  for (const c of openCommissions()) if (c.due <= G.day) {
+    if (!c.grace && hearts(G, c.clientId) >= 3) { c.grace = true; c.due = G.day + 1; notes.push(c.client + ' trusts you: one more day for the ' + c.type + ', and no more.'); continue; }
+    c.status = 'expired'; G.rep -= 3; warm(G, c.clientId, -12); G.pieces.forEach((p) => { if (p.commissionId === c.id && p.status !== 'sold') { p.status = 'case'; delete p.commissionId; } }); notes.push(c.client + '’s ' + c.type + ' was due today and isn’t ready. They cancelled. Rep −3.');
+  }
   settleListings(T, notes);
   const rent = rentFor(G); G.cash -= rent;
   const sales = T.sales.reduce((a, s) => a + s.amount, 0), lost = losses.reduce((a, l) => a + l.amount, 0);
   C.evening = { losses, notes, rent, sales, lost, spent: [...T.supplies, ...T.walkins].reduce((a, s) => a + s.cost, 0), profit: sales - rent - lost, cashEnd: G.cash, rep: G.rep - T.repStart };
+  G.history = [...(G.history || []).filter((x) => x.day !== G.day), { day: G.day, profit: C.evening.profit }].slice(-7);
+}
+/** The last seven days' profit, as bars on the ledger page. */
+function weekHTML() {
+  const H7 = G.history || []; if (H7.length < 2) return '';
+  const top = Math.max(1, ...H7.map((x) => Math.abs(x.profit)));
+  return `<div class="sec">This week</div><div class="week">${H7.map((x) => `<div class="${x.profit < 0 ? 'neg' : ''}${x.day === G.day ? ' now' : ''}"><span>${x.profit < 0 ? '−' : ''}$${Math.abs(x.profit) >= 1000 ? (Math.abs(x.profit) / 1000).toFixed(1) + 'k' : Math.round(Math.abs(x.profit))}</span><i style="height:${Math.max(3, Math.round(52 * Math.abs(x.profit) / top))}px"></i><b>${dayName(x.day).slice(0, 3)}</b></div>`).join('')}</div>`;
+}
+/** What to think about tonight: orders coming due, rank and the nearest goals. */
+function tomorrowHTML() {
+  const due = openCommissions().filter((c) => c.due <= G.day + 2).map((c) => esc(c.client) + '’s ' + c.type + (c.due <= G.day + 1 ? ' is due tomorrow' : ' is due ' + dayName(c.due))), p = rankProgress(G), g = goalsNext(G, 2), t = trendOf(G, G.day + 1);
+  return `<div class="sec">Looking ahead</div><div class="note">${due.length ? due.join('. ') + '. ' : 'No orders due in the next two days. '}${t ? 'In fashion tomorrow: ' + t.name.toLowerCase() + '. ' : ''}${p.next ? p.left + ' more reputation to become “' + p.next.name + '”. ' : ''}${g.map((x) => x.g.title + ': ' + x.have.toLocaleString() + ' of ' + x.need.toLocaleString()).join('. ')}${g.length ? '.' : ''}</div>`;
 }
 function ledgerHTML() {
   const E = C.evening, T = C.today, sec = (t) => `<div class="sec">${t}</div>`;
@@ -1692,17 +1865,19 @@ function ledgerHTML() {
     + E.notes.map((n) => none('<span style="color:#8e2a1a">' + n + '</span>')).join('')
     + row('Rent & bills', '−' + money(E.rent), '#8e2a1a')
     + `<div class="total"><span>Profit (sales − rent − losses)</span><b style="color:${E.profit >= 0 ? '#1e5a3e' : '#8e2a1a'}">${E.profit >= 0 ? '+' : ''}${money(E.profit)}</b></div>`
+    + weekHTML() + tomorrowHTML()
     + `<div class="note">Cash ${money(T.cashStart)} → ${money(E.cashEnd)} · spent ${money(E.spent)} on stock · rep ${E.rep >= 0 ? '+' : ''}${E.rep}</div>`
-    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day</button><button type="button" data-act="lease">Bigger shops</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="menu">Main menu</button></div>`;
+    + `<div class="ledger-btns"><button type="button" data-act="nextday" class="go">Next day</button>${goalsReady(G).length ? `<button type="button" data-act="goals">Collect rewards (${goalsReady(G).length})</button>` : ''}<button type="button" data-act="lease">Bigger shops</button><button type="button" data-act="bench">Go to the workbench</button><button type="button" data-act="menu">Main menu</button></div>`;
 }
 async function nextDay() {
   if (C.phase !== 'evening') return;
-  sfx('newday', { duck: true }); G.day += 1; driftPrices(G); startDay();
+  sfx('newday', { duck: true }); G.day += 1; driftPrices(G); saltVisitors(); openMarket(G); startDay();
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }
 /** Menu "End the day": the rest of today's visitors go home and the ledger opens; on the ledger it starts the next day. */
 async function endDayOrNext() {
   if (busy) return;
+  closeCase();
   if (termOpen) await closeTerminal();
   if (C.phase === 'evening') return nextDay();
   fadeTo = 0; await new Promise((r) => setTimeout(r, 300));
@@ -1712,7 +1887,7 @@ async function endDayOrNext() {
 async function restartDay() {
   if (termOpen) closeTerminal();
   if (C?.snapshot) { G = JSON.parse(C.snapshot); }
-  closeLease(); applyShopLook(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
+  closeLease(); closeCase(); applyShopLook(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }
 async function newGame() { if (termOpen) closeTerminal(); closeLease(); G = reset(); applyShopLook(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync(); }
 
@@ -1727,7 +1902,7 @@ function computeCrtView() {
 }
 async function openTerminal() {
   if (!usable('crt')) return;
-  sfx('key'); termOpen = true; camMoving = true; C.termMsg = 'READY. PRICES ARE TODAY’S SPOT. ALL STOCK CERTIFIED.'; sync();
+  sfx('key'); termOpen = true; camMoving = true; C.termMsg = (stoneSale(G) < 1 ? 'STONES 10% OFF TODAY. ' : '') + (trendOf(G) ? 'IN DEMAND: ' + trendOf(G).name.toUpperCase() + '. ' : 'READY. ') + '25G ORDERS 3% OFF.'; sync();
   crtView ??= computeCrtView(); await camTo(crtView, 0.9); camMoving = false; sync();
 }
 async function closeTerminal() { if (!termOpen) return; sfx('key'); termOpen = false; camMoving = true; $('term').classList.remove('on'); sync(); await camTo(BASE, 0.8); camMoving = false; sync(); }
@@ -1736,10 +1911,10 @@ function termHTML() {
   const pad = (s, n) => String(s).padEnd(n).slice(0, n), padL = (s, n) => String(s).padStart(n).slice(-n);
   let body = '';
   if (termTab === 'bullion') {
-    body = `<div class="th">${pad('METAL', 18)}${padL('$/G', 8)}${padL('CHG', 7)}${padL('STOCK', 8)}</div>` + Object.entries(METALS).map(([k, m]) => {
+    body = `<div class="th">${pad('METAL', 18)}${padL('$/G', 7)}${padL('CHG', 7)}  ${pad('10 DAYS', 10)}${padL('STOCK', 8)}</div>` + Object.entries(METALS).map(([k, m]) => {
       const p = G.prices[k], q = G.prevPrices?.[k] ?? p, ch = q ? ((p - q) / q) * 100 : 0;
-      const btns = [5, 10, 25].map((g) => `<button data-act="metal" data-k="${k}" data-g="${g}" title="${money(Math.round(g * p))}">+${g}g</button>`).join('');
-      return `<div class="tr"><span>${pad(m.name.toUpperCase(), 18)}${padL(fmtP(p), 8)}<i class="${ch >= 0 ? 'up' : 'dn'}">${padL((ch >= 0 ? '▲' : '▼') + Math.abs(ch).toFixed(1) + '%', 7)}</i>${padL((G.metals[k] || 0).toFixed(1) + 'g', 8)}</span><span class="b">${btns}</span></div>`;
+      const btns = [5, 10, 25].map((g) => `<button data-act="metal" data-k="${k}" data-g="${g}" title="${money(bulkPrice(g, p))}${g >= 25 ? ', 3% off' : ''}">+${g}g</button>`).join('');
+      return `<div class="tr"><span>${pad(m.name.toUpperCase(), 18)}${padL(fmtP(p), 7)}<i class="${ch >= 0 ? 'up' : 'dn'}">${padL((ch >= 0 ? '▲' : '▼') + Math.abs(ch).toFixed(1) + '%', 7)}</i>  ${pad(spark(G, k), 10)}${padL((G.metals[k] || 0).toFixed(1) + 'g', 8)}</span><span class="b">${btns}</span></div>`;
     }).join('');
   } else if (termTab === 'sell') {
     body = sellHTML(pad, padL);
@@ -1753,7 +1928,7 @@ function termHTML() {
 }
 function orderTime() { if (C.phase === 'morning') C.t = Math.min(C.t + 5, PHASE_END.morning - 5); }
 function buyMetal(k, g) {
-  const cost = Math.round(g * G.prices[k]);
+  const cost = bulkPrice(g, G.prices[k]);
   if (G.cash < cost) { C.termMsg = 'ORDER REJECTED: INSUFFICIENT FUNDS.'; return sync(); }
   G.cash -= cost; G.metals[k] = Math.round(((G.metals[k] || 0) + g) * 10) / 10; orderTime(); sfx('order'); sfx('coins', { delay: 0.15, vol: 0.6 });
   C.today.supplies.push({ label: g + ' g ' + METALS[k].name.toLowerCase(), cost, who: 'terminal' });
@@ -1764,7 +1939,7 @@ function buyStone(i) {
   if (G.cash < s.price) { C.termMsg = 'ORDER REJECTED: INSUFFICIENT FUNDS.'; return sync(); }
   G.cash -= s.price; s.sold = true; orderTime(); sfx('order'); sfx('coins', { delay: 0.15, vol: 0.6 });
   const { cert, price, sold, ...st } = s;
-  G.stones.push({ ...st, id: uid(st.melee ? 'm' : 's'), claimed: st.kind, claimedText: describeStone(st), checked: { cert }, cost: price, src: 'terminal', day: G.day, revealed: true });
+  addStone(G, { ...st, id: uid(st.melee ? 'm' : 's'), claimed: st.kind, claimedText: describeStone(st), checked: { cert }, cost: price, src: 'terminal', day: G.day, revealed: true });
   C.today.supplies.push({ label: describeStone(st), cost: price, who: 'terminal' });
   C.termMsg = `ORDER OK: ${describeStone(st).toUpperCase()} · CERT ${cert} · ${money(price)}.`; C.log = 'Ordered a certified ' + describeStone(st) + ' for ' + money(price) + '.'; sync();
 }
