@@ -5,8 +5,10 @@ import { load, save, GEMS, seeded, dayName } from './shared/state.js';
 import { woodTex, roomMapped, rockMaps, shopEnvironment, dustMotes, createFx } from './shared/look.js';
 import { icon } from './shared/icons.js';
 import { installMenu } from './shared/menu.js';
+import { tutorial } from './shared/tutorial.js';
 import { music, sfx, synth, preload } from './shared/audio.js';
-import { LEVELS, pickW, SWINGS_PER_DAY, mineToday, swingsLeft, swing, levelOpen, storyChapter, CHAPTERS, describeRough, roughValue } from './shared/lapidary.js';
+import { has } from './shared/fittings.js';
+import { LEVELS, pickW, swingsPerDay, hitFor, HITS, VEIN_FULL, glintChance, mineToday, swingsLeft, swing, levelOpen, storyChapter, CHAPTERS, describeRough, roughValue } from './shared/lapidary.js';
 music('night'); preload(['click', 'good', 'page', 'cash']);
 
 const S = load();
@@ -163,22 +165,23 @@ const crystalGeo = new THREE.OctahedronGeometry(1, 0);
 function crystalMat(color) { return new THREE.MeshPhysicalMaterial({ color, roughness: 0.25, metalness: 0, transmission: 0.3, thickness: 0.02, emissive: new THREE.Color(color).multiplyScalar(0.25), envMapIntensity: 2 }); }
 function buildSpots() {
   spotsG.clear(); spots = [];
-  const m = mineToday(S), L = LEVELS[m.level], r = seeded(S.day * 131 + m.level * 977 + 5);
+  const m = mineToday(S), L = LEVELS[m.level], r = seeded(S.day * 131 + m.level * 977 + 5), luck = seeded(S.day * 257 + m.level * 1409 + (S.seed || 0) % 9973);
   for (let i = 0; i < 5; i++) {
     const key = m.level + ':' + i;
-    const x = (r() - 0.5) * (FACE.w - 0.7), y = FACE.y0 + 0.35 + r() * (FACE.h - 0.75);
+    let x, y; // spread out, and well inside the rock face
+    for (let k = 0; k < 9; k++) { x = (r() - 0.5) * (FACE.w - 1.15); y = FACE.y0 + 0.4 + r() * (FACE.h - 0.85); if (spots.every((s) => Math.hypot(s.position.x - x, s.position.y - y) > 0.3)) break; }
     const kind = pickW(r, L.table); // glint colours follow how common each stone is
     const g = new THREE.Group(); g.position.set(x, y, faceZ(x, y) + 0.005);
-    const dug = m.dug.includes(key);
+    const dug = m.dug.includes(key), roll = luck(), dud = has(S, 'lamp') && roll >= glintChance(m.level); // the carbide lamp gives plain mica away
     if (!dug) {
-      const mat = crystalMat(GEMS[kind].color);
+      const mat = crystalMat(dud ? 0x4a4640 : GEMS[kind].color);
       for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(crystalGeo, mat); const s = 0.012 + r() * 0.014; c.scale.set(s, s * 1.7, s); c.position.set((r() - 0.5) * 0.04, (r() - 0.5) * 0.04, 0.008); c.rotation.set(r() * 2, r() * 2, r() * 2); c.castShadow = true; g.add(c); }
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, color: GEMS[kind].color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-      sp.scale.setScalar(0.09); sp.position.z = 0.02; g.add(sp); g.userData.sprite = sp;
+      if (!dud) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, color: GEMS[kind].color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      sp.scale.setScalar(0.09); sp.position.z = 0.02; g.add(sp); g.userData.sprite = sp; }
     } else { // an empty pocket where the stone came out
       const pit = new THREE.Mesh(new THREE.CircleGeometry(0.05, 12), new THREE.MeshBasicMaterial({ color: 0x0a0604 })); pit.position.z = 0.004; g.add(pit);
     }
-    g.userData = { ...g.userData, key, dug, phase: r() * 6.28 };
+    g.userData = { ...g.userData, key, dug, kind, roll, dud, phase: r() * 6.28 };
     spotsG.add(g); spots.push(g);
   }
 }
@@ -233,8 +236,8 @@ let busy = false;
 function hud() {
   const m = mineToday(S), left = swingsLeft(S);
   const st = (v, l, c = '') => `<span class="st ${c}"><b>${v}</b><i>${l}</i></span>`;
-  const pips = [...Array(SWINGS_PER_DAY)].map((_, i) => `<i${i < left ? '' : ' class="off"'}></i>`).join('');
-  $('hud').innerHTML = `<span class="st"><span class="shop">${LEVELS[m.level].name}</span><i>${dayName(S.day)}, day ${S.day}</i></span><span class="st"><span class="pips">${pips}</span><i>${left} swings left today</i></span>` + st(m.today.length, 'found today') + st(money(S.cash), 'cash', 'cash');
+  const pips = [...Array(swingsPerDay(S))].map((_, i) => `<i${i < left ? '' : ' class="off"'}></i>`).join('');
+  $('hud').innerHTML = `<span class="st"><span class="shop">${LEVELS[m.level].name}</span><i>${dayName(S.day)}, day ${S.day}</i></span><span class="st"><span class="pips">${pips}</span><i>${left} swings left today</i></span>` + st(m.today.length, 'found today') + `<span class="st" title="Every swing opens the crack a little more"><span class="crack"><i style="width:${Math.min(100, Math.round(100 * (m.vein || 0) / VEIN_FULL))}%"></i></span><i>to a crystal pocket</i></span>` + st(money(S.cash), 'cash', 'cash');
   const ch = storyChapter(S);
   $('levels').innerHTML = '<div class="t">The shaft<span>chapter ' + ch + '</span></div>' + LEVELS.map((L, i) => {
     const open = levelOpen(S, i);
@@ -243,10 +246,10 @@ function hud() {
 }
 function say(t) { $('log').textContent = t; }
 let findT = 0;
-function showFind(st) {
-  const f = $('find');
-  f.innerHTML = `<small>Found!</small><b>${describeRough(st)}</b><span>Worth about ${money(roughValue(st))} as rough. Get it cut to set or sell it.</span>`;
-  f.classList.add('on'); findT = 3.2;
+function showFind(list, pocket) {
+  const f = $('find'), worth = list.reduce((a, st) => a + roughValue(st), 0);
+  f.innerHTML = `<b>${pocket ? 'A crystal pocket!' : describeRough(list[0])}</b><span>${pocket ? list.map(describeRough).join(', ') + '. ' : ''}Worth about ${money(worth)} as rough. Get ${list.length > 1 ? 'them' : 'it'} cut to set or sell.</span>`;
+  f.classList.add('on'); findT = pocket ? 5 : 3.2;
 }
 $('levels').addEventListener('click', (e) => {
   const b = e.target.closest('[data-l]'); if (!b || b.disabled || busy) return;
@@ -261,6 +264,31 @@ async function climbUp() {
   const p0 = camera.position.clone(), l0 = camLook.clone(), p1 = HOLE.clone().add(new THREE.Vector3(0.1, 0.3, 0.2)), l1 = HOLE.clone().add(new THREE.Vector3(0.2, 1.5, -0.2));
   await tween(1.0, (k) => { camera.position.lerpVectors(p0, p1, k); camLook.lerpVectors(l0, l1, k); });
   location.href = 'bench.html';
+}
+
+// ---------- the timing ring: it closes on the mark, and the second tap brings the pick down ----------
+const RING = { from: 104, mark: 30, time: 1.5 }; // px, seconds
+let ringTap = null;
+const ringEl = document.createElement('div'); ringEl.className = 'ring'; ringEl.innerHTML = '<i class="mark"></i><i class="band"></i><b></b>'; document.body.append(ringEl);
+/** Resolves with 'perfect' | 'good' | 'glance'. */
+async function ring(point) {
+  const v = point.clone().project(camera), band = ringEl.children[1], word = ringEl.children[2];
+  ringEl.style.left = (v.x + 1) / 2 * innerWidth + 'px'; ringEl.style.top = (1 - v.y) / 2 * innerHeight + 'px'; ringEl.className = 'ring on'; word.textContent = '';
+  let r = RING.from, stop = false; ringTap = () => { stop = true; };
+  await new Promise((res) => {
+    const tw = { t: 0, dur: RING.time, ease: (x) => x, res, fn: (k) => { if (stop) { tw.t = tw.dur; return; } r = RING.from * (1 - k); band.style.width = band.style.height = 2 * r + 'px'; } };
+    tweens.add(tw);
+  });
+  ringTap = null;
+  const hit = stop ? hitFor((r - RING.mark) / RING.mark) : 'glance';
+  word.textContent = HITS[hit].name; ringEl.className = 'ring on done ' + hit; setTimeout(() => { if (!ringTap) ringEl.className = 'ring'; }, 700);
+  return hit;
+}
+addEventListener('keydown', (e) => { if (e.code === 'Space' && ringTap && !menu.isOpen) { e.preventDefault(); ringTap(); } });
+function teach() {
+  tutorial.placeAt([{ left: 14, bottom: 90 }, { left: 14, below: 14 }]);
+  tutorial.tip('mineSwing');
+  if (S.mine.found > 0) tutorial.tip('mineCut', { at: '#ddg-open' });
 }
 
 // ---------- input: swing the pick ----------
@@ -278,7 +306,9 @@ function aim(e) {
 }
 renderer.domElement.addEventListener('pointermove', (e) => { if (menu.isOpen || busy) return; const a = aim(e); renderer.domElement.style.cursor = a ? (a.spot ? 'pointer' : 'crosshair') : 'default'; });
 renderer.domElement.addEventListener('pointerdown', async (e) => {
-  if (menu.isOpen || busy || e.button !== 0 || $('intro').classList.contains('on')) return;
+  if (menu.isOpen || e.button !== 0 || $('intro').classList.contains('on')) return;
+  if (ringTap) return ringTap();
+  if (busy) return;
   const a = aim(e); if (!a) return;
   if (swingsLeft(S) <= 0) { say('Your arms are done for today. Come back tomorrow, or climb up and get to work.'); return; }
   busy = true;
@@ -290,13 +320,16 @@ renderer.domElement.addEventListener('pointerdown', async (e) => {
   const q0 = pick.quaternion.clone(), qb = new THREE.Quaternion().setFromEuler(back.rot), qh = new THREE.Quaternion().setFromEuler(hitRot), qr = new THREE.Quaternion().setFromEuler(PICK_REST.rot);
   const p0 = pick.position.clone();
   await tween(0.2, (k) => { pick.position.lerpVectors(p0, back.pos, k); pick.quaternion.slerpQuaternions(q0, qb, k); });
+  const hit = a.spot ? await ring(a.point) : 'good';
   await tween(0.11, (k) => { pick.position.lerpVectors(back.pos, hitPos, k); pick.quaternion.slerpQuaternions(qb, qh, k); }, (x) => x * x);
   // impact
-  const r = swing(S, !!a.spot);
-  shake = 0.05;
+  const dice = a.spot ? [a.spot.userData.roll] : [];
+  const r = swing(S, !!a.spot, () => dice.shift() ?? Math.random(), { hit, kind: a.spot?.userData.kind || null });
+  const finds = [...r.pocket, r.stone].filter(Boolean);
+  shake = r.pocket.length ? 0.12 : hit === 'perfect' ? 0.07 : 0.05;
   if (a.spot) { a.spot.userData.dug = true; mineToday(S).dug.push(a.spot.userData.key); }
-  burst(a.point, a.spot ? 10 : 16);
-  if (r.stone) { synth('clink'); synth('rubble'); }
+  burst(a.point, r.pocket.length ? 40 : a.spot ? 10 : 16);
+  if (finds.length) { synth('clink'); synth('rubble'); }
   else synth('pick');
   save(S);
   if (a.spot) { // the crystals break loose
@@ -304,18 +337,19 @@ renderer.domElement.addEventListener('pointerdown', async (e) => {
     const pit = new THREE.Mesh(new THREE.CircleGeometry(0.05, 12), new THREE.MeshBasicMaterial({ color: 0x0a0604 })); pit.position.z = 0.004; sp.add(pit);
   }
   await tween(0.3, (k) => { pick.position.lerpVectors(hitPos, PICK_REST.pos, k); pick.quaternion.slerpQuaternions(qh, qr, k); });
-  if (r.stone) {
-    sfx('good', { vol: 0.6 });
-    showFind(r.stone); say(r.reason);
+  if (finds.length) {
+    const best = finds.reduce((x, y) => (roughValue(y) > roughValue(x) ? y : x));
+    sfx(r.pocket.length ? 'masterwork' : 'good', { vol: 0.6 });
+    showFind(finds, r.pocket.length > 0); say(r.reason);
     // the stone pops out of the rock and floats up to you
     if (shown) camera.remove(shown);
-    shown = roughMesh(r.stone.kind); scene.add(shown); shown.position.copy(a.point);
+    shown = roughMesh(best.kind); scene.add(shown); shown.position.copy(a.point);
     const from = a.point.clone(), to = camera.localToWorld(new THREE.Vector3(0, -0.05, -0.42));
     await tween(0.55, (k) => { shown.position.lerpVectors(from, to, k); shown.position.y += Math.sin(k * Math.PI) * 0.15; });
     scene.remove(shown); camera.add(shown); shown.position.set(0, -0.05, -0.42); shown.userData.t = 2.6;
-  } else say(a.spot ? 'The glint was only mica. ' + swingsLeft(S) + ' swings left.' : 'Just rock. Aim for the glints. ' + swingsLeft(S) + ' swings left.');
-  if (swingsLeft(S) <= 0) setTimeout(() => say('That’s all you’ve got in you today. Climb up and see the cutter about what you found.'), r.stone ? 2500 : 900);
-  hud(); menu.gems.refresh(true);
+  } else say(a.spot ? HITS[hit].name + (hit === 'glance' ? ', and nothing came loose. ' : ', but it was only mica. ') + swingsLeft(S) + ' swings left.' : 'Just rock. Aim for the glints. ' + swingsLeft(S) + ' swings left.');
+  if (swingsLeft(S) <= 0) setTimeout(() => say('That’s all you’ve got in you today. Climb up and see the cutter about what you found.'), finds.length ? 2500 : 900);
+  hud(); menu.gems.refresh(true); teach();
   busy = false;
 });
 
@@ -347,9 +381,9 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
 // ---------- start ----------
-const menu = installMenu({ scene: 'mine', beforeLeave: () => save(S), getState: () => S });
+const menu = installMenu({ scene: 'mine', onChange: () => { buildSpots(); hud(); }, beforeLeave: () => save(S), getState: () => S });
 mineToday(S); applyLevelLook(); buildSpots(); hud();
-$('introSwings').textContent = SWINGS_PER_DAY;
+$('introSwings').textContent = swingsPerDay(S);
 // climb down from the hole in the back room floor
 camera.position.copy(CAM_TOP.pos); camLook.copy(CAM_TOP.look);
 $('loading').remove();
@@ -358,10 +392,11 @@ const firstTime = !S.mine.visited;
 const p0 = CAM_TOP.pos.clone(), l0 = CAM_TOP.look.clone();
 tween(firstTime ? 2.4 : 1.4, (k) => { camera.position.lerpVectors(p0, CAM.pos, k); camLook.lerpVectors(l0, CAM.look, k); }).then(() => {
   camGoal = { pos: CAM.pos.clone(), look: CAM.look.clone() };
-  if (firstTime) { $('intro').classList.add('on'); }
-  else say(swingsLeft(S) > 0 ? LEVELS[S.mine.level].blurb + ' ' + swingsLeft(S) + ' swings left today.' : 'You’re worn out today. Come back tomorrow.');
+  if (firstTime) { $('intro').classList.add('on'); return; }
+  teach();
+  say(swingsLeft(S) > 0 ? LEVELS[S.mine.level].blurb + ' ' + swingsLeft(S) + ' swings left today.' : 'You’re worn out today. Come back tomorrow.');
 });
-$('introGo').onclick = (e) => { e.stopPropagation(); S.mine.visited = true; save(S); $('intro').classList.remove('on'); sfx('click'); say('Click a glint in the rock to swing the pick.'); };
+$('introGo').onclick = (e) => { e.stopPropagation(); S.mine.visited = true; save(S); $('intro').classList.remove('on'); sfx('click'); say('Tap a glint to raise the pick, then tap again as the ring meets the mark.'); teach(); };
 
 // test hook
-window.__mine = { state: () => S, busy: () => busy, swingAt: (i) => { const s = spots[i]; return s && s.position.clone().project(camera); }, spots: () => spots.map((s) => ({ key: s.userData.key, dug: s.userData.dug })), skip: () => { for (const tw of tweens) tw.t = tw.dur; } };
+window.__mine = { tap: () => ringTap?.(), ringing: () => !!ringTap, state: () => S, busy: () => busy, swingAt: (i) => { const s = spots[i]; return s && s.position.clone().project(camera); }, spots: () => spots.map((s) => ({ key: s.userData.key, dug: s.userData.dug })), skip: () => { for (const tw of tweens) tw.t = tw.dur; } };

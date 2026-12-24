@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BenchGame, PTS, appraise, CHIP_MULT, BENCH_HOURS, GROUPS, designStones } from './bench-logic.js';
+import { BenchGame, PTS, appraise, CHIP_MULT, GROUPS, designStones, refill } from './bench-logic.js';
 import { load, save, reset as resetSave, dayName, METALS, GEMS, SETTINGS, stoneValue } from './shared/state.js';
 import { canvasTex, woodTex, beadboardTex, roomMapped, shopEnvironment, dustMotes, createFx, fontsReady } from './shared/look.js';
 import { icon } from './shared/icons.js';
 import { installMenu } from './shared/menu.js';
 import { tutorial } from './shared/tutorial.js';
-import { openOrders, orderStatus, fitsOrder, orderPay, deliverOrder } from './shared/orders.js';
+import { openOrders, orderStatus, fitsOrder, orderPay, deliverOrder, reviewOrder } from './shared/orders.js';
+import { admirers } from './shared/clients.js';
+import { trendMult } from './shared/market.js';
+import { CHARS } from './counter-data.js';
 import { music, sfx as play, preload, getPrefs } from './shared/audio.js';
 music('workshop'); preload(['masterwork', 'good', 'botch', 'stamp', 'buy', 'click']);
 
@@ -634,7 +637,7 @@ function renderBook() {
       + `<div class="brief">${escH(st.what)}${c.likes?.length ? ' · likes ' + escH(c.likes.join(', ')) : ''}</div>`
       + `<div class="lab">Still needed</div>` + st.needs.map((n) => `<div class="need${n.done ? ' done' : ''}"><b>${icon(n.done ? 'check' : 'todo', 18)}</b><span>${escH(n.label)}${n.note ? `<small>${escH(n.note)}</small>` : ''}</span></div>`).join('')
       + `<div class="lab">Patterns that fit</div>`;
-  } else left += `<h2>All patterns</h2><div class="brief">${list.length} pattern${list.length === 1 ? '' : 's'} · ${game.hoursLeft()} of ${BENCH_HOURS} bench hours left tonight</div>`;
+  } else left += `<h2>All patterns</h2><div class="brief">${list.length} pattern${list.length === 1 ? '' : 's'} · ${game.hoursLeft()} of ${game.hoursMax()} bench hours left tonight</div>`;
   left += `<button type="button" class="sketchnew" data-sketch="${tab.order ? tab.order.id : ''}">${icon('pencil')}${tab.order ? 'Design one for ' + escH(tab.order.client) : 'Design a new piece'}</button>`;
   if (!tab.order && list.length) left += `<div class="lab">Or pick a pattern to make</div>`;
   left += list.map((d) => {
@@ -648,11 +651,11 @@ function renderBook() {
   const d = BK.sel && game.design(BK.sel);
   if (tab.order && tab.st.ready) {
     // the piece is made: hand it over from here
-    const p = tab.st.piece, c = tab.order, pay = orderPay(c, p);
+    const p = tab.st.piece, c = tab.order, pay = orderPay(c, p), rv = reviewOrder(c, p);
     right += `<h2>${escH(p.name)}</h2><div class="brief">${escH(p.grade)} · worth $${p.value}${p.chipped ? ' · chipped' : ''}</div>`
       + `<div class="row"><span>Agreed</span><span>$${c.budget}</span></div><div class="row"><span>Deposit paid</span><span>$${c.deposit}</span></div>`
       + `<div class="row big"><span>Balance</span><span>$${pay - c.deposit}</span></div>`
-      + `<div class="note">${pay === c.budget ? escH(c.client) + ' pays in full. Rep +3.' : 'Worth less than 70% of the budget, so ' + escH(c.client) + ' pays only $' + pay + '.'}</div>`
+      + `<div class="note">${rv.happy ? escH(c.client) + ' pays in full' + (rv.tip ? ', plus a $' + rv.tip + ' tip (' + escH(rv.notes.join(', ')) + ')' : '') + '. Rep +' + rv.rep + '.' : escH(c.client) + ' pays only $' + pay + ': ' + escH(rv.notes.join(', ')) + '.'}</div>`
       + `<button type="button" class="craft" id="bookDeliver">${icon('gift')}Deliver to ${escH(c.client)} · collect $${pay - c.deposit}</button>`;
   } else if (d) {
     const chk = game.check(d.id), plan = chk.plan, stones = GROUPS.flatMap((k) => plan.stones[k]);
@@ -664,9 +667,11 @@ function renderBook() {
       + `<div class="row"><span>Steps</span><span>${escH(plan.stages.map((x) => x.label).join(', '))}</span></div>`
       + `<div class="row"><span>Bench time</span><span>${plan.hours} h · difficulty ×${plan.difficulty}</span></div>`
       + `<div class="row big"><span>Base value</span><span>$${plan.baseValue.toLocaleString()}</span></div>`
-      + (order ? `<div class="note">${escH(order.client)} pays the full $${order.budget} if the finished piece is worth at least $${Math.round(order.budget * 0.7)}.</div>` : '')
+      + (order ? `<div class="note">${escH(order.client)} pays the full $${order.budget} if the finished piece is worth at least $${Math.round(order.budget * 0.7)}${order.minGrade ? ' and is ' + order.minGrade.toLowerCase() + ' work or better' : ''}.</div>` : '')
+      + (d.made ? `<div class="note">Made ${d.made} time${d.made === 1 ? '' : 's'}.</div>` : '')
+      + (!chk.ok && stones.some((x) => !x) && refill(d, game.s) ? `<button type="button" class="craft" id="bookFit">${icon('gem')}Fit stones from stock</button>` : '')
       + `<div class="btnrow"><button type="button" class="craft" id="bookCraft"${chk.ok ? '' : ' disabled'}>${chk.ok ? (order ? 'Craft for ' + escH(order.client) : 'Craft it') + ' · ' + plan.hours + ' h' : escH(chk.reason)}</button>`
-      + `<button type="button" class="craft edit" data-edit="${d.id}" title="Change this pattern on the sketch pad">${icon('pencil', 18)}Edit</button></div>`;
+      + `<button type="button" class="craft edit" data-edit="${d.id}" title="Change this pattern on the sketch pad">${icon('pencil', 18)}Edit</button></div><div class="btnrow small"><button type="button" data-copy="${d.id}">Copy this pattern</button><button type="button" class="${BK.del === d.id ? 'loss' : ''}" data-del="${d.id}">${BK.del === d.id ? 'Really throw it out?' : 'Throw out'}</button></div>`;
   } else right += `<h2>&nbsp;</h2><div class="none">${list.length ? 'Pick a pattern on the left.' : tab.order ? 'Design a piece for this order on the left, and craft it right away.' : 'Design a piece on the left, and craft it right away.'}</div>`;
   bookEl.innerHTML = `<div class="spread"><button type="button" class="shut" id="bookShut" aria-label="Close the book">${icon('close')}</button>`
     + `<div class="page l">${left}</div><div class="page r">${right}</div>`
@@ -684,13 +689,22 @@ bookEl.addEventListener('click', (e) => {
   const t = e.target.closest('[data-tab]'), p = e.target.closest('[data-pat]');
   if (e.target === bookEl || e.target.closest('#bookShut')) return closeBook();
   if (t) { BK.tab = t.dataset.tab; BK.sel = null; play('page'); renderBook(); return; }
+  const cp = e.target.closest('[data-copy]'), del = e.target.closest('[data-del]');
+  if (cp) { const d = game.design(cp.dataset.copy), n = { ...structuredClone(d), id: 'd' + Math.random().toString(36).slice(2, 8), name: d.name.replace(/ copy( \d+)?$/, '') + ' copy', made: 0 }; delete n.commissionId; game.s.designs.push(n); BK.sel = n.id; save(game.s); play('page'); renderBook(); return; }
+  if (del) {
+    const id = del.dataset.del; if (BK.del !== id) { BK.del = id; play('click'); renderBook(); return; }
+    const d = game.design(id); game.s.pieces.forEach((x) => { if (x.designId === id) x.tags = [...new Set([...(x.tags || []), ...(d.est?.tags || [])])]; }); // pieces already made keep their style
+    game.s.designs = game.s.designs.filter((x) => x.id !== id); BK.del = BK.sel = null; save(game.s); play('page'); renderBook(); syncUI(); return;
+  }
+  BK.del = null;
+  if (e.target.closest('#bookFit')) { const d = game.design(BK.sel), st = d && refill(d, game.s); if (st) { d.stones = st; save(game.s); play('good', { vol: 0.5 }); renderBook(); syncUI(); } return; }
   if (p) { BK.sel = p.dataset.pat; picked = BK.sel; play('click'); renderBook(); syncUI(); return; }
   const sk = e.target.closest('[data-sketch]'), ed = e.target.closest('[data-edit]');
   if (sk) return openStudio({ for: sk.dataset.sketch || null });
   if (ed) return openStudio({ design: ed.dataset.edit });
   if (e.target.closest('#bookDeliver')) {
     const r = deliverOrder(game.s, BK.tab); if (!r) return;
-    save(game.s); play(r.happy ? 'good' : 'buy'); R().log = 'Delivered ' + r.c.client + '’s ' + r.c.type + '. Collected $' + r.bal + '.';
+    save(game.s); play(r.happy ? 'good' : 'buy'); R().log = 'Delivered ' + r.c.client + '’s ' + r.c.type + '. Collected $' + r.bal + (r.tip ? ', with a $' + r.tip + ' tip' : '') + (r.rep ? '. Rep +' + r.rep : '') + '.';
     BK.tab = 'all'; BK.sel = null; buildBookTabs(); renderBook(); syncUI(); return;
   }
   if (e.target.closest('#bookCraft')) {
@@ -711,13 +725,13 @@ function drawTicket() {
     g.strokeStyle = '#cfe0ee'; g.lineWidth = 2; for (let y = 96; y < h; y += 46) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     g.strokeStyle = '#e8a8a0'; g.beginPath(); g.moveTo(56, 0); g.lineTo(56, h); g.stroke();
     g.fillStyle = '#22181a'; g.font = '46px ' + HAND;
-    if (!d || !r.plan) { g.fillText('Tonight’s bench', 66, 74); g.font = '34px ' + HAND; g.fillStyle = '#5a4a40'; ['Design a new piece,', 'or pick a pattern', 'from the book.', 'Hours left: ' + game.hoursLeft() + ' / ' + BENCH_HOURS, 'In the case: $' + game.caseValue()].forEach((t, k) => g.fillText(t, 66, 132 + k * 46)); return; }
+    if (!d || !r.plan) { g.fillText('Tonight’s bench', 66, 74); g.font = '34px ' + HAND; g.fillStyle = '#5a4a40'; ['Design a new piece,', 'or pick a pattern', 'from the book.', 'Hours left: ' + game.hoursLeft() + ' / ' + game.hoursMax(), 'In the case: $' + game.caseValue()].forEach((t, k) => g.fillText(t, 66, 132 + k * 46)); return; }
     g.fillText(d.name, 66, 74);
     let y = 132;
     r.plan.stages.forEach((st, i) => {
       const res = r.results[i], cur = r.phase === 'run' && i === r.stage && !res;
       g.font = '34px ' + HAND; g.fillStyle = cur ? '#a8621a' : '#5a4a40'; g.fillText((cur ? '› ' : '') + st.label, 66, y);
-      if (res) { g.textAlign = 'right'; g.fillStyle = res.p >= 2 ? '#1e5a3e' : '#a8221a'; g.fillText(PTS[res.p] + (res.p === 3 ? ' ★' : ''), w - 20, y); g.textAlign = 'left'; }
+      if (res) { g.textAlign = 'right'; g.fillStyle = res.p >= 2 ? '#1e5a3e' : '#a8221a'; g.fillText(PTS[res.p], w - 20, y); g.textAlign = 'left'; }
       y += 46;
     });
     const a = r.results.length ? appraise(r.plan, r.results) : null;
@@ -768,10 +782,16 @@ const FX = {
       setMetal({ rough: 0.45, dull: 0.25 });
     },
     idle(dt, t) { hammerSwing.rotation.x = lerp(hammerSwing.rotation.x, 0.07 + 0.04 * Math.sin(t * 5), 1 - Math.exp(-dt * 8)); },
-    strike(res) { this.res = res; this.final = { bend: [0.88, 0.95, 1, 1][res.p] * piece.K.endBend, kink: [0.55, 0.28, 0.06, 0][res.p] }; this.blowsAt = [0, 0.4, 0.8]; },
+    tap(res) { // one blow of several
+      const K = piece.K, fin = [0.93, 0.97, 1, 1][res.p] * K.endBend, f = ++this.blows / res.total;
+      if (isPlate()) (piece.plates || []).forEach((p) => p.scale.set(lerp(0.92, 1, f), lerp(0.92, 1, f), lerp(0.45, 1, f)));
+      else { piece.P.bend = lerp(this.bend0, fin, f); piece.P.kink = [0.3, 0.12, 0.03, 0][res.p]; updateBand(); }
+      hammerSwing.rotation.x = 0; sparks(this.hit, res.p >= 2 ? 18 : 28, res.p === 0 ? 1.3 : 0.9); sfx.ping(); addDent(this.blows, res.p); work.userData.kick = 1;
+    },
+    strike(res) { this.res = res; this.pre = this.blows; this.final = { bend: [0.88, 0.95, 1, 1][res.p] * piece.K.endBend, kink: [0.55, 0.28, 0.06, 0][res.p] }; this.blowsAt = this.pre ? [0] : [0, 0.4, 0.8]; },
     play(dt, t) {
       // three quick blows; each one bends the strip further round the mandrel (or domes the plate)
-      const blowT = this.blowsAt.reduce((acc, b) => (t >= b ? b : acc), 0), local = t - blowT, n = this.blowsAt.filter((b) => t >= b).length;
+      const blowT = this.blowsAt.reduce((acc, b) => (t >= b ? b : acc), 0), local = t - blowT, n = this.pre + this.blowsAt.filter((b) => t >= b).length;
       hammerSwing.rotation.x = local < 0.07 ? lerp(0.3, 0, local / 0.07) : lerp(0, 0.3, ease((local - 0.07) / 0.25));
       if (n > this.blows && local >= 0.07) {
         this.blows = n;
@@ -779,13 +799,13 @@ const FX = {
         if (isPlate()) (piece.plates || []).forEach((p) => p.scale.set(lerp(0.92, 1, f), lerp(0.92, 1, f) * (1 - fin.kink * 0.1), lerp(0.45, 1, f)));
         else { piece.P.bend = lerp(this.bend0, fin.bend, f); piece.P.kink = fin.kink * f; updateBand(); }
         sparks(this.hit, this.res.p >= 2 ? 22 : 34, this.res.p === 0 ? 1.4 : 1);
-        if (n === 1) pop(this.res.p >= 2 ? 'ping' : 'tink', this.hit.clone().add(V(0.05, 0.05, 0)), 0.075);
+        if (n === this.pre + 1) pop(this.res.p >= 2 ? 'ping' : 'tink', this.hit.clone().add(V(0.05, 0.05, 0)), 0.075);
         sfx.ping(); addDent(n, this.res.p);
         if (piece.finish === 'hammered') for (let k = 0; k < 4; k++) addDent(n + k * 0.7 - 1.5, 3, true);
         work.userData.kick = 1;
       }
-      if (t > 1.1) hammerSwing.rotation.x = lerp(hammerSwing.rotation.x, 0.35, 0.1);
-      return t >= this.dur;
+      if (t > (this.pre ? 0.45 : 1.1)) hammerSwing.rotation.x = lerp(hammerSwing.rotation.x, 0.35, 0.1);
+      return t >= (this.pre ? 0.95 : this.dur);
     },
     exit() { park('hammer'); park('mandrel'); }
   },
@@ -843,7 +863,7 @@ const FX = {
     enter() {
       if (isPlate()) poseTo(Q(-Math.PI / 2 + 0.55, 0, 0), 0.016);
       else poseTo(Q(0.15, -0.35, 0), outerR() - 0.003);
-      this.group = game.stage().group; this.targets = piece.groups[this.group] || []; this.res = null; this.sparkled = false;
+      this.group = game.stage().group; this.targets = [...(piece.groups[this.group] || [])]; this.res = null; this.sparkled = false;
       setMetal({ rough: 0.48, dull: 0.18 });
     },
     center() { return piece.g.getWorldPosition(new THREE.Vector3()); },
@@ -856,6 +876,11 @@ const FX = {
       return { p: tip.clone().addScaledVector(out, 0.006 * (1 - push)).add(V(0, 0.004 + 0.003 * (1 - push), 0)), q };
     },
     idle(dt, t) { if (!this.targets.length) return; const a = this.pusherAt(this.targets[0], 0); a.p.y += 0.006 + 0.004 * Math.sin(t * 9); goTo('pusher', a.p, a.q, 10); },
+    tap(res) { // press the first half down; the second blow does the rest
+      const half = Math.floor(this.targets.length / 2); if (!half) return;
+      this.targets.splice(0, half).forEach((tg) => tg.apply([0.7, 0.85, 1, 1][res.p])); sfx.click();
+      if (res.p === 3) glint(this.center().add(V(0, 0.012, 0)));
+    },
     strike(res) { this.res = res; this.step = -1; this.per = Math.min(0.3, 1.2 / Math.max(1, this.targets.length)); },
     play(dt, t) {
       const n = this.targets.length, T = this.per, botch = this.res.p === 0, rough = this.res.p === 1;
@@ -894,11 +919,12 @@ const FX = {
     },
     idle(dt) {
       wheel.rotation.x -= dt * 22;
-      this.shine = Math.min(0.55, this.shine + dt * 0.18); shineLook(this.shine);
+      this.shine = Math.max(this.shine, Math.min(0.55, this.shine + dt * 0.18)); shineLook(this.shine);
       this.fluff += dt;
       if (this.fluff > 0.03 && tools.polisher.obj.position.distanceTo(tools.polisher.goal.p) < 0.01) { this.fluff = 0; buffParticles(); }
       work.userData.jiggle = 1;
     },
+    tap(res) { this.shine = Math.max(this.shine, 0.3) + [0, 0.08, 0.16, 0.24][res.p]; shineLook(this.shine); buffParticles(); buffParticles(); },
     strike(res) { this.res = res; this.from = this.shine; this.to = [0.25, 0.55, 0.82, 1][res.p]; },
     play(dt, t) {
       wheel.rotation.x -= dt * 22 * Math.max(0, 1 - t / 1.4);
@@ -1009,8 +1035,11 @@ function startPiece(id, commissionId = null) {
   book3d.away = true;
   beginStage();
 }
+let lastTap = -1; // a double tap must not land two blows
+const strikeNow = () => { if (CLOCK.t - lastTap < 0.16) return null; lastTap = CLOCK.t; return game.strike(); };
 function onStrike(res) {
   if (!res) return;
+  if (res.partial) { fx.tap?.(res); frozen = false; drawStrip(game.stage(), R().pos); showVerdict(res, true); syncUI(); return; }
   lastRes = res; mode = 'result'; modeT = 0; frozen = false;
   fx.strike(res);
   drawStrip(game.stage(), R().pos, res.at);
@@ -1041,11 +1070,11 @@ function syncUI() {
   const s = game.s, r = R();
   const st = (v, l, c = '') => `<span class="st ${c}"><b>${v}</b><i>${l}</i></span>`;
   const metals = Object.entries(s.metals).filter(([, g]) => g > 0).sort((a, b) => b[1] - a[1]), more = metals.length - 4;
-  $('hud').innerHTML = `<span class="st"><span class="shop">Workbench</span><i>${dayName(s.day)}, day ${s.day}</i></span>` + st(`${game.hoursLeft()} of ${BENCH_HOURS}`, 'bench hours left', 'cash')
+  $('hud').innerHTML = `<span class="st"><span class="shop">Workbench</span><i>${dayName(s.day)}, day ${s.day}</i></span>` + st(`${game.hoursLeft()} of ${game.hoursMax()}`, 'bench hours left', 'cash')
     + metals.slice(0, 4).map(([k, g]) => st(`<span class="mt" style="--c:${hex(METALS[k]?.color ?? 0xcccccc)}">${Math.round(g * 10) / 10}g</span>`, (METALS[k]?.name ?? k).replace('Sterling silver', 'silver').replace(' yellow gold', ' yellow').replace(' white gold', ' white').replace(' rose gold', ' rose').toLowerCase())).join('')
     + (more > 0 ? st('+' + more, 'more metals') : '') + st(s.stones.length, 'stones') + st('$' + game.caseValue().toLocaleString(), 'on display');
   const act = $('act');
-  if (mode === 'live' || mode === 'intro') { act.style.display = ''; act.disabled = mode !== 'live'; act.innerHTML = game.stage().verb + '<kbd>Space</kbd>'; }
+  if (mode === 'live' || mode === 'intro') { act.style.display = ''; act.disabled = mode !== 'live'; act.innerHTML = game.stage().verb + pips(game.stage(), r.hits) + '<kbd>Space</kbd>'; }
   else if (mode === 'pick' && !bookOpen()) { act.style.display = ''; act.disabled = false; act.innerHTML = icon('book') + 'Open the pattern book<kbd>Space</kbd>'; }
   else act.style.display = 'none';
   $('sketch').style.display = mode === 'pick' && !bookOpen() && !studioOpen() ? '' : 'none';
@@ -1053,7 +1082,7 @@ function syncUI() {
   if (mode === 'pick') {
     const any = game.designs().some((d) => game.check(d.id).ok);
     log = bookOpen() ? 'Pick a pattern, or a commission tab to see what that order still needs.' : !game.designs().length ? 'No patterns yet. Design a piece right here, then craft it.' : any ? 'Design a new piece, or open the pattern book to make a saved one.' : 'Nothing saved can be made with this stock. Design something new, or get supplies at the counter.';
-  } else if (mode === 'intro' || mode === 'live') { const st = game.stage(); log = st.how + (st.f > 1.05 ? ` (difficulty ×${st.f})` : ''); }
+  } else if (mode === 'intro' || mode === 'live') { const st = game.stage(); log = st.how + (r.streak >= 3 ? ' You’re in the groove: the gold is wider.' : st.hits > 1 && !r.hits.length ? ` ${st.hits} blows, and the gold moves after each.` : ''); }
   $('log').textContent = log;
   if (bookOpen()) renderBook(); drawTicket();
   teach();
@@ -1077,22 +1106,30 @@ function teach() {
 const tipPause = () => tutorial.current === 'benchStage' && (mode === 'intro' || mode === 'live');
 addEventListener('tutorial:on', () => { if (window.__ready) syncUI(); });
 let verdictT = 0;
-function showVerdict(res) {
+/** The blows of a stage as little diamonds, filled in by how well each landed. */
+const HIT_COL = ['#c8473c', '#d9a24a', '#5fae86', '#f0c95e'];
+const pips = (st, hits) => (st.hits > 1 ? `<span class="pips">${Array.from({ length: st.hits }, (_, i) => `<i${hits[i] == null ? '' : ` style="background:${HIT_COL[hits[i]]}"`}></i>`).join('')}</span>` : '');
+function showVerdict(res, small = false) {
   const v = $('verdict'), col = ['#ff9d92', '#f0c27a', '#a5e0bd', '#f0d08a'][res.p];
-  const sub = res.overheat ? 'the joint melted' : res.chipped ? 'stone chipped!' : res.cold ? 'cold joint' : game.stage().label;
+  const sub = small ? (res.streak >= 3 ? res.streak + ' perfect in a row' : (res.total - res.n) + ' to go') : res.overheat ? 'the joint melted' : res.chipped ? 'stone chipped!' : res.cold ? 'cold joint' : game.stage().label;
   v.innerHTML = `<small>${sub}</small><span style="color:${col}">${PTS[res.p]}${res.p === 3 ? '!' : ''}</span>`;
-  v.classList.add('on'); verdictT = 1.3;
+  v.classList.add('on'); verdictT = small ? 0.6 : 1.3; if (small) play(res.p === 3 ? 'good' : 'click', { vol: 0.35 });
 }
 function renderCard() {
   const r = R(), f = r.final, plan = r.plan, d = game.design(), card = $('card');
   const col = { Masterwork: '#1e5a3e', Fine: '#2f5fb8', Standard: '#7a5a20', Rough: '#a8221a' }[f.grade];
-  const rows = plan.stages.map((st, i) => { const x = r.results[i]; return `<div class="row"><span>${st.label}${x.overheat ? ' <span style="color:#a8221a">(melted)</span>' : x.chipped ? ' <span style="color:#a8221a">(chipped)</span>' : ''}</span><span style="color:${x.p >= 2 ? '#1e5a3e' : '#a8221a'}">${PTS[x.p]} · ${x.p}</span></div>`; }).join('');
+  const rows = plan.stages.map((st, i) => { const x = r.results[i]; return `<div class="row"><span>${st.label}${x.overheat ? ' <span style="color:#a8221a">(melted)</span>' : x.chipped ? ' <span style="color:#a8221a">(chipped)</span>' : ''}</span><span style="color:${x.p >= 2 ? '#1e5a3e' : '#a8221a'}">${pips(st, x.hits || [])}${PTS[x.p]}</span></div>`; }).join('');
   const mname = (METALS[d.metal]?.name ?? d.metal).toLowerCase();
   const math = `<div>Stones $${plan.stoneValue.toLocaleString()} + ${mname} ${plan.metalGrams} g $${plan.metalValue.toLocaleString()} + design $${plan.premium.toLocaleString()} = <u>$${plan.baseValue.toLocaleString()}</u></div>`
     + `<div>$${plan.baseValue.toLocaleString()} × ${f.grade} ×${f.mult}` + (f.chipped ? ` × chipped ×${CHIP_MULT}` : '') + ` ≈ <b>$${f.value.toLocaleString()}</b></div>`;
-  card.innerHTML = `<h2>${d.name}</h2><div class="sub">Craftsmanship ${Math.round(f.q * 100)}% · ${r.results.reduce((a, x) => a + x.p, 0)} of ${3 * r.results.length} points</div>
+  const notes = f.learned?.length ? ['<b>You’re getting better.</b> ' + f.learned.join('. ') + '.'] : [], fans = f.piece.commissionId ? [] : admirers(game.s, [...f.piece.tags, f.piece.type, ...(f.piece.stoneKinds || [])], f.grade, f.value).slice(0, 2);
+  if (f.piece.commissionId) { const o = game.s.commissions.find((c) => c.id === f.piece.commissionId), v = o && reviewOrder(o, f.piece); if (v) notes.push(v.happy ? `${escH(o.client)} will love it${v.tip ? ' and tip $' + v.tip : ''}.` : `${escH(o.client)} will pay $${v.pay}: ${v.notes.join(', ')}.`); }
+  else if (fans.length) notes.push('Should suit ' + fans.map((x) => escH(CHARS[x.who].name) + ' (' + x.why.slice(0, 2).join(', ') + ')').join(' and ') + '.');
+  if (!f.piece.commissionId && trendMult(game.s, f.piece.tags) > 1) notes.push('In fashion right now: buyers pay more for it.');
+  card.innerHTML = `<h2>${d.name}</h2><div class="sub">Craftsmanship ${Math.round(f.q * 100)}% · ${Math.round(r.results.reduce((a, x) => a + (x.pts ?? x.p), 0) * 10) / 10} of ${3 * r.results.length} points</div>
     <div class="stamp pre" id="stamp" style="color:${col}">${f.grade}</div>${rows}
     <div class="math">${math}</div>
+    ${notes.map((n) => `<div class="sub">${n}</div>`).join('')}
     <div class="btns"><button class="go" id="caseBtn" type="button">${f.piece.commissionId ? 'Set aside for ' + (game.s.commissions.find((c) => c.id === f.piece.commissionId)?.client ?? 'the client') : 'Put in display case'}</button><button class="back" id="backBtn" type="button">Back to counter</button></div>`;
   card.style.display = 'flex';
   $('caseBtn').onclick = (e) => { e.stopPropagation(); play('buy'); nextPiece(); };
@@ -1100,11 +1137,11 @@ function renderCard() {
   setTimeout(() => { if ($('stamp')) { $('stamp').classList.remove('pre'); play('stamp'); } }, 250);
 }
 $('sketch').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAudio(); openStudio(); };
-$('act').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAudio(); if (mode === 'live') onStrike(game.strike()); else if (mode === 'pick') openBook(); };
+$('act').onclick = (e) => { e.stopPropagation(); if (menuOpen()) return; initAudio(); if (mode === 'live') onStrike(strikeNow()); else if (mode === 'pick') openBook(); };
 
 // ---------- input ----------
 // shared in-game menu (top-left button + Esc); the camera never follows the mouse
-const menu = installMenu({ scene: 'bench', beforeLeave: () => save(game.s), getState: () => game.s });
+const menu = installMenu({ scene: 'bench', onChange: () => syncUI(), beforeLeave: () => save(game.s), getState: () => game.s });
 const menuOpen = () => (menu && menu.isOpen) || bookOpen() || studioOpen() || tipPause();
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function bookAt(e) { mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); return !!ray.intersectObjects(bookParts, false)[0]; }
@@ -1112,7 +1149,7 @@ renderer.domElement.addEventListener('pointermove', (e) => { if (mode !== 'pick'
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (menuOpen() || e.button !== 0) return;
   initAudio();
-  if (mode === 'live') { onStrike(game.strike()); return; }
+  if (mode === 'live') { onStrike(strikeNow()); return; }
   if (mode === 'pick' && bookAt(e)) openBook();
 });
 addEventListener('keydown', (e) => {
@@ -1121,7 +1158,7 @@ addEventListener('keydown', (e) => {
   if (tipPause() && !(menu && menu.isOpen)) { e.preventDefault(); tutorial.dismiss(); return; } // Space closes the tip, then the next Space strikes
   if (menuOpen() || (e.target && e.target.closest && e.target.closest('button, a'))) return;
   e.preventDefault(); initAudio();
-  if (mode === 'live') onStrike(game.strike());
+  if (mode === 'live') onStrike(strikeNow());
   else if (mode === 'pick') openBook();
   else if (mode === 'done') nextPiece();
 });
@@ -1192,6 +1229,7 @@ window.__bench = {
   closeBook: () => { closeBook(); return true; },
   book: () => ({ ...BK }),
   strike: (pos) => { if (mode !== 'live') return false; onStrike(game.strike(pos)); return true; },
+  perfect: () => { const st = game.stage(); return window.__bench.strike((st.perfect[0] + st.perfect[1]) / 2); },
   hold: (pos) => { if (mode !== 'live') return false; R().pos = pos; frozen = true; setSlider(pos); if (game.stage().type === 'gauge') drawStrip(game.stage(), pos); return true; }, // park the marker (screenshots)
   // merge stock/designs into the shared save (tests; the design studio does this for real)
   release: () => { frozen = false; return true; },

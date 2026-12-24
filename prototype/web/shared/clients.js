@@ -1,6 +1,8 @@
 // People remember you. Every customer and dealer has a record in the save: how often you've met, what they've spent,
 // how much they trust you (0-100, shown as up to five hearts) and which of their tastes you've found out.
 //   s.clients[who] = { met, bought, spent, sold, trust, known: [tags], last: day, lastPiece }
+import { buyerTastes } from '../counter-data.js';
+
 export function clientOf(s, who) {
   const c = ((s.clients ||= {})[who] ||= {});
   c.met ??= 0; c.bought ??= 0; c.spent ??= 0; c.sold ??= 0; c.trust ??= 0; c.known ??= []; c.last ??= 0;
@@ -24,6 +26,14 @@ export function tastes(s, who, likes = []) {
   const known = s.clients?.[who]?.known || [];
   const open = likes.filter((t, i) => i === 0 || known.includes(t));
   return { open, hidden: likes.length - open.length };
+}
+
+/** Buyers you know who'd like a piece with these tags, best match first: [{ who, why: [tags] }]. Only uses tastes you've found out. */
+export function admirers(s, tags, grade = 'Fine', value = 0) {
+  return Object.entries(buyerTastes()).filter(([w]) => (s.clients?.[w]?.met || 0) > 0).map(([who, t]) => {
+    const why = tastes(s, who, t.likes).open.filter((x) => tags.includes(x));
+    return { who, why, ok: why.length && value <= t.budget[1] * 1.15 && (!t.minGrade || !['Rough', 'Standard'].includes(grade)) };
+  }).filter((x) => x.ok).sort((a, b) => b.why.length - a.why.length);
 }
 
 // ---------- sales talk ----------

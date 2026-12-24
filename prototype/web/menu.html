@@ -32,9 +32,10 @@
   .slot.active { border-image-source: var(--f-row-on); }
   .slot .name { font: 700 19px/1.2 var(--type); }
   .slot .meta { font-size: 16px; line-height: 1.35; color: var(--ink-2); grid-column: 1; }
-  .slot .acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
+  .slot .acts { grid-row: 1 / span 3; grid-column: 2; display: flex; gap: 6px; }
   .menu .slot button { width: auto; min-height: 46px; font-size: 16px; padding: 0 4px; }
   .menu label { display: block; font: 600 17px var(--type); margin: 6px 0; }
+  .menu textarea { width: 100%; box-sizing: border-box; font: 400 15px/1.35 monospace; padding: 10px; border: 1px solid var(--line); background: #fffcf4; color: var(--ink); margin: 6px 0 12px; resize: vertical; }
   .menu input[type=text] { font-size: 21px; min-height: 52px; }
   .how p { font-size: 17px; line-height: 1.4; margin: 0 0 10px; }
   .how b { color: var(--green); }
@@ -62,7 +63,9 @@
   <div class="menu" id="view" role="region" aria-live="polite"></div>
 </main>
 <script type="module">
-import { SLOTS, slotInfo, activeSlot, setActiveSlot, latestSlot, startNewGame, deleteSlot, dayName } from './shared/state.js';
+import { SLOTS, slotInfo, activeSlot, setActiveSlot, latestSlot, startNewGame, deleteSlot, dayName, exportSlot, importSlot } from './shared/state.js';
+import { LOCATIONS } from './shared/shop.js';
+import { RANKS } from './shared/progress.js';
 import { music, sfx, preload, soundControls, TRACK_NAMES } from './shared/audio.js';
 import { icon } from './shared/icons.js';
 { // bulbs around the sign, evenly spaced; every third one dims in turn
@@ -82,6 +85,7 @@ const btn = (ic, label, fn, cls = '', hint) => h('button', { class: cls, onclick
 const money = (n) => '$' + Math.round(n).toLocaleString();
 const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 const play = (n) => { setActiveSlot(n); location.href = 'index.html'; };
+const place = (i) => LOCATIONS[i.tier || 0]?.name || LOCATIONS[0].name, rank = (i) => RANKS.filter((r) => i.rep >= r.rep).pop()?.name || RANKS[0].name;
 const slotLine = (i) => `Day ${i.day} · ${dayName(i.day)} · ${money(i.cash)} · Rep ${i.rep} · ${i.pieces} in case${i.savedAt ? ' · ' + ago(i.savedAt) : ''}`;
 
 function home() {
@@ -106,12 +110,28 @@ function slots() {
     const i = slotInfo(n);
     list.append(i
       ? h('div', { class: 'slot filled' + (n === activeSlot() ? ' active' : '') },
-          h('div', { class: 'name' }, `${n}. ${i.shop}`), h('div', { class: 'meta' }, slotLine(i)),
-          h('div', { class: 'acts' }, btn('play', 'Load', () => play(n), 'small primary'), Object.assign(btn('trash', '', () => confirmDelete(n, i), 'small danger'), { ariaLabel: 'Delete save ' + n })))
+          h('div', { class: 'name' }, `${n}. ${i.shop}`), h('div', { class: 'meta' }, `${place(i)}. “${rank(i)}”`), h('div', { class: 'meta' }, slotLine(i)),
+          h('div', { class: 'acts' }, btn('play', 'Load', () => play(n), 'small primary'), Object.assign(btn('save', '', () => backup(n, i), 'small'), { ariaLabel: 'Back up save ' + n, title: 'Back up' }), Object.assign(btn('trash', '', () => confirmDelete(n, i), 'small danger'), { ariaLabel: 'Delete save ' + n })))
       : h('div', { class: 'slot' }, h('div', { class: 'name' }, `${n}. Empty`), h('div', { class: 'meta' }, 'No game here yet'),
-          h('div', { class: 'acts' }, btn('plus', 'New', () => name(n), 'small'))));
+          h('div', { class: 'acts' }, btn('plus', 'New', () => name(n), 'small'), btn('folder', 'Restore', () => restore(n), 'small'))));
   }
   view.replaceChildren(h('h2', {}, 'Saved games'), h('div', { class: 'sub' }, `${SLOTS} save slots`), list, h('div', { class: 'list', style: 'margin-top:12px' }, btn('back', 'Back', home)));
+}
+
+/** Save files: take a shop to another device, or keep a copy safe. */
+function backup(n, i) {
+  const text = exportSlot(n), box = h('textarea', { readonly: '', rows: '4', 'aria-label': 'Save code' }); box.value = text;
+  const note = h('div', { class: 'sub' }, 'Keep the file, or copy the code and paste it on another device.');
+  view.replaceChildren(h('h2', {}, 'Back up ' + i.shop), note, box, h('div', { class: 'list' },
+    btn('save', 'Download a save file', () => { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: `${i.shop.replace(/[^\w-]+/g, '-')}-day-${i.day}.txt` }); document.body.append(a); a.click(); a.remove(); note.textContent = 'Saved to your downloads.'; }, 'primary'),
+    btn('folder', 'Copy the code', async () => { box.select(); try { await navigator.clipboard.writeText(text); } catch { document.execCommand('copy'); } note.textContent = 'Copied.'; }),
+    btn('back', 'Back', slots)));
+}
+function restore(n) {
+  const box = h('textarea', { rows: '4', placeholder: 'Paste a save code here', 'aria-label': 'Save code' }), note = h('div', { class: 'sub' }, `It goes into slot ${n}.`);
+  const file = h('input', { type: 'file', accept: '.txt,text/plain', style: 'display:none', onchange: async () => { if (file.files[0]) { box.value = await file.files[0].text(); load(); } } });
+  const load = () => { const why = importSlot(n, box.value); if (why) { note.textContent = why; sfx('botch'); } else { sfx('good'); slots(); } };
+  view.replaceChildren(h('h2', {}, 'Restore a save'), note, box, file, h('div', { class: 'list' }, btn('play', 'Restore from the code', load, 'primary'), btn('folder', 'Choose a save file', () => file.click()), btn('back', 'Back', slots)));
 }
 
 function confirmDelete(n, i) {
@@ -141,11 +161,12 @@ function name(n) {
 function how() {
   view.replaceChildren(h('h2', {}, 'How it works'),
     h('div', { class: 'how' },
-      h('p', {}, h('b', {}, 'Morning. '), 'Order metal and certified stones on the shop computer (or list spare metal and stones there for sale), or haggle with dealers at the window. Check what they sell with the loupe, scale and acid. Some of them lie.'),
+      h('p', {}, h('b', {}, 'Morning. '), 'Order metal and certified stones on the shop computer (or list spare metal and stones there for sale), or haggle with dealers at the window. Check what they sell with the loupe, scale and acid. The tools only say what they see. If it isn’t what you were told, call it out: be right and you earn rep.'),
       h('p', {}, h('b', {}, 'Design. '), 'Sketch a ring, pendant, earrings or bracelet from the stock you own.'),
-      h('p', {}, h('b', {}, 'Bench. '), 'Shape, solder, set and polish. Your timing decides the grade, from Rough to Masterwork.'),
-      h('p', {}, h('b', {}, 'The mine. '), 'A hole in the back room floor leads down to a mine. Dig up rough stones, hire a cutter to cut them, then pay the lab to certify them. Certified stones are worth more. Better cutters and deeper levels open as the shop’s name grows.'),
-      h('p', {}, h('b', {}, 'Afternoon. '), 'Sell from the display case and take commissions. Pay the rent. Grow the shop.'),
+      h('p', {}, h('b', {}, 'Bench. '), 'Shape, solder, set and polish, a few well-timed blows each. Your timing decides the grade, from Rough to Masterwork, and practice makes it easier.'),
+      h('p', {}, h('b', {}, 'The mine. '), 'A hole in the back room floor leads down to a mine. Time your swings to dig up rough stones, hire a cutter to cut them, then pay the lab to certify them. Certified stones are worth more. Better cutters and deeper levels open as the shop’s name grows.'),
+      h('p', {}, h('b', {}, 'Afternoon. '), 'Sell from the display case and take commissions. Find out what people love and talk it up. Pay the rent. Grow the shop.'),
+      h('p', {}, h('b', {}, 'The Shop book. '), 'Goals with rewards, the people you know, the morning paper, things to buy for the shop, and a guide to spotting fakes.'),
       h('p', {}, h('b', {}, 'Esc '), 'opens the menu anywhere.')),
     h('div', { class: 'list' }, btn('back', 'Back', home)));
 }

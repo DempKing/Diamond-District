@@ -253,3 +253,35 @@ export function planDesign(design, state, planCraft = null) {
     tags: styleTags(L), warnings, ok: !warnings.some((w) => w.level === 'bad'), accent: L.accent, source: planCraft ? 'bench' : 'studio'
   };
 }
+
+// ---------- who it's for ----------
+/** Every tag a buyer might care about on this design: style, piece type, metal colour and stones (the counter works them out the same way). */
+export function allTags(d, state, style = []) {
+  const kinds = Object.values(d.stones || {}).flat().map((id) => stoneById(state, id)).filter(Boolean).map(believedKind), t = new Set([...style, d.type, ...kinds]);
+  const fam = d.metal === 'platinum' ? 'platinum' : d.metal.startsWith('gold') ? (d.metal.endsWith('w') ? 'white' : d.metal.endsWith('r') ? 'rose' : 'gold') : 'silver';
+  t.add(fam); if (fam === 'platinum') t.add('white');
+  if (new Set(kinds).size >= 3 || kinds.includes('diamond')) t.add('flashy');
+  if (!kinds.length) t.add('minimal');
+  if (fam === 'gold' && d.type !== 'ring') t.add('bold');
+  return [...t];
+}
+/** A design that can be made from what's in stock right now, leaning towards the tags in `want`. `keep` pins fields (an order's type and metal),
+ *  `stone` asks for a kind of centre stone. Returns a design, or null when there's nothing to make one from. */
+export function idea(state, planCraft, { want = [], keep = {}, stone = null, usable = () => true } = {}, r = Math.random) {
+  const pick = (a) => a[Math.floor(r() * a.length)], loose = (state.stones || []).filter(usable);
+  const metals = Object.keys(METALS).filter((k) => (state.metals?.[k] || 0) >= 1.5); let best = null, top = -1;
+  if (!keep.metal && !metals.length) return null;
+  for (let i = 0; i < 60; i++) {
+    const d = normalize({ ...defaultDesign(), type: pick(['ring', 'pendant', 'earrings', 'bracelet', 'necklace']), metal: pick(metals.length ? metals : [keep.metal]), profile: pick(Object.keys(PROFILES)), width: Math.round((1.8 + r() * 3) * 10) / 10, cut: pick(Object.keys(CUTS)), finish: pick(Object.keys(FINISHES)),
+      style: pick(['stud', 'drop']), bracelet: pick(['tennis', 'bangle']), chain: pick(Object.keys(CHAINS)), length: pick(LENGTHS), ...keep });
+    d.setting = pick(settingsFor(d)); if (['pave', 'channel'].includes(d.setting)) d.profile = 'flat';
+    const free = [...loose], take = (ok) => { const c = free.filter(ok); if (!c.length) return null; const s = pick(c); free.splice(free.indexOf(s), 1); return s.id; };
+    d.stones = { center: [], side: [], accent: [] };
+    for (const sl of slotsFor(d)) for (let k = 0; k < sl.count; k++) { const id = take((s) => !!s.melee === !!sl.melee && (sl.key !== 'center' || !stone || believedKind(s) === stone)); if (id) d.stones[sl.key].push(id); }
+    if (stone && !d.stones.center.length) continue;
+    const p = planDesign(d, state, planCraft); if (!p.ok) continue;
+    const tags = allTags(d, state, p.tags), score = want.filter((t) => tags.includes(t)).length * 2 + r() * 1.5 + Math.min(1.5, p.baseValue / 1200);
+    if (score > top) { top = score; best = d; }
+  }
+  return best;
+}

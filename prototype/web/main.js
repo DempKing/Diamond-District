@@ -10,14 +10,14 @@ import { music, sfx, preload } from './shared/audio.js';
 import { setVisitorSalt } from './counter-data.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone, seeded, stoneValue, addStone, keepMorning, PIECE_TYPES } from './shared/state.js';
 import { deliverOrder, believedKind, orderPay, reviewOrder } from './shared/orders.js';
-import { statsOf, bump, rankOf, rankProgress, depositRate, goalsReady, goalsNext } from './shared/progress.js';
+import { statsOf, bump, rankOf, rankProgress, depositRate, goalsReady, goalsNext, RANKS } from './shared/progress.js';
 import { clientOf, hearts, warm, learn, meet, payBonus, dealerCut, extraPatience, tastes, pitchesFor, PITCH } from './shared/clients.js';
 import { newsOf, trendOf, trendMult, crowdOf, stoneSale, openMarket, spark, bulkPrice } from './shared/market.js';
 import { has, checkMinutes } from './shared/fittings.js';
 import { heartsHTML } from './shared/shopbook.js';
 import { catGift, catCharms } from './shared/cat.js';
 import { LOCATIONS, shopTier, shopOf, displaySlots, rentFor, leaseCheck, moveShop } from './shared/shop.js';
-import { CHARS, CATCH, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
+import { CHARS, CATCH, catchRep, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
   reading, claimLine, CALLS, callsFor, judge, shown, storyOf, floorShare, OFFERS, answerOffer, pieceScore, maxPay, respond, visitorsFor, catalogueFor, CUSTOMER_BLURB } from './counter-data.js';
 
 // ---------- game state ----------
@@ -1207,7 +1207,7 @@ async function animTester(o, f) {
   const real = o.real.kind, beep = real === 'diamond' || real === 'moissanite', colour = !isClear(real);
   await tween(1.0, (k) => { const on = Math.floor(k * 10) % 2 === 0; led.color.set(on ? 0xffb020 : 0x332200); }, (x) => x);
   led.color.set(colour ? 0x666666 : beep ? 0x30ff60 : 0xff3020);
-  toast(f.replace(/^Tester/, 'Tester'), isRed(f));
+  toast(f[0].toUpperCase() + f.slice(1), isRed(f));
   await pause(0.8);
   await tween(0.5, (k) => { tester.position.y = lerp(topY + 0.002, topY + 0.3, k); tester.position.x = lerp(c.x + 0.015, c.x + 0.4, k); });
   tester.visible = false; camTo(BASE, 0.6); await pause(0.3);
@@ -1353,17 +1353,11 @@ function addLensDetails(root, o) {
     if (real) lensDetails(m, real.kind, real, claim);
   });
 }
+/** What the lens shows, next to what they said it was. Drawing the conclusion is up to the player. */
 function lensNoteFor(o, f) {
-  if (o.kind === 'metal') return { title: 'Hallmark: “' + (f.match(/“(.+?)”/)?.[1] || '?') + '”', body: 'Stamp is crisp. Can’t tell plating by eye: try the acid.' };
-  const real = o.kind === 'stone' ? o.real : o.real.stone;
-  if (!real) return { title: 'Hallmark: “' + (f.match(/“(.+?)”/)?.[1] || '?') + '”', body: 'Clean stamp. No stone to look at.' };
-  const k = real.kind;
-  if (k === 'cz') return { title: 'Too perfect!', body: 'Flawless, rainbow fire everywhere, soft rounded facet edges. That’s CZ.', red: 1 };
-  if (k === 'moissanite') return { title: 'Doubled edges!', body: 'Every back facet shows twice. Diamonds don’t do that. Moissanite.', red: 1 };
-  if (k === 'glassRuby') return { title: 'Bubbles!', body: 'Gas bubbles and a blue flash in the cracks. Lead-glass filled.', red: 1 };
-  if (k === 'diamond') return isRed(f) ? { title: 'Feather + black crystals', body: f.replace('! MISGRADED', '.') + ' Not what he said.', red: 1 } : { title: real.clarity + ', ' + real.color, body: 'A couple of tiny pinpoints. Matches the grade.' };
-  if (k === 'pearl') return { title: 'Nacre, not paint', body: 'Fine growth lines in the lustre. Real pearl.' };
-  return { title: 'Natural ' + GEMS[k].name.toLowerCase(), body: 'Silk needles and growth lines inside. ' + real.grade + ' colour.' };
+  const st = o.kind === 'stone' ? o.claim : o.claim.stone;
+  if (o.kind === 'metal' || !st) return { title: 'Hallmark: “' + (f.match(/“(.+?)”/)?.[1] || '?') + '”', body: 'A stamp is only a stamp. The acid tells you what’s under it.' };
+  return { title: f.split(',')[0], body: (f.includes(',') ? 'Also: ' + f.split(', ').slice(1).join(', ') + '. ' : '') + 'They said ' + (st.kind === 'diamond' ? 'diamond, ' + st.color + ' ' + st.clarity : 'natural ' + GEMS[st.kind].name.toLowerCase()) + '.' };
 }
 let lensClose = null, lensTimer = 0;
 // the loupe lowers itself after a look, like the scale; turning the piece keeps it up until a moment after letting go
@@ -1553,13 +1547,14 @@ async function next(log, delay = 0) {
   const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; busy = false; sync();
 }
 async function openShop() {
-  if (C.phase !== 'midday' && C.phase !== 'morning') return;
+  if (busy || (C.phase !== 'midday' && C.phase !== 'morning')) return;
+  closeCase();
   if (termOpen) closeTerminal();
   saltVisitors();
   const crowd = crowdOf(G), star = has(G, 'window') && shownPieces().find((p) => p.featured);
   if (rankOf(G) >= 3) crowd.buyers += 1; if (star) crowd.lure = pieceInfo(star).tags;
   const pickups = openCommissions().map((c) => { const p = commissionMatch(c); return p && { type: 'pickup', who: c.courier ? 'mei' : c.clientId, commissionId: c.id, pieceId: p.id }; }).filter(Boolean);
-  fadeTo = 0; await new Promise((r) => setTimeout(r, 320));
+  busy = true; fadeTo = 0; await new Promise((r) => setTimeout(r, 320)); busy = false;
   sfx('door');
   Object.assign(C, { phase: 'afternoon', t: H(13), queue: [...pickups, ...visitorsFor(G.day, 'afternoon', shopTier(G), crowd)], qi: 0 });
   enterVisitor('The shop is open. Buyers browse the case, some want something made.');
@@ -1594,7 +1589,7 @@ function callOut(k) {
   if (j === 'right') {
     sfx('caught'); v.exposed = true; bump(G, 'caught');
     C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55)); C.floor = round5(C.offer * 0.8); C.deal = false; C.pat = Math.max(1, C.pat ?? 1);
-    C.line = fmt(CONFESS[o.lie], v); C.log = 'You caught it: ' + LIE_NAME[o.lie] + '. The price drops to ' + money(C.offer) + '.'; toast('Caught: ' + LIE_NAME[o.lie]); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
+    C.line = fmt(CONFESS[o.lie], v); const rep = catchRep(o.lie); G.rep += rep; C.log = 'You caught it: ' + LIE_NAME[o.lie] + '. The price drops to ' + money(C.offer) + '. Rep +' + rep + '.'; toast('Caught: ' + LIE_NAME[o.lie]); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
     return sync();
   }
   (C.called ||= []).push(k); sfx('haggle');
@@ -1889,7 +1884,7 @@ async function restartDay() {
   if (C?.snapshot) { G = JSON.parse(C.snapshot); }
   closeLease(); closeCase(); applyShopLook(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync();
 }
-async function newGame() { if (termOpen) closeTerminal(); closeLease(); G = reset(); applyShopLook(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync(); }
+async function newGame() { if (termOpen) closeTerminal(); closeLease(); closeCase(); G = reset(); applyShopLook(); startDay(); const v = cur(); await paintCustomer(v?.who); buildPiece(v); refreshCase(); fadeTo = 1; sync(); }
 
 // ---------- supplier terminal ----------
 let termTab = 'bullion', camMoving = false;
@@ -1911,19 +1906,24 @@ function termHTML() {
   const pad = (s, n) => String(s).padEnd(n).slice(0, n), padL = (s, n) => String(s).padStart(n).slice(-n);
   let body = '';
   if (termTab === 'bullion') {
-    body = `<div class="th">${pad('METAL', 18)}${padL('$/G', 7)}${padL('CHG', 7)}  ${pad('10 DAYS', 10)}${padL('STOCK', 8)}</div>` + Object.entries(METALS).map(([k, m]) => {
+    body = `<div class="th">${pad('METAL', 18)}${padL('$/G', 7)}${padL('CHG', 7)}${padL('STOCK', 9)}</div>` + Object.entries(METALS).map(([k, m]) => {
       const p = G.prices[k], q = G.prevPrices?.[k] ?? p, ch = q ? ((p - q) / q) * 100 : 0;
       const btns = [5, 10, 25].map((g) => `<button data-act="metal" data-k="${k}" data-g="${g}" title="${money(bulkPrice(g, p))}${g >= 25 ? ', 3% off' : ''}">+${g}g</button>`).join('');
-      return `<div class="tr"><span>${pad(m.name.toUpperCase(), 18)}${padL(fmtP(p), 7)}<i class="${ch >= 0 ? 'up' : 'dn'}">${padL((ch >= 0 ? '▲' : '▼') + Math.abs(ch).toFixed(1) + '%', 7)}</i>  ${pad(spark(G, k), 10)}${padL((G.metals[k] || 0).toFixed(1) + 'g', 8)}</span><span class="b">${btns}</span></div>`;
+      return `<div class="tr"><span>${pad(m.name.toUpperCase(), 18)}${padL(fmtP(p), 7)}<i class="${ch >= 0 ? 'up' : 'dn'}">${padL((ch >= 0 ? '▲' : '▼') + Math.abs(ch).toFixed(1) + '%', 7)}</i>${padL((G.metals[k] || 0).toFixed(1) + 'g', 9)}</span><span class="b">${btns}</span></div>`;
     }).join('');
   } else if (termTab === 'sell') {
     body = sellHTML(pad, padL);
+  } else if (termTab === 'market') {
+    const n = newsOf(G), t = trendOf(G), crowd = crowdOf(G), wrap = (s, w = 62) => s.split(' ').reduce((L, x) => { const l = L[L.length - 1]; if ((l + ' ' + x).length > w) L.push(x); else L[L.length - 1] = l ? l + ' ' + x : x; return L; }, ['']).map((l) => '<div>  ' + esc(l.toUpperCase()) + '</div>').join('');
+    body = `<div class="th">TODAY’S WIRE</div>${wrap(n.head + '. ' + n.text)}<div class="th">IN DEMAND</div>${wrap(t ? t.name + '. ' + t.why + ' Buyers pay 15% more. ' + (t.left === 1 ? 'Last day.' : t.left + ' days left.') : 'No clear trend yet. Check back on day 4.')}`
+      + `<div class="th">FOOT TRAFFIC</div>${wrap((crowd.buyers > 0 ? 'More shoppers than usual this afternoon.' : crowd.buyers < 0 ? 'Fewer shoppers than usual this afternoon.' : 'A normal afternoon.') + (crowd.spend > 1 ? ' They have money to spend.' : ''))}`
+      + `<div class="th">METAL PRICES AGAINST THE USUAL</div>` + Object.entries(METALS).map(([k, m]) => { const d = (G.prices[k] / m.perGram - 1) * 100; return `<div class="tr"><span>  ${pad(m.name.toUpperCase(), 18)}${pad(spark(G, k), 11)}<i class="${d > 0 ? 'dn' : 'up'}">${padL((d >= 0 ? '+' : '') + d.toFixed(1) + '%', 8)}</i>${d < -5 ? '  GOOD TIME TO BUY' : d > 5 ? '  GOOD TIME TO SELL' : ''}</span></div>`; }).join('');
   } else {
     body = `<div class="th">${pad('#', 3)}${pad('CERTIFIED LOOSE STONE', 34)}${pad('CERT', 10)}${padL('PRICE', 8)}</div>` + C.catalogue.map((s, i) =>
       `<div class="tr"><span>${pad(i + 1, 3)}${pad(describeStone(s).toUpperCase(), 34)}${pad(s.cert, 10)}${padL(money(s.price), 8)}</span><span class="b">${s.sold ? '<em>SOLD</em>' : `<button data-act="stone" data-i="${i}">BUY</button>`}</span></div>`).join('');
   }
   return `<div class="hd"><span>DIAMOND DISTRICT SUPPLY NET v2.1</span><span>${dayName(G.day).slice(0, 3).toUpperCase()} DAY ${G.day} · ${clockText(C.t)} · CASH ${money(G.cash)}</span></div>
-    <div class="tabs"><button data-act="tab" data-t="bullion" class="${termTab === 'bullion' ? 'on' : ''}">[1] BULLION</button><button data-act="tab" data-t="stones" class="${termTab === 'stones' ? 'on' : ''}">[2] CERTIFIED STONES</button><button data-act="tab" data-t="sell" class="${termTab === 'sell' ? 'on' : ''}">[3] SELL${(G.listings || []).length ? ' (' + G.listings.length + ')' : ''}</button><button data-act="exit">[ESC] LOG OFF</button></div>
+    <div class="tabs"><button data-act="tab" data-t="bullion" class="${termTab === 'bullion' ? 'on' : ''}">[1] BULLION</button><button data-act="tab" data-t="stones" class="${termTab === 'stones' ? 'on' : ''}">[2] STONES</button><button data-act="tab" data-t="sell" class="${termTab === 'sell' ? 'on' : ''}">[3] SELL${(G.listings || []).length ? ' (' + G.listings.length + ')' : ''}</button><button data-act="tab" data-t="market" class="${termTab === 'market' ? 'on' : ''}">[4] MARKET</button><button data-act="exit">[ESC] LOG OFF</button></div>
     <div class="bd">${body}</div><div class="msg">&gt; ${C.termMsg}<span class="cur">█</span></div>`;
 }
 function orderTime() { if (C.phase === 'morning') C.t = Math.min(C.t + 5, PHASE_END.morning - 5); }
@@ -2005,7 +2005,7 @@ function listStock({ k, g, s }) {
 function unlist(id) {
   const i = (G.listings || []).findIndex((x) => x.id === id); if (i < 0) return;
   const [l] = G.listings.splice(i, 1); sfx('key');
-  if (l.kind === 'metal') G.metals[l.metal] = round1((G.metals[l.metal] || 0) + l.grams); else G.stones.push(l.stone);
+  if (l.kind === 'metal') G.metals[l.metal] = round1((G.metals[l.metal] || 0) + l.grams); else addStone(G, l.stone);
   C.termMsg = `LISTING PULLED: ${l.label.toUpperCase()} IS BACK IN STOCK.`; save_(); sync();
 }
 /** Closing time: buyers take some listings. A buyer's lab catches a fake stone and sends it back. */
@@ -2068,7 +2068,7 @@ function leaseHTML() {
   return `<div class="ls-hd"><h2>Shops for lease</h2><button type="button" class="ls-x" data-act="closelease" aria-label="Close">${icon('close')}</button></div>`
     + `<div class="ls-note">Cash ${money(G.cash)} · Rep ${G.rep} · ${casePieces().length} pieces in stock for the case</div>` + cards;
 }
-function openLease() { if (busy || termOpen) return; sfx('page'); leaseOpen = true; $('lease').innerHTML = leaseHTML(); $('lease').classList.add('on'); sync(); }
+function openLease() { if (busy || termOpen) return; closeCase(); sfx('page'); leaseOpen = true; $('lease').innerHTML = leaseHTML(); $('lease').classList.add('on'); sync(); }
 function closeLease() { if (!leaseOpen) return; leaseOpen = false; $('lease').classList.remove('on'); if (C) sync(); }
 function signLease(i) {
   if (!canSignNow() || busy) return;
@@ -2099,9 +2099,11 @@ function teach() {
   T.tip('welcome', { at: '#hud .ph' });
   if (v?.offer) {
     if (v.type === 'dealer') T.tip('dealer', { at: () => [...APPRAISE].map((k) => tagEls[k]), stale: gone });
-    else T.tip('walkin', { at: '#actions [data-act="askid"]', stale: gone });
+    else T.tip('walkin', { at: '#actions [data-m="talk"]', stale: gone });
+    if (!v.exposed && shown(v.offer, C.used)) T.tip('callout', { at: '#actions [data-m="call"]', stale: () => gone() || v.exposed });
     if (v.exposed) T.tip('caught', { at: '#bubble', stale: gone });
     if (Object.keys(C.used).length) T.tip('decide', { at: '#actions', stale: gone });
+    if (C.menu === 'haggle') T.tip('haggle', { at: '#actions', stale: () => gone() || C.menu !== 'haggle' });
   }
   if (ph === 'morning' && (C.qi >= 1 || G.day > 1)) T.tip('terminal', { at: () => screenOf('crt'), stale: () => C.phase === 'evening' || termOpen });
   if (ph === 'midday') {
@@ -2112,13 +2114,16 @@ function teach() {
   if (ph === 'afternoon') {
     T.tip('afternoon', { at: () => screenOf('case'), stale: left('afternoon') });
     if (v?.type === 'buyer') {
-      if (C.sub === 'pick') T.tip('quote', { at: '#actions', stale: () => gone() || C.sub !== 'pick' });
+      if (C.sub === 'pick') { T.tip('quote', { at: '#actions', stale: () => gone() || C.sub !== 'pick' }); T.tip('pitch', { at: '#actions [data-act="openpitch"]', stale: () => gone() || C.sub !== 'pick' }); }
       else if (C.sub === 'counter') T.tip('counter', { at: '#actions', stale: () => gone() || C.sub !== 'counter' });
       else if (C.sub === 'none') T.tip('noMatch', { at: () => screenOf('case'), stale: gone });
     }
     if (v?.type === 'commission') T.tip('commission', { at: '#actions [data-act="cacc"]', stale: gone });
     if (v?.type === 'pickup') T.tip('pickup', { at: '#actions [data-act="hand"]', stale: gone });
   }
+  if (goalsReady(G).length) T.tip('shopBook', { at: '#ddb-open' });
+  if (ph === 'morning' && G.day >= 4) T.tip('news', { at: '#ddb-open' });
+  if (caseOpen === 'manage') T.tip('caseBook', { at: '#casebook .ls-hd', stale: () => !caseOpen });
   if (openCommissions().length) T.tip('orders', { at: '#ddo-open' });
   if (ph === 'evening' && C.evening) T.tip('ledger', { at: '#ledger', stale: left('evening') });
   if (leaseOpen) T.tip('leaseOpen', { at: '#lease .ls-card.t1', stale: () => !leaseOpen });
@@ -2129,44 +2134,58 @@ function teach() {
 addEventListener('tutorial:on', () => { if (window.__ready) sync(); });
 
 // ---------- sync ----------
+const MENU_HINT = { haggle: 'How low do you go? A cheeky offer can use up their patience, or lose them.', talk: 'Asking takes a few minutes. What they say isn’t proof.', call: 'What’s wrong with it? Be right, and have a tool result to back it up.', pitch: 'Say what they care about and they’ll pay more.', terms: 'You can ask twice, if they stay patient.' };
+/** Say so when the shop reaches a new rank. */
+function rankUp() {
+  const r = rankOf(G); if (G.rankSeen == null) { G.rankSeen = r; return; }
+  if (r <= G.rankSeen) return;
+  G.rankSeen = r; sfx('good'); toast('New rank: ' + RANKS[r].name); C.log = (C.log ? C.log + ' ' : '') + 'You’re now known as “' + RANKS[r].name + '”. ' + RANKS[r].perk; $('log').textContent = C.log;
+}
 const PHASE_MUSIC = { morning: 'morning', midday: 'morning', afternoon: 'afternoon', evening: 'night' };
 function sync() {
   if (C) music(PHASE_MUSIC[C.phase]);
-  const v = cur(), has = !!v, mt = metalTotals(G), ph = C.phase;
+  const v = cur(), here = !!v, mt = metalTotals(G), ph = C.phase;
   const PH4 = [['morning', 'Buy', 'sunrise'], ['midday', 'Craft', 'hammer'], ['afternoon', 'Sell', 'shop'], ['evening', 'Ledger', 'moon']], at = PH4.findIndex(([k]) => k === ph);
   const st = (v, l, t = '', c = '') => `<span class="st ${c}"${t ? ` title="${t}"` : ''}><b>${v}</b><i>${l}</i></span>`, bar = (c, g) => `<span class="mt" style="--c:${c}">${g}g</span>`;
   const loose = G.stones.filter((x) => !x.melee).length, over = casePieces().length - displaySlots(G);
   $('hud').innerHTML = `<span class="st"><span class="shop">${esc(G.shopName || 'Corner Counter')}</span><i>${dayName(G.day)}, day ${G.day}</i></span>`
     + `<span class="phases">${PH4.map(([, l, ic], i) => `<span class="ph${i === at ? ' on' : i < at ? ' was' : ''}" title="${l}">${icon(ic, 18)}${i === at ? l : ''}</span>`).join('')}</span>`
-    + st(money(G.cash), 'cash', '', 'cash') + st(G.rep, 'reputation')
+    + st(money(G.cash), 'cash', '', 'cash') + st(G.rep, 'reputation', RANKS[rankOf(G)].name)
     + st(bar('#e6b43c', mt.gold.toFixed(1)) + bar('#c9d0d4', mt.silver.toFixed(0)) + (mt.platinum ? bar('#9fb4c4', mt.platinum.toFixed(1)) : ''), 'gold, silver' + (mt.platinum ? ', platinum' : ''), 'metal in stock')
     + st(loose, 'stones', 'loose stones in stock') + st(shownPieces().length + '/' + displaySlots(G) + (over > 0 ? ' +' + over : ''), 'on display', 'pieces on display / display slots');
-  const show = has && !termOpen;
+  const show = here && !termOpen;
   $('bubble').style.opacity = show ? 1 : 0;
-  if (has) {
-    const left = (v.patience ?? (v.who === 'hood' || v.who === 'jayden' ? 1 : 2)) - C.haggles;
-    const role = v.offer ? (v.type === 'dealer' ? 'dealer' : 'selling') : v.type === 'commission' ? 'wants something made' : v.type === 'pickup' ? 'picking up' : 'buying';
-    $('who').innerHTML = `<b>${esc(CHARS[v.who].name)}</b><span>${role}</span>` + (v.offer ? `<span>patience ${left > 0 ? `<span class="pat8">${'<i></i>'.repeat(left)}</span>` : 'gone'}</span>` : '');
+  if (here) {
+    const left = patience(), role = v.offer ? (v.type === 'dealer' ? 'dealer' : 'selling') : v.type === 'commission' ? 'wants something made' : v.type === 'pickup' ? 'picking up' : 'buying', h = hearts(G, v.who);
+    $('who').innerHTML = `<b>${esc(CHARS[v.who].name)}</b>${h ? heartsHTML(h) : ''}<span>${role}</span>` + (v.type !== 'pickup' ? `<span title="Pushing them costs patience">patience ${left > 0 ? `<span class="pat8">${'<i></i>'.repeat(left)}</span>` : 'gone'}</span>` : '');
     $('line').textContent = C.line;
   }
-  $('log').textContent = termOpen ? '' : C.log;
-  const A = [];
+  $('log').textContent = termOpen ? '' : MENU_HINT[C.menu] || C.log;
+  const A = [], more = (label, m, dis) => [label, 'menu', 'more', dis, `data-m="${m}"`], back = ['Back', 'menu', '', false, 'data-m=""'];
   if (!termOpen && !lensMode) {
-    if (ph === 'midday') A.push(['Open the shop', 'open', 'buy'], ['Design & craft at the bench', 'bench']);
-    else if (v?.offer) A.push(['Buy for ' + money(C.offer), 'buy', 'buy'], ['Haggle to ' + money(round5(C.offer * 0.85)), 'haggle'], ['Ask for ID', 'askid', '', !!C.used.id || late()], ['Pass', 'pass', 'pass']);
-    else if (v?.type === 'buyer') {
-      const p = G.pieces.find((x) => x.id === C.pickId);
-      if (C.sub === 'pick' && p) A.push(...quotes(p).map((q, i) => ['Quote ' + money(q), 'q' + i, i === 1 ? 'buy' : '']), ['Not for sale', 'pass', 'pass']);
-      else if (C.sub === 'counter') A.push(['Accept ' + money(C.counterPrice), 'acc', 'buy'], ['Hold at ' + money(C.quote), 'hold'], ['No deal', 'pass', 'pass']);
-      else A.push(['Goodbye', 'pass', 'pass']);
-    } else if (v?.type === 'commission') A.push(['Accept commission', 'cacc', 'buy'], ['Decline', 'pass', 'pass']);
-    else if (v?.type === 'pickup') { const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId); A.push(['Hand over · collect ' + money(pickupPay(c, p) - c.deposit), 'hand', 'buy'], ['Not ready yet', 'pass', 'pass']); }
+    if (ph === 'midday') { A.push(['Open the shop', 'open', 'buy'], ['Design & craft at the bench', 'bench']); if (casePieces().length) A.push(['Arrange the case', 'case']); }
+    else if (v?.offer) {
+      const o = v.offer;
+      if (C.menu === 'haggle') A.push(...OFFERS.map((f, i) => [f.label + ' · ' + money(round5(C.offer * (1 - f.off))), 'offer', '', false, `data-i="${i}"`]), back);
+      else if (C.menu === 'talk') A.push(['Ask for ID', 'askid', '', !!C.used.id || late()], ['Where’s it from?', 'story', '', !!C.story], back);
+      else if (C.menu === 'call') A.push(...callsFor(o).map((k) => [CALLS[k].label, 'call', '', !!C.called?.includes(k), `data-k="${k}"`]), back);
+      else A.push([C.offer > G.cash ? 'You can’t afford ' + money(C.offer) : 'Buy for ' + money(C.offer), 'buy', 'buy', C.offer > G.cash], more(C.deal ? 'Final price' : 'Haggle', 'haggle', !!C.deal), more('Talk', 'talk'), ...(v.exposed ? [] : [more('Call it out', 'call')]), [o.hot && C.used.hot ? 'Call it in' : 'Pass', 'pass', 'pass']);
+    } else if (v?.type === 'buyer') {
+      const p = G.pieces.find((x) => x.id === C.pickId), others = shownPieces().some((x) => x.id !== C.pickId && !C.seen?.includes(x.id));
+      if (C.sub === 'pick' && p && C.menu === 'pitch' && C.pitches) A.push(...C.pitches.map((t) => ['“' + PITCH[t] + '”', 'pitch', '', false, `data-t="${t}"`]), back);
+      else if (C.sub === 'pick' && p) A.push(...quotes(p).map((q, i) => ['Quote ' + money(q), 'q' + i, i === 1 ? 'buy' : '']), ['Talk it up', 'openpitch', 'more', !canPitch()], ...(others ? [['Show another', 'show', 'more']] : []), ['Not for sale', 'pass', 'pass']);
+      else if (C.sub === 'counter') A.push(['Accept ' + money(C.counterPrice), 'acc', 'buy'], ['Meet at ' + money(middle()), 'middle'], ['Hold at ' + money(C.quote), 'hold'], ['No deal', 'pass', 'pass']);
+      else A.push(...(others ? [['Show them something', 'show', 'more']] : []), ...(canOfferMake() ? [['Offer to make one', 'make', 'buy']] : []), ['Goodbye', 'pass', 'pass']);
+    } else if (v?.type === 'commission') {
+      if (C.menu === 'terms') A.push(...Object.entries(TERMS).map(([k, l]) => [l, 'term', '', !canAskTerms() || !!v.asked?.includes(k), `data-k="${k}"`]), back);
+      else A.push(['Accept · ' + money(depositFor(v)) + ' now', 'cacc', 'buy'], more('Ask for better terms', 'terms', !canAskTerms()), ['Decline', 'pass', 'pass']);
+    } else if (v?.type === 'pickup') { const c = G.commissions.find((x) => x.id === v.commissionId), p = G.pieces.find((x) => x.id === v.pieceId); A.push(['Hand over · collect ' + money(orderPay(c, p) - c.deposit), 'hand', 'buy'], ['Not ready yet', 'pass', 'pass']); }
   }
-  $('actions').innerHTML = A.map(([l, a, cls = '', dis]) => `<button type="button" data-act="${a}" class="${cls}" ${dis || busy ? 'disabled' : ''}>${l}</button>`).join('');
+  $('actions').innerHTML = A.map(([l, a, cls = '', dis, data = '']) => `<button type="button" data-act="${a}" ${data} class="${cls}" ${dis || busy ? 'disabled' : ''}>${l}</button>`).join('');
   $('actions').style.display = A.length ? 'flex' : 'none';
   $('dock').classList.toggle('empty', !A.length && !$('log').textContent);
   Object.entries(tagEls).forEach(([k, el]) => {
-    const done = APPRAISE.has(k) && has && C.used[k];
+    const done = APPRAISE.has(k) && here && C.used[k];
     el.innerHTML = (done ? icon('check', 15) : '') + LABEL[k];
     el.className = 'tag' + (APPRAISE.has(k) ? '' : ' nav') + (done ? ' done' : '') + (usable(k) || done ? '' : ' off');
     el.style.display = termOpen || animating ? 'none' : '';
@@ -2176,12 +2195,14 @@ function sync() {
   const lg = $('ledger');
   if (ph === 'evening' && C.evening) { lg.innerHTML = ledgerHTML(); lg.style.display = 'flex'; } else lg.style.display = 'none';
   if (leaseOpen) $('lease').innerHTML = leaseHTML();
+  if (caseOpen) $('casebook').innerHTML = caseHTML();
+  rankUp();
   save_();
   teach();
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ACT = {
-  buy, haggle, pass, askid: () => useTool('id'), open: openShop, design: () => go('bench.html?sketch'), bench: () => go('bench.html'), menu: () => go('menu.html'),
+  buy, pass, askid: () => useTool('id'), story: askStory, openpitch: openPitch, show: () => openCase('show'), case: () => openCase(), closecase: () => { closeCase(); sync(); }, make: offerMake, middle: meetMiddle, goals: () => shopMenu.book.open('goals'), open: openShop, design: () => go('bench.html?sketch'), bench: () => go('bench.html'), menu: () => go('menu.html'),
   q0: () => quote(0), q1: () => quote(1), q2: () => quote(2), q3: () => quote(3), acc: acceptCounter, hold: holdFirm, cacc: acceptCommission, hand: handOver, nextday: nextDay, lease: () => openLease(), closelease: () => closeLease(),
 };
 function go(url) { save_(); sfx('click'); setTimeout(() => { location.href = url; }, 120); }
@@ -2196,15 +2217,25 @@ document.addEventListener('click', (e) => {
   if (a === 'unlist') return unlist(b.dataset.id);
   if (a === 'exit') return closeTerminal();
   if (a === 'sign') return signLease(+b.dataset.i);
+  if (a === 'menu' && 'm' in b.dataset) { if (busy) return; sfx('click'); C.menu = b.dataset.m || null; return sync(); }
+  if (a === 'offer') return makeOffer(+b.dataset.i);
+  if (a === 'call') return callOut(b.dataset.k);
+  if (a === 'pitch') return pitch(b.dataset.t);
+  if (a === 'term') return askTerms(b.dataset.k);
+  if (a === 'showthis') return showPiece(b.dataset.id);
+  if (a === 'feature') return featurePiece(b.dataset.id);
+  if (a === 'stow') return stowPiece(b.dataset.id);
+  if (a === 'break') return breakPiece(b.dataset.id);
   ACT[a]?.();
 });
 addEventListener('keydown', (e) => {
+  if (caseOpen && e.key === 'Escape') { e.stopImmediatePropagation(); closeCase(); sync(); return; }
   if (leaseOpen && e.key === 'Escape') { e.stopImmediatePropagation(); closeLease(); return; }
   if (lensMode && e.key === 'Escape') { e.stopImmediatePropagation(); lensClose?.(); return; }
   if (animating && e.key === 'Escape') { e.stopImmediatePropagation(); skipAnim = true; return; }
-  if (!termOpen) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); closeTerminal(); } if (e.key === '1') { termTab = 'bullion'; sync(); } if (e.key === '2') { termTab = 'stones'; sync(); } if (e.key === '3') { termTab = 'sell'; sync(); } }, true);
+  if (!termOpen) return; if (e.key === 'Escape') { e.stopImmediatePropagation(); closeTerminal(); } if (e.key === '1') { termTab = 'bullion'; sync(); } if (e.key === '2') { termTab = 'stones'; sync(); } if (e.key === '3') { termTab = 'sell'; sync(); } if (e.key === '4') { termTab = 'market'; sync(); } }, true);
 preload();
-installMenu({ scene: 'counter', onRestartDay: () => restartDay(), onNextDay: () => endDayOrNext(), beforeLeave: () => save(G), getState: () => G, onDeliver: (id) => deliverFromList(id) });
+const shopMenu = installMenu({ scene: 'counter', onChange: () => { refreshCase(); sync(); }, onRestartDay: () => restartDay(), onNextDay: () => endDayOrNext(), beforeLeave: () => save(G), getState: () => G, onDeliver: (id) => deliverFromList(id) });
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
 // ---------- picking + hover ----------
@@ -2230,7 +2261,7 @@ function toolRefusal(k) {
   const v = cur();
   if (!v) return C.phase === 'evening' ? 'The shop is closed.' : 'Nobody at the window. Tools check what someone is selling.';
   if (!v.offer) return v.type === 'buyer' ? 'They’re buying, not selling. Nothing to check.' : v.type === 'commission' ? 'They want something made. Nothing to check.' : 'Nothing to check here.';
-  if (C.used[k]) return 'Already checked: ' + fact(v.offer, k) + '.';
+  if (C.used[k]) return 'Already checked: ' + told(v, k) + '.';
   if (late()) return 'No time for another check today.';
   return '';
 }
@@ -2245,13 +2276,11 @@ function clickThing(k) {
   if (k === 'door') return go('bench.html');
   if (k === 'lease') return openLease();
   if (k === 'case') {
-    const ps = shownPieces(), back = casePieces().length - ps.length;
-    C.log = ps.length ? 'On display (' + ps.length + '/' + displaySlots(G) + '): ' + ps.map((p) => p.name + ' ' + money(p.value)).join(' · ') : 'The case is empty. Design and craft something, or buy a walk-in’s piece.';
-    if (back > 0) C.log += ' · ' + back + ' more in the back room: no space on display. A bigger shop shows more.';
-    sync();
+    if (cur()?.type === 'buyer' && ['pick', 'none'].includes(C.sub) && shownPieces().length) return openCase('show');
+    return openCase();
   }
 }
-renderer.domElement.addEventListener('click', (e) => { if (termOpen || animating || lensMode || leaseOpen) return; clickThing(pick(e)); });
+renderer.domElement.addEventListener('click', (e) => { if (termOpen || animating || lensMode || leaseOpen || caseOpen) return; clickThing(pick(e)); });
 
 // ---------- loop ----------
 let fadeTo = 1, fade = 1;
@@ -2295,13 +2324,13 @@ addEventListener('resize', () => { fitCamera(); fx.resize(); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const settle = async () => { while (busy) await wait(30); await wait(60); };
 window.__game = {
-  info: () => { const v = cur(); return { day: G.day, phase: C.phase, t: clockText(C.t), cash: G.cash, rep: G.rep, visitor: v && { type: v.type, who: v.who, exposed: !!v.exposed }, offer: C.offer, sub: C.sub, pickId: C.pickId, used: { ...C.used }, metals: { ...G.metals }, stones: G.stones.length, listings: (G.listings || []).map((l) => ({ label: l.label, ask: l.ask })), case: casePieces().length, commissions: G.commissions.map((c) => ({ client: c.client, type: c.type, status: c.status, due: c.due })), log: C.log, line: C.line, termOpen, evening: C.evening && { profit: C.evening.profit, losses: C.evening.losses.length } }; },
+  info: () => { const v = cur(); return { day: G.day, phase: C.phase, t: clockText(C.t), cash: G.cash, rep: G.rep, visitor: v && { type: v.type, who: v.who, exposed: !!v.exposed }, offer: C.offer, patience: patience(), deal: C.deal, menu: C.menu, sub: C.sub, pickId: C.pickId, used: { ...C.used }, metals: { ...G.metals }, stones: G.stones.length, listings: (G.listings || []).map((l) => ({ label: l.label, ask: l.ask })), case: casePieces().length, commissions: G.commissions.map((c) => ({ client: c.client, type: c.type, status: c.status, due: c.due })), log: C.log, line: C.line, termOpen, evening: C.evening && { profit: C.evening.profit, losses: C.evening.losses.length } }; },
   slowmo: (f) => { timeScale = f; },
   waitPhase: async (ph, freeze = 0.02) => { for (let i = 0; i < 2000 && animPhase !== ph; i++) await wait(20); timeScale = freeze; await wait(1600); return animPhase; },
   lensDebug: () => ({ target: lens.target.toArray(), dist: lens.dist, cam: closeCam.position.toArray() }),
   state: () => G, fps: async () => { const f0 = frames; await wait(2000); return (frames - f0) / 2; },
   tool: async (k) => { const p = useTool(k); for (;;) { await wait(40); if (!animating) break; skipAnim = true; if (lensMode) lensClose?.(); } await p; await settle(); }, click: async (k) => { clickThing(k); await settle(); },
-  buy: async () => { await buy(); await settle(); }, haggle: async () => { haggle(); await settle(); }, pass: async () => { await pass(); await settle(); },
+  buy: async () => { await buy(); await settle(); }, haggle: async (i = 0) => { await makeOffer(i); await settle(); }, callOut: async (k) => { await callOut(k); await settle(); }, story: () => askStory(), act: async (a, d) => { ({ pitch, offer: makeOffer, term: askTerms, show: showPiece, feature: featurePiece, stow: stowPiece, break: breakPiece, make: offerMake, middle: meetMiddle, openPitch, openCase, closeCase })[a](d); await settle(); }, pass: async () => { await pass(); await settle(); },
   quote: async (i) => { await quote(i); await settle(); }, accept: async () => { await acceptCounter(); await settle(); }, hold: async () => { await holdFirm(); await settle(); },
   acceptCommission: async () => { await acceptCommission(); await settle(); }, handOver: async () => { await handOver(); await settle(); },
   openTerminal: async () => { await openTerminal(); await wait(150); }, tab: (t) => { termTab = t; sync(); }, endDay: async () => { await endDayOrNext(); await settle(); }, closeTerminal: async () => { await closeTerminal(); },

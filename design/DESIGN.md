@@ -29,6 +29,7 @@ Buying used items from walk-in sellers is a **secondary** source of materials an
   - Plated metal: the acid test catches it.
   - Overstated carat: the scale catches it.
   - Stolen goods: the hot sheet catches them.
+- **Reward for catching them**: +2 rep for a fake, +1 for a wrong grade or weight (as soon as a tool shows it), +2 for turning down stolen goods the hot sheet matched.
 
 ## Design (what the player chooses)
 

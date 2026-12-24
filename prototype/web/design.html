@@ -25,6 +25,8 @@
   .actions { position: fixed; right: 12px; bottom: 12px; width: 318px; display: flex; flex-direction: column; gap: 8px; } .actions .btns { display: flex; gap: 8px; } .actions .btns > * { flex: 1; padding: 0; } .actions .go.off { opacity: .5; pointer-events: none; } .actions .save { border-image-source: var(--f-green); color: #f3e7c8; }
   .toast { top: auto; bottom: 48px; transform: translateX(-50%); transition: opacity .4s; }
   @media (max-aspect-ratio: 1/1) { .hint { display: none; } .pad { top: auto; height: 42vh; right: 342px; width: auto; } .ticket { top: auto; bottom: 126px; max-height: calc(46vh - 126px); } }
+  .ideabtn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 44px; margin-top: 10px; border: 1.5px dashed #a7792a; background: #fffaf0; font: 600 16px var(--type); color: var(--ink); cursor: pointer; }
+  .fan { display: flex; gap: 6px; align-items: center; font-size: 15.5px; color: var(--ink-2); padding: 1px 0; } .fan.ok { color: var(--green); }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
