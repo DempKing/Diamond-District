@@ -4,7 +4,9 @@
 // A commission is { id, client, clientId, brief, budget, likes, due, type, stone, metal, deposit, status, taken, courier }
 // (created by acceptCommission() in main.js). It expires at the end of its due day if no piece is ready.
 import { METALS, GEMS, dayName, load, save } from './state.js';
-import { planCraft, GROUPS } from '../bench-logic.js';
+import { planCraft, packShort, refill, GROUPS } from '../bench-logic.js';
+import { bump } from './progress.js';
+import { warm, learn } from './clients.js';
 import { sfx } from './audio.js';
 import { icon } from './icons.js';
 
@@ -51,8 +53,10 @@ export function designReady(s, d) {
   const have = (s.metals || {})[d.metal] || 0;
   if (have < plan.metalGrams) return { ok: false, reason: `Need ${plan.metalGrams} g ${(METALS[d.metal]?.name || d.metal).toLowerCase()} (have ${round1(have)} g)`, plan };
   const missing = GROUPS.flatMap((g) => plan.stones[g]).filter((x) => !x).length;
-  if (missing) return { ok: false, reason: missing === 1 ? 'A stone is no longer in stock' : missing + ' stones are no longer in stock', plan };
+  if (missing) return { ok: false, refill: !!refill(d, s), reason: missing === 1 ? 'A stone is no longer in stock' : missing + ' stones are no longer in stock', plan };
   const all = GROUPS.flatMap((g) => plan.stones[g]);
+  const few = packShort(d, s);
+  if (few) return { ok: false, reason: `The pack is ${few} accent stone${few === 1 ? '' : 's'} short`, plan };
   if (all.some((x) => x.uncut)) return { ok: false, reason: 'A stone is still uncut', plan };
   if (all.some((x) => x.away)) return { ok: false, reason: 'A stone is out at the cutter or the lab', plan };
   return { ok: true, reason: 'Ready', plan };
@@ -102,24 +106,40 @@ export function orderStatus(s, c) {
     note: piece ? piece.grade + ' ' + piece.name + ', $' + piece.value + (piece.status === 'commission' ? ', set aside' : '') : best?.ok ? best.d.name + ' is ready to make.' : best ? best.reason + '.' : '' });
   const missing = needs.filter((x) => !x.done);
   const next = piece ? (c.courier ? 'A courier collects it.' : c.client + ' collects it at the counter.') : missing[0] ? missing[0].note || missing[0].label : '';
-  return { c, daysLeft, due: daysLeftText(s, c), urgent: daysLeft <= 1 && !piece, piece, designs, best, needs, missing: missing.length, ready: !!piece, next, title: c.client + '’s ' + c.type, what: label(c) };
+  return { c, daysLeft, due: daysLeftText(s, c), urgent: daysLeft <= 1 && !piece, piece, designs, best, needs, missing: missing.length, ready: !!piece, review: piece ? reviewOrder(c, piece) : null, next, title: c.client + '’s ' + c.type, what: label(c) };
 }
 
 // ---------- delivering a finished order ----------
 const round5 = (v) => Math.round(v / 5) * 5;
-/** What the client pays in total (same rule as the counter's pickups): the full budget if the piece is worth at least 70% of it. */
-export function orderPay(c, p) { return p.value >= c.budget * 0.7 ? c.budget : round5(Math.max(p.value * 1.1, c.deposit)); }
+const RANK = { Rough: 0, Standard: 1, Fine: 2, Masterwork: 3 };
+/** How a finished piece measures up to the brief: { pay, tip, happy, rep, notes }. One rule for the counter, the Orders list and the bench.
+ *  Full pay needs a piece worth 70% of the budget, and the grade they asked for. Masterwork, or a piece in their style, earns a tip. */
+export function reviewOrder(c, p) {
+  const worth = p.value >= c.budget * 0.7, fine = !c.minGrade || (RANK[p.grade] ?? 1) >= RANK[c.minGrade], notes = [];
+  let pay = worth ? c.budget : round5(Math.max(p.value * 1.1, c.deposit));
+  if (!worth) notes.push('worth less than they hoped');
+  if (!fine) { pay = Math.max(c.deposit, Math.min(pay, round5(c.budget * 0.75))); notes.push('not the ' + c.minGrade.toLowerCase() + ' work they asked for'); }
+  if (p.chipped) { pay = Math.max(c.deposit, round5(pay * 0.85)); notes.push('a stone is chipped'); }
+  const happy = worth && fine && !p.chipped;
+  const style = (c.likes || []).filter((t) => t !== c.type && t !== c.stone && (p.tags || []).includes(t)), master = p.grade === 'Masterwork';
+  const tip = happy ? round5(c.budget * ((master ? 0.1 : 0) + Math.min(2, style.length) * 0.05)) : 0;
+  if (tip) notes.push([master && 'masterwork', style.length && 'just their style: ' + style.join(', ')].filter(Boolean).join(', '));
+  return { pay, tip, happy, rep: happy ? (master ? 4 : 3) : 0, notes };
+}
+/** What the client pays in total, tip included. */
+export function orderPay(c, p) { const v = reviewOrder(c, p); return v.pay + v.tip; }
 /** Hand the finished piece over: the client pays the balance (budget minus deposit). Mutates and returns { pay, bal, happy } or null. */
 export function deliverOrder(s, id) {
   const c = openOrders(s).find((x) => x.id === id), p = c && pieceForOrder(s, c);
   if (!p) return null;
-  const pay = orderPay(c, p), bal = pay - c.deposit, happy = pay === c.budget;
+  const v = reviewOrder(c, p), pay = v.pay + v.tip, bal = pay - c.deposit, happy = v.happy;
   Object.assign(p, { status: 'sold', soldFor: pay, soldDay: s.day, commissionId: c.id });
   Object.assign(c, { status: 'delivered', pieceId: p.id, deliveredDay: s.day });
-  s.cash += bal; if (happy) s.rep += 3;
+  s.cash += bal; s.rep += v.rep;
+  bump(s, 'orders'); bump(s, 'earned', pay); if (c.clientId) { warm(s, c.clientId, happy ? 14 : 3); if (happy) (c.likes || []).forEach((t) => learn(s, c.clientId, t)); }
   if (s.counter && s.counter.day === s.day && s.counter.today?.sales) s.counter.today.sales.push({ label: c.client + '’s ' + c.type + ' (balance)', amount: bal });
-  (s.log ||= []).push(`Delivered ${c.client}’s ${c.type}: collected $${bal}${happy ? ', rep +3' : ''}.`);
-  return { c, p, pay, bal, happy };
+  (s.log ||= []).push(`Delivered ${c.client}’s ${c.type}: collected $${bal}${v.rep ? ', rep +' + v.rep : ''}.`);
+  return { c, p, pay, bal, happy, tip: v.tip, rep: v.rep, notes: v.notes };
 }
 
 // ---------- the Orders overlay (top-left, under the menu button) ----------
@@ -146,7 +166,7 @@ export function installOrders({ scene = 'counter', getState = load, onDeliver = 
         const needs = o.needs.map((n) => `<div class="ddo-need${n.done ? ' done' : ''}"><b>${icon(n.done ? 'check' : 'todo', 18)}</b><span>${esc(n.label)}${n.note ? `<small>${esc(n.note)}</small>` : ''}</span></div>`).join('');
         const acts = o.ready ? `<div class="ddo-acts"><a href="#" class="go" data-deliver="${o.c.id}">${icon('gift')}Deliver to ${esc(o.c.client)} · collect $${(orderPay(o.c, o.piece) - o.c.deposit).toLocaleString()}</a></div>` : `<div class="ddo-acts"><a href="bench.html?sketch&for=${o.c.id}">${icon('pencil')}Design it at the bench</a>${o.designs.length ? `<a href="bench.html?tab=${o.c.id}">${icon('book')}Its page in the pattern book</a>` : ''}</div>`;
         return `<div class="ddo-ord${o.urgent ? ' urgent' : ''}"><div class="ddo-top"><div class="ddo-name">${esc(o.title)}</div><div class="ddo-due">${o.ready ? 'Ready · ' : ''}${esc(o.due)}</div></div>
-          <div class="ddo-what">${esc(o.what)} · budget $${o.c.budget.toLocaleString()} · deposit $${o.c.deposit}</div>
+          <div class="ddo-what">${esc(o.what)}${o.c.minGrade ? ' · ' + esc(o.c.minGrade.toLowerCase()) + ' work or better' : ''} · budget $${o.c.budget.toLocaleString()} · deposit $${o.c.deposit}</div>${o.ready ? `<div class="ddo-what">${esc(o.piece.grade)}${o.review.notes.length ? ': ' + esc(o.review.notes.join('; ')) : ', just what they asked for'}${o.review.tip ? ' · tip $' + o.review.tip : ''}</div>` : (o.c.likes || []).length ? `<div class="ddo-what">Tips for their style: ${esc(o.c.likes.filter((t) => t !== o.c.type && t !== o.c.stone).join(', ') || 'masterwork')}</div>` : ''}
           <div class="ddo-bar"><i style="width:${Math.round(100 * left / span)}%"></i></div>${needs}${acts}</div>`;
       }).join('') : '<div class="ddo-empty">No open commissions. Customers at the counter sometimes ask you to make something.</div>');
   }

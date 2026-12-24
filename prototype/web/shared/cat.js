@@ -3,7 +3,8 @@
 // to adopt it. Once adopted it lives in the shop, asleep on its bed by the shop window all day.
 // Pure rules and save data here (no 3D, no DOM); the counter scene draws it with ../cat-scene.js.
 // Progress lives in the save (`G.cat`), so it is kept per save slot, reset with a new game and undone by "Restart day".
-import { seeded } from './state.js';
+import { seeded, uid } from './state.js';
+import { bump } from './progress.js';
 
 export const CAT = {
   firstDay: 13, // "after the 12th day"
@@ -64,5 +65,38 @@ export function answerAdopt(G, yes, name) {
   c.name = String(name || '').trim().slice(0, 18) || suggestName(G);
   return c;
 }
+
+// ---------- life with a shop cat ----------
+// Once adopted it has a mood (0-100). Petting, treats and play lift it, a day alone lowers it. A happy cat greets
+// customers (the first buyer of the afternoon is more patient) and sometimes brings up a pebble from the mine.
+export const TREAT_COST = 5;
+export const MOODS = [[75, 'purring'], [45, 'content'], [20, 'bored'], [0, 'sulking']];
+export function catMood(G) {
+  const c = catState(G); if (!c.adopted) return null;
+  c.mood ??= 60; c.moodDay ??= G.day;
+  if (G.day > c.moodDay) { c.mood = Math.max(0, c.mood - 14 * Math.min(4, G.day - c.moodDay)); c.moodDay = G.day; }
+  return { value: c.mood, word: MOODS.find(([m]) => c.mood >= m)[1], happy: c.mood >= 45, today: c.today };
+}
+const lift = (G, n) => { catMood(G); G.cat.mood = Math.min(100, G.cat.mood + n); };
+/** 'pet' | 'treat' | 'play', each once a day for the mood (a purr is always free). Returns '' or a reason. */
+export function careFor(G, what) {
+  const c = catState(G), t = c.today; if (!c.adopted) return 'It isn’t your cat yet.';
+  const gain = { pet: 8, treat: 14, play: 12 }[what]; if (!gain) return '';
+  if (what === 'treat') { if (t.treat) return c.name + ' has had enough treats today.'; if (G.cash < TREAT_COST) return 'No cash for treats.'; G.cash -= TREAT_COST; bump(G, 'treats'); }
+  if (what === 'play' && t.play) return c.name + ' is worn out from playing.';
+  if (!t[what]) { t[what] = true; lift(G, gain); }
+  return '';
+}
+/** Once each morning: a happy cat may leave a pebble from the mine on the counter. Returns the rough stone or null. */
+export function catGift(G) {
+  const m = catMood(G); if (!m || m.today.giftDone) return null;
+  m.today.giftDone = true;
+  const r = seeded(G.day * 4513 + (G.seed || 0) % 9973); if (m.value < 60 || r() > 0.22) return null;
+  const kind = ['garnet', 'amethyst', 'topaz', 'garnet', 'sapphire'][Math.floor(r() * 5)], grade = r() < 0.4 ? 'AAA' : 'AA';
+  const st = { id: uid('r'), kind, uncut: true, carat: Math.round((1.5 + r() * 3) * 100) / 100, potential: { grade }, claimed: kind, claimedText: '', checked: {}, revealed: true, src: 'cat', level: 0, day: G.day, cost: 0 };
+  (G.stones ||= []).push(st); return st;
+}
+/** Does the cat charm the first buyer this afternoon? */
+export const catCharms = (G) => !!catMood(G)?.happy;
 
 export const suggestName = (G) => CAT.names[(G.day * 7 + (G.shopName || '').length) % CAT.names.length];

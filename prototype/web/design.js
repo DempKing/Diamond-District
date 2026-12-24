@@ -19,7 +19,10 @@ const EMBED = new URLSearchParams(location.search).has('embed');
 const toBench = (msg) => { if (EMBED && parent !== window) parent.postMessage({ dd: 'studio', ...msg }, location.origin); };
 if (!EMBED) music('studio');
 preload(['click', 'good', 'page']);
-import { PROFILES, FINISHES, CUTS, CHAINS, LENGTHS, settingsFor, slotsFor, normalize, defaultDesign, layout, planDesign, stoneLabel, stoneById, verified, believedKind, BANGLE, autoName } from './design-logic.js';
+import { PROFILES, FINISHES, CUTS, CHAINS, LENGTHS, settingsFor, slotsFor, normalize, defaultDesign, layout, planDesign, stoneLabel, stoneById, verified, believedKind, BANGLE, autoName, allTags, idea } from './design-logic.js';
+import { admirers } from './shared/clients.js';
+import { trendOf, trendMult, TREND_BONUS } from './shared/market.js';
+import { CHARS } from './counter-data.js';
 
 // The workbench's craft rules, when available (bench-logic.js exports planCraft). Otherwise design-logic estimates.
 let planCraft = null;
@@ -1050,6 +1053,7 @@ function renderPad() {
   $('pad').innerHTML = `
     <h1>Sketch pad</h1>
     <input class="name" id="dname" maxlength="32" value="${esc(d.name)}" placeholder="${esc(d.name)}" title="Named from the metal and stones until you type your own. Clear it to go back." aria-label="Design name">
+    <button type="button" class="ideabtn" data-idea="1">${icon('bulb', 19)}Give me an idea</button>
     <div class="sec"><div class="lab">Piece</div><div class="chips">${PIECE_TYPES.map((t) => chip('type', t, TYPE_NAME[t], d.type === t)).join('')}</div></div>
     ${d.type === 'earrings' ? `<div class="sec"><div class="chips">${chip('style', 'stud', 'Studs', d.style !== 'drop')}${chip('style', 'drop', 'Drops', d.style === 'drop')}</div></div>` : ''}
     ${d.type === 'bracelet' ? `<div class="sec"><div class="chips">${chip('bracelet', 'tennis', 'Tennis', d.bracelet === 'tennis')}${chip('bracelet', 'bangle', 'Bangle', d.bracelet === 'bangle')}</div></div>` : ''}
@@ -1064,7 +1068,7 @@ function renderPad() {
     <div class="sec"><div class="lab">Stones from stock</div>${slotHtml}</div>
     <div class="sec"><div class="lab">Finish</div><div class="chips">${Object.entries(FINISHES).map(([k, f]) => chip('finish', k, f.name, d.finish === k)).join('')}</div></div>
     ${band || (d.type === 'pendant' && d.setting === 'none') ? `<div class="sec"><div class="lab">Engraving</div><input class="txt" id="engr" maxlength="28" placeholder="${band ? 'inside the band' : 'on the disc'}" value="${esc(d.engraving)}"></div>` : ''}
-    <div class="sec"><div class="lab">Saved designs</div><div class="saved">${saved || '<span style="font-size:16px;color:var(--ink-2)">None yet.</span>'}</div></div>`;
+    <div class="sec"><div class="lab">Saved designs</div><div class="saved">${saved || '<span style="font-size:16px;color:var(--ink-2)">None yet.</span>'}</div>${d.id ? '<button type="button" class="ideabtn" data-copy="1">Start a copy of this one</button>' : ''}</div>`;
   $('pad').scrollTop = sc;
 }
 const HAMMER = (on) => `<svg width="18" height="18" viewBox="0 0 24 24"><g fill="${on ? '#3a2a20' : 'none'}" stroke="#3a2a20" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="12" height="6" rx="1.2" transform="rotate(-30 9 6)"/><path d="M10.5 9.5 L19 20" stroke-width="3" stroke-linecap="round"/></g></svg>`;
@@ -1083,6 +1087,7 @@ function renderTicket() {
     <div class="k" style="color:var(--ink-2)">Worth when finished</div>
     <div class="vals">${p.values.map((v) => `<div><span>${v.grade}</span><b>$${v.value.toLocaleString()}</b></div>`).join('')}</div>
     <div class="tags">${p.tags.map((t) => `<span>${t}</span>`).join('') || '<span style="background:#eee4cc">no clear style</span>'}</div>
+    ${fansHTML(p)}
     ${p.warnings.length ? `<ul class="warns">${p.warnings.map((w) => `<li class="${w.level === 'bad' ? 'bad' : 'warn'}">${esc(w.text)}</li>`).join('')}</ul>` : '<div class="ok" style="font-size:15px">Everything you need is in stock.</div>'}`;
   const forOrder = design.commissionId && (state.commissions || []).find((c) => c.id === design.commissionId);
   const st = (v, l, c = '') => `<span class="st ${c}"><b>${v}</b><i>${l}</i></span>`;
@@ -1130,6 +1135,8 @@ function setDesign(patch, full = true) {
 $('pad').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'), ld = e.target.closest('[data-load]');
   if (ld) { sfx('page'); const x = state.designs.find((q) => q.id === ld.dataset.load); if (x) { design = normalize(x); savedSnapshot = JSON.stringify(design); history.replaceState(null, '', '?design=' + x.id); update(); setTimeout(() => frameCamera(true), 0); } return; }
+  if (e.target.closest('[data-idea]')) return giveIdea();
+  if (e.target.closest('[data-copy]')) { sfx('page'); design = normalize({ ...structuredClone(design), id: null, commissionId: null, name: design.name + ' 2' }); savedSnapshot = ''; history.replaceState(null, '', location.pathname + (EMBED ? '?embed=1' : '')); update(); toast('A fresh copy. Change it and save.'); return; }
   if (!b || b.disabled) return;
   sfx('click');
   const v = b.dataset.val, act = b.dataset.act;
@@ -1153,6 +1160,28 @@ $('pad').addEventListener('input', (e) => {
     update(false);
   }
 });
+const orderFor = () => design.commissionId && (state.commissions || []).find((c) => c.id === design.commissionId);
+/** Sketch something that can be made tonight, leaning towards the order, what's in fashion, and what regulars like. */
+function giveIdea() {
+  const o = orderFor(), fans = Object.values(state.clients || {}).flatMap((c) => c.known || []), want = o ? o.likes || [] : [trendOf(state)?.tag, ...fans].filter(Boolean);
+  const d = idea(state, planCraft, { want, stone: o?.stone || null, usable: settable, keep: o ? { type: o.type, ...(o.metal ? { metal: o.metal } : {}) } : {} });
+  if (!d) { sfx('click'); toast(o?.stone ? 'You need ' + GEMS[o.stone].name.toLowerCase() + ' and enough metal for that.' : 'Not enough in stock for an idea. Get some metal first.'); return; }
+  sfx('page'); design = normalize({ ...d, id: design.id, commissionId: design.commissionId, name: '', autoName: true }); update(); setTimeout(() => frameCamera(true), 0);
+}
+/** Ticket lines on who the piece would suit. */
+function fansHTML(p) {
+  const o = orderFor(), tags = allTags(design, state, p.tags), out = [], tick = (ok, t) => out.push(`<div class="fan${ok ? ' ok' : ''}">${icon(ok ? 'check' : 'todo', 17)}<span>${t}</span></div>`);
+  if (o) {
+    tick(design.type === o.type, 'A' + (/^[aeiou]/.test(o.type) ? 'n ' : ' ') + o.type); if (o.stone) tick(tags.includes(o.stone), 'With ' + GEMS[o.stone].name.toLowerCase()); if (o.metal) tick(design.metal === o.metal, 'In ' + METALS[o.metal].name.toLowerCase());
+    for (const t of (o.likes || []).filter((t) => t !== o.type && t !== o.stone)) tick(tags.includes(t), esc(t) + ', worth a tip');
+    if (o.minGrade) tick(false, 'Made to ' + o.minGrade.toLowerCase() + ' or better');
+  } else {
+    if (trendMult(state, tags) > 1) tick(true, `In fashion: buyers pay ${Math.round(TREND_BONUS * 100)}% more`);
+    const std = p.values.find((v) => v.grade === 'Fine')?.value || 0;
+    admirers(state, tags, 'Fine', std).slice(0, 3).forEach((x) => tick(true, `${esc(CHARS[x.who].name)} (${x.why.slice(0, 2).map(esc).join(', ')})`));
+  }
+  return out.length ? `<div class="k" style="color:var(--ink-2);margin-top:8px">${o ? 'What ' + esc(o.client) + ' asked for' : 'Who’d like it'}</div>${out.join('')}` : '';
+}
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.opacity = 0; }, 2200); }
 function saveDesign(quiet = false) {
   const L = layout(design, state), p = planDesign(design, state, planCraft);

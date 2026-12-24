@@ -3,12 +3,13 @@
 //   import { installMenu } from './shared/menu.js';
 //   installMenu({ scene: 'counter', onRestartDay: () => ..., beforeLeave: () => save(G) });
 // Opens with the ☰ button (top-left) or Esc. Scenes can also call menu.open() / menu.close().
-import { load, save, reset, slotInfo, activeSlot, dayName } from './state.js';
+import { load, save, reset, slotInfo, activeSlot, dayName, mornings, rewindTo } from './state.js';
 import { sfx, soundControls } from './audio.js';
 import { icon } from './icons.js';
 import { installOrders } from './orders.js';
 import { tutorial } from './tutorial.js';
 import { installLapidary } from './lapidary.js';
+import { installShopBook } from './shopbook.js';
 
 const SCENES = {
   counter: { label: 'Shop counter', href: 'index.html', icon: 'shop' },
@@ -33,7 +34,7 @@ function installTopBar() {
   return { bar, nav };
 }
 
-export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay = null, beforeLeave = null, extra = [], getState = load, onDeliver = null } = {}) {
+export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay = null, beforeLeave = null, extra = [], getState = load, onDeliver = null, onChange = null } = {}) {
   const btn = document.createElement('button'); btn.className = 'ddm-btn'; btn.id = 'ddm-open'; btn.type = 'button'; btn.innerHTML = icon('menu', 22) + 'Menu';
   const top = installTopBar(); top.nav.append(btn);
   const veil = document.createElement('div'); veil.className = 'ddm-veil'; veil.id = 'ddm-veil';
@@ -54,6 +55,13 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
     c.append(list); body.append(c);
   }
 
+  function pastView() {
+    body.replaceChildren(el('div', 'ddm-h', 'Go back'), el('div', 'ddm-sub', 'Start again from an earlier morning. Everything after it is lost.'));
+    const list = el('div', 'ddm-list');
+    for (const m of mornings().filter((x) => x.day < load().day)) list.append(item('sunrise', `${dayName(m.day)}, day ${m.day} · $${Math.round(m.cash).toLocaleString()}`, () => confirmView(`Go back to the morning of day ${m.day}? You can’t undo this.`, 'Go back to day ' + m.day, () => { if (rewindTo(m.day)) location.href = 'index.html'; })));
+    list.append(item('next', 'Stay here', mainView)); body.append(list);
+  }
+
   function mainView() {
     const s = load(); const info = slotInfo(activeSlot());
     body.replaceChildren();
@@ -65,6 +73,8 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
     for (const [k, sc] of Object.entries(SCENES)) if (k !== scene) list.append(item(sc.icon, 'Go to ' + sc.label.toLowerCase(), () => leave(sc.href)));
     if (onNextDay) list.append(item('moon', 'End the day', () => { close(); onNextDay(); }));
     if (onRestartDay) list.append(item('redo', 'Restart today', () => confirmView('Start today over? Anything you did today is lost.', 'Restart today', () => { close(); onRestartDay(); })));
+    const past = mornings().filter((m) => m.day < s.day); // earlier mornings can be replayed
+    if (past.length) list.append(item('back', 'Go back to an earlier morning', pastView));
     for (const x of extra) list.append(item(x.icon || 'next', x.label, () => { close(); x.onClick(); }));
     list.append(el('div', 'ddm-sep'));
     const tips = el('div', 'ddm-row'); // tutorial tips: on/off and replay, side by side
@@ -93,8 +103,10 @@ export function installMenu({ scene = 'counter', onRestartDay = null, onNextDay 
   // the Orders button (commission tracker) sits under the menu button in every scene
   const orders = installOrders({ scene, getState, onDeliver, nav: top.nav });
   // the Gems button (rough stones, cutters, the grading lab) sits under Orders
-  const gems = installLapidary({ scene, getState, nav: top.nav });
-  const api = { open, close, orders, gems, tutorial, get isOpen() { return veil.classList.contains('on') || orders.isOpen || gems.isOpen; } };
+  const gems = installLapidary({ scene, getState, onChange, nav: top.nav });
+  // the Shop book (goals, people, news, fittings)
+  const book = installShopBook({ getState, onChange, nav: top.nav });
+  const api = { open, close, orders, gems, book, tutorial, get isOpen() { return veil.classList.contains('on') || orders.isOpen || gems.isOpen || book.isOpen; } };
   window.__menu = api;
   return api;
 }

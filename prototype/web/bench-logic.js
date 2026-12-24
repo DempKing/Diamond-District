@@ -3,18 +3,20 @@
 // The renderer calls tick(dt) every frame, strike() on input and advance() when its stage animation is done.
 // Scoring and grades are ported from the approved 2D design (dd/project/Workbench.dc.html).
 import { METALS, GEMS, SETTINGS, stoneValue } from './shared/state.js';
+import { skillWiden, train, bump, SKILLS, SKILL_NAMES } from './shared/progress.js';
+import { benchHours, toolWiden } from './shared/fittings.js';
 
 // The 2D design's four stage types, at difficulty 1. Speeds are marker units (0..100) per second.
 // type 'bar': the marker sweeps back and forth. type 'gauge': it only rises; reaching 100 is a botch.
 export const STAGE_BASE = {
-  shape: { label: 'Shape', title: 'Shape the band', verb: 'Hammer!', meter: 'Hammer swing', type: 'bar', speed: 85, zone: [36, 64], perfect: [46, 54],
-    how: 'Strike when the marker crosses the gold. The bright centre is a perfect blow.' },
-  solder: { label: 'Solder', title: 'Solder the joint', verb: 'Pull the torch', meter: 'Temperature', type: 'gauge', speed: 34, zone: [62, 80], perfect: [69, 74],
+  shape: { hits: 3, label: 'Shape', title: 'Shape the band', verb: 'Hammer!', meter: 'Hammer swing', type: 'bar', speed: 85, zone: [36, 64], perfect: [46, 54],
+    how: 'Three blows. Strike as the marker crosses the gold. It moves after every blow.' },
+  solder: { hits: 1, label: 'Solder', title: 'Solder the joint', verb: 'Pull the torch', meter: 'Temperature', type: 'gauge', speed: 34, zone: [62, 80], perfect: [69, 74],
     how: 'The heat only rises. Pull the torch when the solder flows. Wait too long and the joint melts.' },
-  set: { label: 'Set stone', title: 'Set the stone', verb: 'Press the prongs', meter: 'Prong pressure', type: 'bar', speed: 85 /* same marker speed as shaping */, zone: [42, 58], perfect: [48, 52],
-    how: 'Small window: wait for the gold. Miss badly and you chip the stone.' },
-  polish: { label: 'Polish', title: 'Polish', verb: 'Lift off the wheel', meter: 'Polishing wheel', type: 'bar', speed: 70, zone: [28, 72], perfect: [44, 56],
-    how: 'Lift off at the right moment for the finish you designed.' }
+  set: { hits: 2, label: 'Set stone', title: 'Set the stone', verb: 'Press the prongs', meter: 'Prong pressure', type: 'bar', speed: 85 /* same marker speed as shaping */, zone: [42, 58], perfect: [48, 52],
+    how: 'Press both sides. One slip is forgiven, two will chip the stone.' },
+  polish: { hits: 2, label: 'Polish', title: 'Polish', verb: 'Lift off the wheel', meter: 'Polishing wheel', type: 'bar', speed: 70, zone: [28, 72], perfect: [44, 56],
+    how: 'Two passes on the wheel. Lift off in the gold each time.' }
 };
 
 // [minimum quality, name, value multiplier]
@@ -27,7 +29,7 @@ const GROUP_LABEL = { center: 'Set centre', side: 'Set sides', accent: 'Set acce
 const GROUP_DIFF = { center: 1, side: 1.1, accent: 1.2 };
 // metal volume (cm3) of each piece type, and densities (g/cm3), for metal grams
 const VOLUME = { ring: 0.2, pendant: 0.3, earrings: 0.22, bracelet: 1.0, necklace: 0.8 };
-const DENSITY = { silver925: 10.4, gold14y: 13.1, gold14w: 13.1, gold14r: 13.1, gold18y: 15.6, gold24y: 19.3, platinum: 21.4 };
+const DENSITY = { silver925: 10.4, gold14y: 13.1, gold14w: 13.1, gold14r: 13.1, gold18y: 15.6, gold18r: 15.4, gold24y: 19.3, platinum: 21.4 };
 const FINISH = { high: 1, brushed: 0.8, hammered: 0.9 };
 export const LABOR_PER_HOUR = 60; // the design premium: skilled bench time
 
@@ -39,6 +41,35 @@ export function scaleStage(base, f) {
   const pc = (base.perfect[0] + base.perfect[1]) / 2, ph = Math.max(1.5, (base.perfect[1] - base.perfect[0]) / 2 / f);
   const r1 = (x) => Math.round(x * 10) / 10;
   return { ...base, f: r1(f), zone: [r1(c - h), r1(Math.min(base.type === 'gauge' ? 96 : 100, c + h))], perfect: [r1(pc - ph), r1(pc + ph)], speed: r1(base.speed * f ** (base.type === 'gauge' ? 0.4 : 0.6)) };
+}
+
+/** The same stage with its zones k times wider (bench skill and better tools). Difficulty and price stay as designed. */
+export function widen(st, k) {
+  if (k <= 1) return st;
+  const r1 = (x) => Math.round(x * 10) / 10, grow = ([a, b], max) => { const c = (a + b) / 2, h = (b - a) / 2 * k; return [r1(c - h), r1(Math.min(max, c + h))]; };
+  return { ...st, zone: grow(st.zone, st.type === 'gauge' ? 96 : 100), perfect: grow(st.perfect, 95) };
+}
+/** Accent stones a design takes out of a melee pack. */
+export const accentsNeeded = (d) => d.accentCount || (SETTINGS[d.setting] || SETTINGS.none).slots.accent || 0;
+/** Stones the design needs more of than its pack holds, or 0. */
+export function packShort(design, state) {
+  const p = designStones(design, state).accent.find((s) => s && s.melee), n = accentsNeeded(design);
+  return p && p.count < n ? n - p.count : 0;
+}
+
+/** Swap a pattern's missing stones for the closest ones in stock, so a pattern can be made again.
+ *  Returns a new `stones` record, or null when something has no match. */
+export function refill(design, state) {
+  const want = design.stones || {}, taken = new Set(Object.values(want).flat().filter((id) => stoneById(state, id))), specs = design.stoneSpecs || {}, out = {};
+  for (const g of GROUPS) out[g] = (want[g] || []).map((id) => {
+    if (stoneById(state, id)) return id;
+    const spec = specs[id], kind = spec?.kind || (design.stoneKinds || [])[0];
+    const pool = state.stones.filter((s) => !taken.has(s.id) && !s.uncut && !s.away && !!s.melee === (g === 'accent') && (g === 'accent' || !kind || ((s.revealed !== true && !Object.keys(s.checked || {}).length && s.claimed) || s.kind) === kind) && (g !== 'accent' || s.count >= accentsNeeded(design)));
+    if (!pool.length) return null;
+    const best = spec ? pool.reduce((a, s) => (Math.abs(s.carat - spec.carat) < Math.abs(a.carat - spec.carat) ? s : a)) : pool[0];
+    taken.add(best.id); return best.id;
+  });
+  return Object.values(out).flat().includes(null) ? null : out;
 }
 
 const stoneById = (state, id) => state.stones.find((s) => s.id === id);
@@ -66,10 +97,12 @@ export function planCraft(design, state) {
   });
   stages.push({ key: 'polish', ...scaleStage(STAGE_BASE.polish, FINISH[design.finish] || 1) });
   const hours = stages.length;
+  stages.forEach((x, i) => { stages[i] = widen(x, skillWiden(state, x.key) * toolWiden(state, x.key)); });
   const vol = (VOLUME[design.type] || 0.2) * (design.type === 'ring' ? (design.width || 3) / 3 : 1) + (setting.slots.center ? 0.03 : 0);
   const metalGrams = Math.round(vol * (DENSITY[design.metal] || 13) * 10) / 10;
   const allStones = GROUPS.flatMap((g) => stones[g]);
-  const stoneVal = allStones.reduce((a, s) => a + (s ? stoneValue(s) : 0), 0);
+  const used = accentsNeeded(design);
+  const stoneVal = allStones.reduce((a, s) => a + (!s ? 0 : s.melee ? stoneValue({ ...s, count: Math.min(s.count, used || s.count) }) : stoneValue(s)), 0); // a pack only counts for the stones it gives up
   const price = (state.prices && state.prices[design.metal]) ?? (metal ? metal.perGram : 0);
   const metalVal = Math.round(metalGrams * price);
   const diff = stages.reduce((a, s) => a + s.f, 0) / stages.length;
@@ -86,7 +119,7 @@ export function scoreAt(stage, at) {
   if (at >= stage.zone[0] - 8 && at <= stage.zone[1] + 8) return 1;
   return 0;
 }
-export function quality(results) { return results.length ? results.reduce((a, x) => a + x.p, 0) / (3 * results.length) : 0; }
+export function quality(results) { return results.length ? results.reduce((a, x) => a + (x.pts ?? x.p), 0) / (3 * results.length) : 0; }
 export function gradeFor(q) { const g = GRADES.find((x) => q >= x[0]); return { name: g[1], mult: g[2] }; }
 
 /** Final value: base value x craftsmanship grade, x 0.6 if a stone chipped. */
@@ -116,14 +149,20 @@ export class BenchGame {
     if (state.bench.day !== state.day) Object.assign(state.bench, { day: state.day, used: 0 });
     if (!state.bench.seeded && !state.designs.length) { state.designs.push(...SAMPLE_DESIGNS(state)); }
     if (!state.bench.seeded) { state.bench.seeded = true; this.persist(state); }
-    this.run = { phase: 'pick', designId: null, commissionId: null, plan: null, stage: 0, pos: 0, dir: 1, results: [], pausing: false, last: null, final: null, log: 'Open the pattern book and pick a pattern.' };
+    this.run = { phase: 'pick', designId: null, commissionId: null, plan: null, stage: 0, pos: 0, dir: 1, results: [], hits: [], streak: 0, shift: 0, pausing: false, last: null, final: null, log: 'Open the pattern book and pick a pattern.' };
   }
 
-  hoursLeft() { return BENCH_HOURS - this.s.bench.used; }
+  hoursMax() { return benchHours(this.s); }
+  hoursLeft() { return this.hoursMax() - this.s.bench.used; }
   designs() { return this.s.designs; }
   design(id = this.run.designId) { return this.s.designs.find((d) => d.id === id); }
   plan(id) { const d = this.design(id); return d ? planCraft(d, this.s) : null; }
-  stage() { const r = this.run; return r.plan ? r.plan.stages[Math.min(r.stage, r.plan.stages.length - 1)] : null; }
+  /** The stage being worked on. Its gold moves (`shift`) after each blow, and three perfects in a row make it a tenth wider. */
+  stage() {
+    const r = this.run; if (!r.plan) return null;
+    const st = r.plan.stages[Math.min(r.stage, r.plan.stages.length - 1)], w = r.streak >= 3 ? widen(st, 1.1) : st;
+    return r.shift ? { ...w, zone: w.zone.map((v) => v + r.shift), perfect: w.perfect.map((v) => v + r.shift) } : w;
+  }
   stageKey() { const st = this.stage(); return st ? st.key : null; }
 
   /** Can design `id` be crafted now? {ok, reason, plan} */
@@ -139,6 +178,7 @@ export class BenchGame {
     const all = GROUPS.flatMap((g) => plan.stones[g]);
     if (all.some((s) => s.uncut)) return { ok: false, reason: 'A stone is still uncut. Send it to a cutter first', plan };
     if (all.some((s) => s.away)) return { ok: false, reason: 'A stone is out at the cutter or the lab', plan };
+    const few = packShort(d, this.s); if (few) return { ok: false, reason: `The pack is ${few} accent stone${few === 1 ? '' : 's'} short`, plan };
     if (plan.hours > this.hoursLeft()) return { ok: false, reason: 'Not enough bench time tonight', plan };
     return { ok: true, reason: 'Ready', plan };
   }
@@ -153,7 +193,7 @@ export class BenchGame {
     this.s.bench.used += c.plan.hours; this.persist(this.s);
     const d = this.design(id), forId = commissionId || d.commissionId || null;
     const order = forId && (this.s.commissions || []).find((x) => x.id === forId && (!x.status || x.status === 'open'));
-    Object.assign(r, { phase: 'run', designId: id, commissionId: order ? order.id : null, plan: c.plan, stage: 0, pos: 0, dir: 1, results: [], pausing: false, last: null, final: null, log: 'Steady hands.' });
+    Object.assign(r, { phase: 'run', designId: id, commissionId: order ? order.id : null, plan: c.plan, stage: 0, pos: 0, dir: 1, results: [], hits: [], streak: 0, shift: 0, pausing: false, last: null, final: null, log: 'Steady hands.' });
     return true;
   }
 
@@ -172,36 +212,58 @@ export class BenchGame {
     return null;
   }
 
-  /** Score the current stage at `at` (defaults to the live marker). Pauses until advance(). */
+  /** One blow at `at` (defaults to the live marker). Most stages take several; until the last one it returns { partial: true }
+   *  and the gold moves somewhere else. The last blow gives the stage's result and pauses until advance(). */
   strike(at = this.run.pos) {
     const r = this.run;
     if (r.phase !== 'run' || r.pausing) return null;
     const st = this.stage();
-    const p = scoreAt(st, at);
-    const res = { key: st.key, group: st.group || null, p, at, label: PTS[p], overheat: st.key === 'solder' && at >= 100, cold: st.key === 'solder' && p <= 1 && at < st.zone[0], chipped: st.key === 'set' && p === 0 };
+    const hit = scoreAt(st, at), total = st.hits || 1;
+    r.hits = [...r.hits, hit]; r.streak = hit === 3 ? r.streak + 1 : 0;
+    if (hit === 3) bump(this.s, 'perfects');
+    if (r.hits.length < total) {
+      const half = (st.zone[1] - st.zone[0]) / 2, c = (st.zone[0] + st.zone[1]) / 2 - r.shift; // keep the whole gold zone on the strip
+      const room = Math.max(0, Math.min(30, c - half - 6, 94 - half - c)); r.shift = Math.round((this.rnd() * 2 - 1) * room * 10) / 10;
+      r.log = PTS[hit] + '. ' + (total - r.hits.length) + ' to go.';
+      return { partial: true, key: st.key, p: hit, at, n: r.hits.length, total, label: PTS[hit], streak: r.streak };
+    }
+    const pts = Math.round(r.hits.reduce((a, x) => a + x, 0) / total * 100) / 100, p = Math.round(pts);
+    const res = { hits: r.hits, pts, streak: r.streak, key: st.key, group: st.group || null, p, at, label: PTS[p], overheat: st.key === 'solder' && at >= 100, cold: st.key === 'solder' && p <= 1 && at < st.zone[0], chipped: st.key === 'set' && p === 0 };
     Object.assign(r, { pos: at, results: [...r.results, res], pausing: true, last: res });
     r.log = res.overheat ? 'Too hot: the joint melted. Botched.' : res.chipped ? 'The pusher slipped and chipped a stone. Botched.' : st.label + ': ' + PTS[p] + '.';
     return res;
   }
 
+  rnd() { return Math.random(); }
+
   /** After the stage animation: next stage, or finish the piece. Returns 'stage' or 'done'. */
   advance() {
     const r = this.run, s = this.s;
     if (r.phase !== 'run' || !r.pausing) return null;
-    if (r.results.length < r.plan.stages.length) { Object.assign(r, { stage: r.stage + 1, pos: 0, dir: 1, pausing: false }); return 'stage'; }
+    if (r.results.length < r.plan.stages.length) { Object.assign(r, { stage: r.stage + 1, pos: 0, dir: 1, hits: [], shift: 0, pausing: false }); return 'stage'; }
     const a = appraise(r.plan, r.results), d = this.design();
     // note the stone kinds before the stones leave stock (the counter matches pieces to orders by them)
     const kinds = [...new Set(GROUPS.flatMap((g) => r.plan.stones[g]).filter(Boolean).map((x) => (x.revealed !== true && !Object.keys(x.checked || {}).length && x.claimed) || x.kind))];
     // consume the metal and the stones, put the piece in the display case (or set it aside for its commission)
     s.metals[d.metal] = Math.round(((s.metals[d.metal] || 0) - r.plan.metalGrams) * 10) / 10;
     const used = new Set(GROUPS.flatMap((g) => (d.stones || {})[g] || []));
-    s.stones = s.stones.filter((x) => !used.has(x.id));
-    const piece = { id: 'p' + Math.random().toString(36).slice(2, 8), designId: d.id, name: d.name, type: d.type, metal: d.metal, stoneKinds: kinds, grade: a.grade, chipped: a.chipped, value: a.value, status: 'case', day: s.day };
+    const need = accentsNeeded(d), specs = {}, parts = []; // remember what went in: patterns can be refilled, pieces taken apart
+    s.stones = s.stones.filter((x) => {
+      if (!used.has(x.id)) return true;
+      specs[x.id] = { kind: (x.revealed !== true && !Object.keys(x.checked || {}).length && x.claimed) || x.kind, carat: x.carat };
+      if (!x.melee) { parts.push(x); return false; }
+      const n = Math.min(x.count, need || x.count); parts.push({ ...x, id: x.id + 'x' + Math.floor(Math.random() * 1e6), count: n, carat: Math.round(n * x.caratEach * 1000) / 1000 });
+      x.count -= n; x.carat = Math.round(x.count * x.caratEach * 1000) / 1000; return x.count > 0; // what's left stays in the pack
+    });
+    d.stoneSpecs = { ...(d.stoneSpecs || {}), ...specs }; d.stoneKinds = kinds; d.made = (d.made || 0) + 1;
+    const learned = r.results.map((x) => { const lv = train(s, x.key, x.pts ?? x.p); return lv && `${SKILLS[x.key]}: ${SKILL_NAMES[lv]}`; }).filter(Boolean);
+    bump(s, 'crafted'); if (a.grade === 'Masterwork') bump(s, 'masterworks');
+    const piece = { id: 'p' + Math.random().toString(36).slice(2, 8), designId: d.id, name: d.name, type: d.type, metal: d.metal, stoneKinds: kinds, grade: a.grade, chipped: a.chipped, value: a.value, status: 'case', day: s.day, tags: d.est?.tags || [], parts: { metal: d.metal, grams: r.plan.metalGrams, stones: a.chipped ? [] : parts } };
     if (r.commissionId) { piece.status = 'commission'; piece.commissionId = r.commissionId; }
     s.pieces.push(piece);
     (s.log ||= []).push(`Bench: ${a.grade} ${d.name} ($${a.value})${a.chipped ? ', chipped' : ''}.`);
     this.persist(s);
-    Object.assign(r, { phase: 'done', pausing: false, final: { ...a, piece }, log: 'Finished: ' + a.grade.toLowerCase() + (a.chipped ? ', but a stone is chipped' : '') + '.' });
+    Object.assign(r, { phase: 'done', pausing: false, final: { ...a, piece, learned }, log: 'Finished: ' + a.grade.toLowerCase() + (a.chipped ? ', but a stone is chipped' : '') + '.' });
     return 'done';
   }
 

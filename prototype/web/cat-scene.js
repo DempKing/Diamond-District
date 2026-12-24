@@ -5,7 +5,7 @@
 // `spot` is where it sits and, once adopted, where its bed goes: { x, y, z, ry } in world space (y = top of the surface).
 // The scene picks it beside the shop window, so a scene with another layout only has to pass another spot.
 // `path` is the walk in, as [x, z] points on the same surface, from out of sight to just before the spot.
-import { catState, catWhere, greetCat, petCat, answerAdopt, suggestName } from './shared/cat.js';
+import { catState, catWhere, greetCat, petCat, answerAdopt, suggestName, catMood, careFor, TREAT_COST } from './shared/cat.js';
 import { tutorial } from './shared/tutorial.js';
 
 // ---------- sounds: a small synth, so no audio files are needed ----------
@@ -154,13 +154,21 @@ export function installShopCat({ THREE, scene, camera, canvas, spot, path, getGa
   function greet() { if (!greetCat(G())) return; save(); meow(1.05); speak('Mrrp?'); pose = 'sit'; sleepy = 0; render(); }
   function pet() {
     const c = state();
-    if (c.adopted) { purr(); hearts(); speak(c.name + ' purrs.', 1.8); petT = 1.6; return; }
+    if (c.adopted) { purr(); hearts(); speak(c.name + (careFor(G(), 'pet') || ' purrs.'), 1.8); petT = 1.6; careT = 7; save(); render(); return; }
     const r = petCat(G()); if (!r.ok) return;
     save(); purr(); hearts(); petT = 1.8; speak('Prrrr…', 1.8);
     if (r.ask) setTimeout(askAdopt, 1700);
     else setTimeout(() => { if (mode === 'sit') { mode = 'nap'; pose = 'lie'; } render(); }, 1900);
     render();
   }
+  /** A treat or a game for the adopted cat. */
+  function care(what) {
+    const c = state(), no = careFor(G(), what); careT = 7;
+    if (no) { speak(no, 2.2); return; }
+    save(); hearts(what === 'treat' ? 5 : 3); petT = 1; if (what === 'treat') { purr(); speak('Crunch crunch.', 1.6); } else { meow(1.2); speak(c.name + ' gets the string!', 1.8); hop = 1; }
+    barKey = ''; render();
+  }
+  let careT = 0, hop = 0; // how long the buttons stay up after you tap the cat, and a little pounce
   function askAdopt() {
     const c = state(); if (c.adopted || c.today.asked) return;
     veil.innerHTML = `<div class="ddc-card" role="dialog" aria-modal="true" aria-label="Adopt the cat"><h2>Stay for good?</h2>
@@ -185,8 +193,11 @@ export function installShopCat({ THREE, scene, camera, canvas, spot, path, getGa
     if (!hide && (mode === 'sit' || mode === 'nap') && !c.adopted) {
       if (!t.greeted) { key = 'hi'; html = '<button type="button" class="go" data-c="hi">Say hello</button>'; }
       else if (!t.petted) { key = 'pet'; html = '<button type="button" class="go" data-c="pet">Pet the cat</button>'; }
+    } else if (!hide && c.adopted && mode === 'bed' && careT > 0) {
+      const m = catMood(G()); key = 'care' + m.word + !!t.treat + !!t.play;
+      html = `<span class="ddc-mood">${m.word}</span>` + (t.treat ? '' : `<button type="button" data-c="treat">Treat, $${TREAT_COST}</button>`) + (t.play ? '' : '<button type="button" data-c="play">Play</button>');
     }
-    if (key !== barKey) { barKey = key; bar.innerHTML = html; bar.classList.toggle('on', !!key); bar.querySelector('[data-c="hi"]')?.addEventListener('click', greet); bar.querySelector('[data-c="pet"]')?.addEventListener('click', pet); }
+    if (key !== barKey) { barKey = key; bar.innerHTML = html; bar.classList.toggle('on', !!key); bar.querySelector('[data-c="hi"]')?.addEventListener('click', greet); bar.querySelector('[data-c="pet"]')?.addEventListener('click', pet); for (const k of ['treat', 'play']) bar.querySelector(`[data-c="${k}"]`)?.addEventListener('click', () => care(k)); }
   }
 
   // tap the cat itself: say hello, then pet (also pets the adopted cat on its bed)
@@ -271,15 +282,17 @@ export function installShopCat({ THREE, scene, camera, canvas, spot, path, getGa
     if (!getPhase()) return;
     reconcile(dt);
     if (cat.root.visible) animate(dt, t);
+    if (careT > 0) careT -= dt;
+    if (hop > 0) { hop = Math.max(0, hop - dt * 1.6); cat.root.position.y = spotPos().y + bedH + Math.abs(Math.sin(hop * Math.PI * 2)) * 0.05; }
     if (sayT > 0) { sayT -= dt; if (sayT <= 0) say.classList.remove('on'); }
     render();
     const p = cat.root.visible ? screenOf(pose === 'sit' ? 0.4 : 0.22) : null;
     if (p) { bar.style.left = p.x + 'px'; bar.style.top = p.y - 6 + 'px'; say.style.left = p.x + 'px'; say.style.top = p.y - (barKey ? 52 : 4) + 'px'; }
-    if (barKey) tutorial.tip('cat', { at: '#ddc-bar', stale: () => !barKey || blocked() });
+    if (barKey === 'hi' || barKey === 'pet') tutorial.tip('cat', { at: '#ddc-bar', stale: () => !barKey || blocked() });
     if (mode === 'bed' && grow >= 1 && !walk) tutorial.tip('catHome', { at: () => screenOf(0.1), stale: () => mode !== 'bed' });
   }
 
-  const api = { update, mode: () => mode, greet, pet, answer: (yes, name) => { if (!veil.classList.contains('on')) askAdopt(); veil.querySelector('input').value = name || ''; veil.querySelector(yes ? '[data-c="yes"]' : '[data-c="no"]').click(); }, screen: () => screenOf(0.2), state };
+  const api = { update, mode: () => mode, greet, pet, care, answer: (yes, name) => { if (!veil.classList.contains('on')) askAdopt(); veil.querySelector('input').value = name || ''; veil.querySelector(yes ? '[data-c="yes"]' : '[data-c="no"]').click(); }, screen: () => screenOf(0.2), state };
   window.__cat = api; // tests
   return api;
 }

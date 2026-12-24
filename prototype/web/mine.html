@@ -16,6 +16,10 @@
   .lvl { text-align: left; min-height: 52px; border: 9px solid transparent; border-image: var(--f-dark) 14 fill / 11px; background: none; padding: 0 3px; cursor: pointer; color: var(--ivory); } .lvl b { display: flex; align-items: center; gap: 5px; font: 600 17px/1.2 var(--type); } .lvl span { font-size: 15px; line-height: 1.3; color: #b9cdbd; display: block; } .lvl.on { border-image-source: var(--f-dark-on); } .lvl.on b { color: var(--brass-2); } .lvl:not(.on):not(:disabled) span { display: none; } .lvl:disabled { opacity: .62; }
   .find { position: fixed; left: 50%; top: calc(var(--top) + 22px); transform: translate(-50%, -10px); width: max-content; max-width: 88vw; padding: 0 10px; text-align: center; opacity: 0; transition: opacity .2s, transform .25s; pointer-events: none; z-index: 6; } .find.on { opacity: 1; transform: translate(-50%, 0); }
   .find small { display: none; } .find b { font: 400 28px/1.1 var(--title); color: var(--red); } .find span { display: block; font-size: 16.5px; color: var(--ink-2); margin-top: 3px; }
+  .crack { display: block; width: 96px; height: 13px; margin: 5px 0 3px; background: #1b322a; border: 1px solid #b98d3c; box-sizing: border-box; } .crack i { display: block; height: 100%; background: linear-gradient(90deg, #7a5fb8, #d8c8ff); }
+  .ring { position: fixed; z-index: 4; pointer-events: none; opacity: 0; } .ring.on { opacity: 1; } .ring i { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); border-radius: 50%; box-sizing: border-box; }
+  .ring .mark { width: 60px; height: 60px; border: 9px solid rgba(240,208,138,.55); } .ring .band { border: 4px solid #fff6dc; box-shadow: 0 0 12px rgba(255,220,140,.7); }
+  .ring b { position: absolute; left: 0; top: -64px; transform: translateX(-50%); white-space: nowrap; font: 400 25px var(--title); color: #f0e2c0; text-shadow: 0 2px 6px #000; } .ring.perfect b { color: #ffd76a; } .ring.perfect .band { border-color: #ffd76a; } .ring.glance b { color: #ff9d92; }
   .intro .c { width: min(500px, 92vw); padding: 4px 10px; } .intro p { margin: 10px 0; font-size: 17.5px; line-height: 1.45; } .intro button { width: 100%; margin-top: 6px; }
   @media (max-width: 1000px) { .levels { width: 220px; } }
 </style>
@@ -34,7 +38,7 @@
 <div class="intro" id="intro"><div class="c">
   <h2>A hole in the floor</h2>
   <p>Behind the bench in the back room, a loose floorboard finally gave way. Underneath: a rickety ladder, and a tunnel somebody dug long before you rented the place.</p>
-  <p>The rock glitters in the lantern light. Click a glint to swing the pick. You can manage <b id="introSwings">12</b> good swings a day.</p>
+  <p>The rock glitters in the lantern light. Tap a glint to raise the pick, then tap again when the ring meets the mark. A clean strike finds more and better stones. You can manage <b id="introSwings">12</b> good swings a day.</p>
   <p>Whatever you dig up comes out <b>rough</b>. Rough can’t be set or sold online: hire a cutter from the Gems list, then send the cut stones to the lab to get them certified.</p>
   <button id="introGo" type="button">Grab the pick</button>
 </div></div>
