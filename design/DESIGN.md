@@ -29,7 +29,7 @@ Buying used items from walk-in sellers is a **secondary** source of materials an
   - Plated metal: the acid test catches it.
   - Overstated carat: the scale catches it.
   - Stolen goods: the hot sheet catches them.
-- **Reward for catching them**: +2 rep for a fake, +1 for a wrong grade or weight (as soon as a tool shows it), +2 for turning down stolen goods the hot sheet matched.
+- **Reward for catching them**: +2 rep for a fake, +1 for a wrong grade or weight (when you call the lie out with a tool result to back it up), +2 for turning down stolen goods the hot sheet matched.
 
 ## Design (what the player chooses)
 
@@ -63,3 +63,20 @@ All scenes share one save, held in `site/shared/state.js` in localStorage. That 
 - open commissions.
 
 Scenes are separate pages (index.html is the counter, bench.html the workbench, design.html the design studio) and move between each other with links.
+
+## How each part plays (December 2026 revamp)
+
+- **Appraising**: tools only report what they see. The player compares that with the claim and presses *Call it out*. Right with proof: the price collapses and rep goes up. Wrong or unproven: it costs patience. Rules: `reading`, `callsFor`, `judge` in `counter-data.js`.
+- **Haggling**: three offers (10, 20 or 35% off). Every seller has a hidden lowest price, and shady ones have more room. Out of patience plus one push means they walk (rep -1).
+- **Selling**: a customer's tastes start mostly hidden. *Talk it up* finds them, raises what they'll pay (8% a hit) and writes them in the Shop book. Buyers can be shown other pieces, met in the middle, or offered a made-to-order piece.
+- **Commissions**: ask for time, money or half up front, twice at most. Better work than asked for earns a tip; some clients want Fine work.
+- **Display case**: feature, put away, or take apart for metal and stones.
+- **Regulars**: trust 0 to 100 shown as five hearts (`shared/clients.js`).
+- **Market**: morning paper, a fashion that pays 15% more, price history, stone sales (`shared/market.js`).
+- **Progress**: ranks with perks, goals with rewards, bench skills (`shared/progress.js`), and one-off shop fittings (`shared/fittings.js`), all in the Shop book.
+- **Bench**: most stages take several blows and the gold moves after each; three perfects in a row widen it. Patterns can be copied, thrown out, or refitted with new stones.
+- **Sketch pad**: *Give me an idea*, who'd like the piece, and an order checklist.
+- **Mine**: two-tap swing with a closing ring, and a crack that fills up to a two-stone crystal pocket.
+- **Cutters**: cut for weight, balanced, or for sparkle.
+- **Shop cat**: mood, treats and play; a happy cat charms the first buyer and sometimes leaves a rough stone.
+- **Saves**: back up and restore as a file or code; go back to an earlier morning. New fields are filled in when an old save loads, so the version number stays 1.

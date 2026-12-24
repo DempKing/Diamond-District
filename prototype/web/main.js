@@ -17,7 +17,7 @@ import { has, checkMinutes } from './shared/fittings.js';
 import { heartsHTML } from './shared/shopbook.js';
 import { catGift, catCharms } from './shared/cat.js';
 import { LOCATIONS, shopTier, shopOf, displaySlots, rentFor, leaseCheck, moveShop } from './shared/shop.js';
-import { CHARS, CATCH, catchRep, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
+import { CHARS, CATCH, catchRep, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, rowLabel,
   reading, claimLine, CALLS, callsFor, judge, shown, storyOf, floorShare, OFFERS, answerOffer, pieceScore, maxPay, respond, visitorsFor, catalogueFor, CUSTOMER_BLURB } from './counter-data.js';
 
 // ---------- game state ----------
@@ -1592,10 +1592,11 @@ function callOut(k) {
     C.line = fmt(CONFESS[o.lie], v); const rep = catchRep(o.lie); G.rep += rep; C.log = 'You caught it: ' + LIE_NAME[o.lie] + '. The price drops to ' + money(C.offer) + '. Rep +' + rep + '.'; toast('Caught: ' + LIE_NAME[o.lie]); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
     return sync();
   }
-  (C.called ||= []).push(k); sfx('haggle');
+  if (j === 'wrong') (C.called ||= []).push(k); // a hunch can be tried again once a tool backs it up
+  sfx('haggle');
   if (patience() <= 0) return stormOut('You accused them once too often. They packed up and left. Rep −1.');
   C.pat = patience() - 1; warm(G, v.who, -3); react('annoyed');
-  C.line = j === 'noproof' ? 'Says who? Show me.' : ['Excuse me? Check again.', 'I don’t have to stand here for this.', 'That’s an insult.'][C.called.length % 3];
+  C.line = j === 'noproof' ? 'Says who? Show me.' : ['Excuse me? Check again.', 'I don’t have to stand here for this.', 'That’s an insult.'][(C.called?.length || 0) % 3];
   C.log = j === 'noproof' ? 'You have a hunch but no proof. Use a tool that would show it.' : 'That isn’t it. They’re losing patience.'; sync();
 }
 function stormOut(log) { const v = cur(); G.rep -= 1; warm(G, v.who, -8); react('annoyed'); sfx('walk'); return next(log, 600); }
