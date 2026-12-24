@@ -22,6 +22,8 @@ export const CHARS = {
 // Which tool exposes which lie. Every lie has at least one tell a specific tool catches.
 export const CATCH = { misgrade: ['loupe'], cz: ['loupe', 'acid'], moissanite: ['loupe'], glassRuby: ['loupe'], carat: ['scale'], plated: ['acid'], short: ['scale'], stolen: ['hot'] };
 export const LIE_NAME = { misgrade: 'misgraded diamond', cz: 'cubic zirconia sold as diamond', moissanite: 'moissanite sold as diamond', glassRuby: 'glass-filled ruby', carat: 'overstated carat weight', plated: 'gold-plated brass', short: 'short weight', stolen: 'stolen goods' };
+/** Reputation for catching a lie before you buy: an outright fake counts like stolen goods (+2), an exaggeration (grade or weight) less. */
+export const catchRep = (lie) => (['cz', 'moissanite', 'glassRuby', 'plated'].includes(lie) ? 2 : 1);
 export const RENT = 50;
 const BRASS_PER_G = 0.4;
 

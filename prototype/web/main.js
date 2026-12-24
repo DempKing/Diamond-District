@@ -11,7 +11,7 @@ import { setVisitorSalt } from './counter-data.js';
 import { METALS, GEMS, load, save, reset, uid, driftPrices, dayName, metalTotals, describeStone, seeded, stoneValue } from './shared/state.js';
 import { deliverOrder, believedKind } from './shared/orders.js';
 import { LOCATIONS, shopTier, shopOf, displaySlots, rentFor, leaseCheck, moveShop } from './shared/shop.js';
-import { CHARS, CATCH, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
+import { CHARS, CATCH, catchRep, LIE_NAME, RENT, QUOTES, money, round5, offerValue, resaleValue, offerLabel, shortLabel, fact, isRed, caught, rowLabel,
   pieceScore, maxPay, respond, visitorsFor, catalogueFor, CUSTOMER_BLURB } from './counter-data.js';
 
 // ---------- game state ----------
@@ -1551,6 +1551,7 @@ async function useTool(k) {
   C.log = (k === 'id' ? 'ID' : LABEL[k]) + ': ' + f + '.';
   if (o.lie && !v.exposed && CATCH[o.lie].includes(k)) {
     sfx('caught'); v.exposed = true; C.offer = Math.min(C.offer, round5(offerValue(o, 'real', G.prices) * 0.55));
+    const rep = catchRep(o.lie); G.rep += rep; C.log += ' ' + (rep > 1 ? 'You caught a fake' : 'You caught the lie') + '. Rep +' + rep + '.';
     C.line = fmt(CONFESS[o.lie], v); react(v.who === 'tarrow' ? 'nervous' : 'surprised');
   } else if (k === 'hot' && o.hot) { sfx('caught'); C.line = fmt(v.hotLine || 'Whatever, man. {ask}. Last chance.', v); react('nervous'); }
   else if (k === 'id' && o.hot && (v.idLine || !v.hotLine)) { C.line = v.idLine || 'It’s… my cousin’s. Look, do you want it or not?'; react('annoyed'); }
